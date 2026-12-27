@@ -217,6 +217,7 @@ fn topics_wanted_by_jobs_come_first() {
         cards: &cards,
         mastery: &mastery,
         demand: &demand,
+        levels: &HashMap::new(),
         now: NOW,
     };
     let planned = session::plan(&input, &Scope::Daily, &mut rng());

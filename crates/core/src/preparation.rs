@@ -5,9 +5,19 @@
 use crate::Coach;
 use crate::cases;
 use crate::error::{Error, Result};
+use crate::level::{Level, LevelChoice};
+use crate::mastery::State;
 use crate::model::{Case, CaseResult, Requirement, Topic};
 use crate::readiness::{self, JobReadiness};
 use crate::view::Brief;
+
+/// Mentorun vaka yazmak için bilmesi gerekenler.
+pub struct CaseBrief {
+    pub brief: Brief,
+    pub role: String,
+    pub requirements: Vec<Requirement>,
+    pub level: Level,
+}
 
 impl Coach {
     /// Her işe ne kadar hazır olduğun: ilandaki şartlar, quiz yanıtları ve vaka puanları birlikte.
@@ -48,11 +58,20 @@ impl Coach {
         self.store.case_results()
     }
 
-    /// Bir iş için vaka yazdırırken mentora verilecekler: özet, rol ve şartlar.
-    pub fn case_brief(&mut self, job: i64, now: i64) -> Result<(Brief, String, Vec<Requirement>)> {
+    /// Bir iş için vaka yazdırırken mentora verilecekler.
+    pub fn case_brief(&mut self, job: i64, level: LevelChoice, now: i64) -> Result<CaseBrief> {
         let saved = self.saved_job(job)?;
         let topics: Vec<Topic> =
             self.bank.topics.iter().filter(|topic| saved.topics.contains(&topic.id)).cloned().collect();
-        Ok((self.exercise_brief(&topics, now)?, saved.role, self.store.requirements(job)?))
+        let brief = self.exercise_brief(&topics, level, now)?;
+        // Vaka birkaç konuyu birden ölçer: "Otomatik" ölçülmüş konuların ortalamasına bakar.
+        let scores: Vec<f64> = brief.topics.iter().filter_map(|topic| topic.score).collect();
+        let average = (!scores.is_empty()).then(|| scores.iter().sum::<f64>() / scores.len() as f64);
+        Ok(CaseBrief {
+            level: level.resolve(State::of(average)),
+            requirements: self.store.requirements(job)?,
+            role: saved.role,
+            brief,
+        })
     }
 }

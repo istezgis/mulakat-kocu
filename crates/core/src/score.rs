@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use serde::Serialize;
 
+use crate::level::Level;
 use crate::mastery::{self, State};
 use crate::model::{Outcome, Topic};
 use crate::schedule::DAY;
@@ -29,6 +30,8 @@ pub struct ScoreRow {
     /// `None`: hüküm vermek için yeterli yanıt yok.
     pub score: Option<f64>,
     pub state: State,
+    /// Bu konuda şu an sorulan seviye.
+    pub level: Level,
     pub answered: usize,
     /// En az bir kez yanıtlanan farklı soru.
     pub questions: usize,
@@ -52,7 +55,7 @@ pub struct PastExercise {
 }
 
 /// `attempts` en yeniden en eskiye sıralı gelir.
-pub fn row(topic: &Topic, attempts: &[Attempt], now: i64) -> ScoreRow {
+pub fn row(topic: &Topic, attempts: &[Attempt], level: Level, now: i64) -> ScoreRow {
     let own: Vec<&Attempt> = attempts.iter().filter(|attempt| attempt.topic == topic.id).collect();
     let score_until = |time: i64| {
         let outcomes: Vec<Outcome> = own.iter().filter(|a| a.at <= time).map(|a| a.outcome).collect();
@@ -64,6 +67,7 @@ pub fn row(topic: &Topic, attempts: &[Attempt], now: i64) -> ScoreRow {
         name: topic.name.clone(),
         score,
         state: State::of(score),
+        level,
         answered: own.len(),
         questions: own.iter().map(|a| a.question_id.as_str()).collect::<HashSet<_>>().len(),
         accuracy: accuracy(own.iter().copied()),

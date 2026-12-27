@@ -4,11 +4,12 @@ use std::cell::RefCell;
 use std::collections::{HashSet, VecDeque};
 
 use coach_core::Coach;
+use coach_core::level::Level;
 use coach_core::model::{Lang, Topic, Video};
 use coach_core::store::Store;
 use coach_core::view::{Brief, BriefDocument, BriefTopic};
 use coach_mentor::links::Links;
-use coach_mentor::questions::{self, Level, Phase, Wish, write_exercise};
+use coach_mentor::questions::{self, Phase, Wish, write_exercise};
 use coach_mentor::{Error, Model, Result, Web};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
@@ -83,7 +84,7 @@ fn checks() -> Reply {
                 let line = block.lines().find(|line| line.ends_with(") RIGHT")).unwrap();
                 let option: usize = line.split(')').next().unwrap().parse().unwrap();
                 let sound = !block.lines().next().unwrap().contains("bad");
-                json!({ "question": index + 1, "option": option, "sound": sound })
+                json!({ "question": index + 1, "option": option, "sound": sound, "level": "medium" })
             })
             .collect();
         Ok(json!({ "answers": answers }))
@@ -104,6 +105,7 @@ fn brief() -> Brief {
             id: "own-bank".into(),
             name: "bankacılık".into(),
             score: None,
+            level: Level::Hard,
             existing: vec!["old".into()],
         }],
     }
@@ -111,7 +113,7 @@ fn brief() -> Brief {
 
 fn run(model: &FakeModel, text: &str, count: usize) -> (Result<Vec<String>>, Vec<Phase>) {
     let phases = RefCell::new(Vec::new());
-    let wish = Wish { text, count, level: Level::Hard };
+    let wish = Wish { text, count };
     let on_phase = |phase| phases.borrow_mut().push(phase);
     let mut rng = StdRng::seed_from_u64(1);
     let result = write_exercise(model, &NoLinks, &brief(), &wish, 42, &mut rng, &on_phase);
@@ -144,7 +146,7 @@ fn five_questions_need_one_batch() {
     let (questions, _) = run(&model, "Kafka", 5);
     assert_eq!(questions.unwrap().len(), 4);
     assert_eq!(model.asked.borrow().len(), 2);
-    assert!(model.prompt(0).contains("Write 5 new") && model.prompt(0).contains("Difficulty is hard"));
+    assert!(model.prompt(0).contains("Write 5 new") && model.prompt(0).contains(r#""level":"hard""#));
 }
 
 #[test]
@@ -195,7 +197,7 @@ fn user_text_and_documents_cannot_leave_their_tags() {
 #[test]
 fn written_questions_are_accepted_by_the_core() {
     let model = FakeModel::new(vec![writes(FIRST), checks(), writes(SECOND), checks()]);
-    let wish = Wish { text: "bankacılık", count: 10, level: Level::Easy };
+    let wish = Wish { text: "bankacılık", count: 10 };
     let mut rng = StdRng::seed_from_u64(1);
     let questions = write_exercise(&model, &NoLinks, &brief(), &wish, 42, &mut rng, &|_| ()).unwrap();
 

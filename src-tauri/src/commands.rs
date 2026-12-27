@@ -11,6 +11,7 @@ use std::sync::atomic::Ordering;
 use coach_core::cases;
 use coach_core::documents;
 use coach_core::error::Error as CoreError;
+use coach_core::level::LevelChoice;
 use coach_core::model::{Answer, Case, CaseResult, Job, Requirement};
 use coach_core::readiness::JobReadiness;
 use coach_core::score::ScoreBoard;
@@ -22,7 +23,7 @@ use coach_mentor::cases::{self as mentor_cases, Turn};
 use coach_mentor::cli::{self, Cli, Provider};
 use coach_mentor::connect::{self, How, InstallInfo, Session};
 use coach_mentor::links::Online;
-use coach_mentor::questions::{self, Level, Wish};
+use coach_mentor::questions::{self, Wish};
 use coach_mentor::talk::{self, Reply};
 use coach_mentor::{Error as MentorError, postings};
 use percent_encoding::percent_decode_str;
@@ -259,6 +260,8 @@ pub struct NewExercise {
     asked: usize,
     passed: usize,
     source: &'static str,
+    /// Hazır sorulardan kurulduysa: istenen seviyede olmayan soru sayısı.
+    other_level: usize,
 }
 
 /// Yazılan konuya göre egzersiz kurar. Mentor yoksa eşleşen hazır sorular kullanılır.
@@ -268,7 +271,7 @@ pub fn create_exercise(
     state: State<AppState>,
     text: String,
     count: usize,
-    level: Level,
+    level: LevelChoice,
 ) -> CommandResult<NewExercise> {
     safely(|| {
         // Arayüz 5 ya da 10 gönderir; başka bir sayı gelirse saatlerce soru yazdırmasın.
@@ -286,9 +289,11 @@ pub fn create_exercise(
             // Eşleşen hazır konu varsa bağlanmak şart değil.
             Err(_) if !known.is_empty() => {
                 let mut coach = state.coach();
-                let picked = coach.pick_ready(&known, count, now(), &mut rand::rng())?;
+                let (picked, other_level) =
+                    coach.pick_ready(&known, count, level, now(), &mut rand::rng())?;
                 let id = coach.add_exercise(&title, &picked, now())?;
-                return Ok(NewExercise { id, title, asked: count, passed: picked.len(), source: "ready" });
+                let passed = picked.len();
+                return Ok(NewExercise { id, title, asked: count, passed, source: "ready", other_level });
             }
             Err(failure) => return Err(failure),
         };
@@ -300,10 +305,10 @@ pub fn create_exercise(
             if topics.is_empty() {
                 topics.push(coach.draft_topic(&title));
             }
-            let brief = coach.exercise_brief(&topics, now())?;
+            let brief = coach.exercise_brief(&topics, level, now())?;
             (topics, brief)
         };
-        let wish = Wish { text: &title, count, level };
+        let wish = Wish { text: &title, count };
         let on_phase = |phase| {
             let _ = app.emit("exercise", phase);
         };
@@ -331,11 +336,28 @@ pub fn create_exercise(
             }
         }
         if ids.is_empty() {
-            return Ok(NewExercise { id: 0, title, asked: count, passed: 0, source: "mentor" });
+            return Ok(NewExercise {
+                id: 0,
+                title,
+                asked: count,
+                passed: 0,
+                source: "mentor",
+                other_level: 0,
+            });
         }
         let id = coach.add_exercise(&title, &ids, now())?;
-        Ok(NewExercise { id, title, asked: count, passed: ids.len(), source: "mentor" })
+        Ok(NewExercise { id, title, asked: count, passed: ids.len(), source: "mentor", other_level: 0 })
     })
+}
+
+/// Konuya özel seviye; `None` konuyu genel seviyeye döndürür.
+#[tauri::command(async)]
+pub fn set_topic_level(
+    state: State<AppState>,
+    topic: String,
+    level: Option<LevelChoice>,
+) -> CommandResult<()> {
+    safely(|| Ok(state.coach().set_topic_level(&topic, level)?))
 }
 
 #[tauri::command(async)]
@@ -351,13 +373,12 @@ pub fn cases(state: State<AppState>, job: Option<i64>) -> CommandResult<Vec<Case
 }
 
 #[tauri::command(async)]
-pub fn create_case(state: State<AppState>, job: i64) -> CommandResult<Case> {
+pub fn create_case(state: State<AppState>, job: i64, level: LevelChoice) -> CommandResult<Case> {
     safely(|| {
         let settings = state.coach().settings()?;
         let (mentor, _working) = mentor_for(&state, &settings, Work::Case)?;
-        let (brief, role, requirements) = state.coach().case_brief(job, now())?;
-        let case =
-            mentor_cases::write_case(&mentor, &brief, &role, &requirements, format!("case-{}", now()))?;
+        let brief = state.coach().case_brief(job, level, now())?;
+        let case = mentor_cases::write_case(&mentor, &brief, format!("case-{}", now()))?;
         state.coach().add_case(job, &case)?;
         Ok(case)
     })

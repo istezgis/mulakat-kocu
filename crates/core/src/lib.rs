@@ -3,7 +3,7 @@
 //! Bu paket arayüzü de MCP'yi de tanımaz; ikisi de bu paketi kullanır (Clean Architecture'daki
 //! "Core" katmanı). Dışarıya açılan tek kapı [`Coach`] tipidir.
 //!
-//! Okuma sırası: `model` → `grading` → `schedule` → `mastery` → `session` → `store` → `documents` → `keywords` → `score` → bu dosya.
+//! Okuma sırası: `model` → `grading` → `schedule` → `mastery` → `level` → `session` → `store` → `documents` → `keywords` → `score` → bu dosya.
 
 /// Uygulamanın değişmeyen kimliği. Görünen ad değişse de kayıtların yeri değişmesin diye ayrı.
 /// `src-tauri/tauri.conf.json` içindeki `identifier` ile aynı olmalıdır; bunu bir test denetler.
@@ -15,9 +15,11 @@ pub mod documents;
 pub mod error;
 pub mod grading;
 pub mod keywords;
+pub mod level;
 pub mod mastery;
 pub mod model;
 mod preparation;
+pub use preparation::CaseBrief;
 pub mod readiness;
 pub mod requirements;
 pub mod schedule;
@@ -34,6 +36,7 @@ use rand::Rng;
 
 use content::Bank;
 use error::{Error, Result};
+use level::{Level, LevelChoice};
 use mastery::State;
 use model::{Answer, Job, Lang, Outcome, Question, Requirement, Topic};
 use score::ScoreBoard;
@@ -108,6 +111,17 @@ impl Coach {
 
     /// Yeni bir tur hazırlar.
     pub fn start(&mut self, scope: &Scope, now: i64, rng: &mut impl Rng) -> Result<Vec<QuestionView>> {
+        self.round(scope, None, now, rng)
+    }
+
+    /// `level` verilirse kayıtlı seçimlerin yerine geçer; egzersiz isteği kendi seviyesini söyler.
+    fn round(
+        &mut self,
+        scope: &Scope,
+        level: Option<LevelChoice>,
+        now: i64,
+        rng: &mut impl Rng,
+    ) -> Result<Vec<QuestionView>> {
         self.reload_custom_questions()?;
         if let Scope::Exercise { id } = scope {
             return self.exercise(*id, rng);
@@ -116,11 +130,13 @@ impl Coach {
         let cards = self.store.cards()?;
         let mastery = mastery_by_topic(&attempts);
         let demand = demand(&self.store.jobs()?);
+        let levels = self.levels(level, &mastery)?;
         let input = session::Input {
             questions: &self.bank.questions,
             cards: &cards,
             mastery: &mastery,
             demand: &demand,
+            levels: &levels,
             now,
         };
         let planned = session::plan(&input, scope, rng);
@@ -135,9 +151,40 @@ impl Coach {
                     .iter()
                     .find(|attempt| attempt.question_id == question.id)
                     .map(|attempt| LastAnswer { at: attempt.at, outcome: attempt.outcome });
+                view.wanted = item.wanted;
                 Some(view)
             })
             .collect())
+    }
+
+    /// Konu → sorulacak seviye. Sıra: istekteki seçim, konunun kendi seçimi, genel seçim.
+    fn levels(
+        &self,
+        asked: Option<LevelChoice>,
+        mastery: &HashMap<String, f64>,
+    ) -> Result<HashMap<String, Level>> {
+        let general = self.settings()?.level;
+        let mut levels = HashMap::new();
+        for topic in &self.bank.topics {
+            let choice = match asked {
+                None => self.store.topic_level(&topic.id)?.unwrap_or(general),
+                // İstekteki "Otomatik" genel seçimi değil, yalnızca konunun kendi seçimini dinler.
+                Some(LevelChoice::Auto) => self.store.topic_level(&topic.id)?.unwrap_or_default(),
+                Some(level) => level,
+            };
+            let state = State::of(mastery.get(&topic.id).copied());
+            levels.insert(topic.id.clone(), choice.resolve(state));
+        }
+        Ok(levels)
+    }
+
+    /// Konuya özel seviye seçer; `None` genel seçime döndürür.
+    pub fn set_topic_level(&mut self, topic: &str, level: Option<LevelChoice>) -> Result<()> {
+        self.reload_custom_questions()?;
+        if !self.bank.has_topic(topic) {
+            return Err(Error::InvalidContent { id: topic.into(), reason: "bilinmeyen konu".into() });
+        }
+        self.store.set_topic_level(topic, level)
     }
 
     /// Kayıtlı egzersizin soruları. Sonradan kaldırılmış sorular atlanır.
@@ -180,6 +227,7 @@ impl Coach {
         let jobs = self.store.jobs()?;
         let mastery = mastery_by_topic(&attempts);
         let demand = demand(&jobs);
+        let levels = self.levels(None, &mastery)?;
 
         let mut topics: Vec<TopicView> = self
             .bank
@@ -187,7 +235,9 @@ impl Coach {
             .iter()
             .map(|topic| {
                 let ids = || self.bank.questions.iter().filter(|q| q.topic == topic.id);
-                TopicView {
+                Ok(TopicView {
+                    level: levels[&topic.id],
+                    own_level: self.store.topic_level(&topic.id)?,
                     id: topic.id.clone(),
                     name: topic.name.clone(),
                     score: mastery.get(&topic.id).copied(),
@@ -196,9 +246,9 @@ impl Coach {
                     total: ids().count(),
                     jobs: demand.get(&topic.id).copied().unwrap_or(0),
                     own: topic.id.starts_with(OWN_TOPIC),
-                }
+                })
             })
-            .collect();
+            .collect::<Result<_>>()?;
         // En riskli önce: ölçülmüş zayıflar, sonra ölçülmemişler (çok istenen önce), en sonda güçlüler.
         topics
             .sort_by(|a, b| a.risk_order().partial_cmp(&b.risk_order()).unwrap_or(std::cmp::Ordering::Equal));
@@ -223,11 +273,17 @@ impl Coach {
     pub fn score_board(&mut self, now: i64) -> Result<ScoreBoard> {
         self.reload_custom_questions()?;
         let attempts = self.store.attempts()?;
+        let levels = self.levels(None, &mastery_by_topic(&attempts))?;
         Ok(ScoreBoard {
             answered: attempts.len(),
             accuracy: score::accuracy(attempts.iter()),
             overconfident: score::overconfident(attempts.iter()),
-            topics: self.bank.topics.iter().map(|topic| score::row(topic, &attempts, now)).collect(),
+            topics: self
+                .bank
+                .topics
+                .iter()
+                .map(|topic| score::row(topic, &attempts, levels[&topic.id], now))
+                .collect(),
             exercises: self.store.exercises()?,
         })
     }
@@ -374,22 +430,38 @@ impl Coach {
     }
 
     /// Mentor yokken: verilen konuların hazır sorularından egzersiz seçer. Zamanı gelen, zayıf ve
-    /// yeni soru dengesi günlük turdakiyle aynıdır.
+    /// yeni soru dengesi günlük turdakiyle aynıdır. İkinci değer, istenen seviyede soru yetmediği
+    /// için başka seviyeden gelenlerin sayısıdır.
     pub fn pick_ready(
         &mut self,
         topics: &[String],
         count: usize,
+        level: LevelChoice,
         now: i64,
         rng: &mut impl Rng,
-    ) -> Result<Vec<String>> {
+    ) -> Result<(Vec<String>, usize)> {
         let mut picked: Vec<String> = Vec::new();
         let scope = Scope::Topics { ids: topics.to_vec() };
-        merge(&mut picked, self.start(&scope, now, rng)?.into_iter().map(|question| question.id).collect());
+        merge(
+            &mut picked,
+            self.round(&scope, Some(level), now, rng)?.into_iter().map(|question| question.id).collect(),
+        );
         // Bir tur 7 sorudur; daha çoğu istendiyse konunun kalan sorularıyla tamamlanır.
-        let rest = self.bank.questions.iter().filter(|question| topics.contains(&question.topic));
-        merge(&mut picked, rest.map(|question| question.id.clone()).collect());
+        let levels = self.levels(Some(level), &mastery_by_topic(&self.store.attempts()?))?;
+        let gap = |question: &Question| {
+            question.level.map_or(u8::MAX, |level| level.distance(levels[&question.topic]))
+        };
+        let mut rest: Vec<&Question> =
+            self.bank.questions.iter().filter(|question| topics.contains(&question.topic)).collect();
+        rest.sort_by_key(|question| gap(question));
+        merge(&mut picked, rest.iter().map(|question| question.id.clone()).collect());
         picked.truncate(count);
-        Ok(picked)
+        let other = picked
+            .iter()
+            .filter_map(|id| self.bank.question(id))
+            .filter(|question| gap(question) > 0)
+            .count();
+        Ok((picked, other))
     }
 
     fn check_job(&self, job: &Job) -> Result<()> {
@@ -445,6 +517,7 @@ impl Coach {
             mentor: get("mentor", "auto")?,
             profile: get("profile", "")?,
             setup_done: get("setup_done", "")? == "yes",
+            level: LevelChoice::parse(&get("level", "auto")?).unwrap_or_default(),
         })
     }
 
@@ -459,6 +532,7 @@ impl Coach {
         self.store.set_setting("mentor", &settings.mentor)?;
         self.store.set_setting("profile", settings.profile.trim())?;
         self.store.set_setting("setup_done", if settings.setup_done { "yes" } else { "" })?;
+        self.store.set_setting("level", settings.level.as_str())?;
         if settings.lang != self.lang {
             self.lang = settings.lang;
             self.bank = Bank::embedded(self.lang)?;
@@ -491,6 +565,7 @@ impl Coach {
                 id: topic.id.clone(),
                 name: topic.name.clone(),
                 score: topic.score,
+                level: topic.level,
                 existing: self.existing(&topic.id),
             })
             .collect();
@@ -502,19 +577,22 @@ impl Coach {
         Ok(Brief { lang: self.lang, profile: self.settings()?.profile, roles, documents, topics })
     }
 
-    /// Egzersizin özeti: verilen konular ve onlarda var olan sorular.
-    pub fn exercise_brief(&mut self, topics: &[Topic], now: i64) -> Result<Brief> {
+    /// Egzersizin özeti: verilen konular, istenen seviye ve var olan sorular.
+    pub fn exercise_brief(&mut self, topics: &[Topic], level: LevelChoice, now: i64) -> Result<Brief> {
         let mut brief = self.brief(0, now)?;
         let ids: Vec<&str> = topics.iter().map(|topic| topic.id.as_str()).collect();
         let jobs = self.overview(now)?.jobs;
         brief.documents = self.brief_documents(&ids, &jobs)?;
         let mastery = mastery_by_topic(&self.store.attempts()?);
+        let levels = self.levels(Some(level), &mastery)?;
         brief.topics = topics
             .iter()
             .map(|topic| BriefTopic {
                 id: topic.id.clone(),
                 name: topic.name.clone(),
                 score: mastery.get(&topic.id).copied(),
+                // Henüz açılmamış konu listede yoktur; ölçülmemiş sayılır.
+                level: levels.get(&topic.id).copied().unwrap_or_else(|| level.resolve(State::Unmeasured)),
                 existing: self.existing(&topic.id),
             })
             .collect();

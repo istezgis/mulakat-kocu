@@ -6,6 +6,7 @@ use rand::Rng;
 use rand::seq::SliceRandom;
 use serde::{Deserialize, Serialize};
 
+use crate::level::{Level, LevelChoice};
 use crate::mastery::State;
 use crate::model::{Body, Document, Job, Lang, Outcome, Question, Video, WrongOption};
 use crate::session::Reason;
@@ -25,6 +26,10 @@ pub struct QuestionView {
     pub author: Option<String>,
     /// Bu soruya verilen son yanıt. Ekran "neden bu soru?" cümlesini buradan kurar; yoksa yazmaz.
     pub last: Option<LastAnswer>,
+    /// `None`: seviyesi bilinmiyor.
+    pub level: Option<Level>,
+    /// İstenen seviye bulunamadıysa o seviye; ekran bunu söyler.
+    pub wanted: Option<Level>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -63,6 +68,8 @@ impl QuestionView {
             options,
             author: question.origin.as_ref().map(|origin| origin.author.clone()),
             last: None,
+            level: question.level,
+            wanted: None,
         }
     }
 }
@@ -125,6 +132,10 @@ pub struct TopicView {
     pub seen: usize,
     pub total: usize,
     pub jobs: usize,
+    /// Bu konuda sorulan seviye.
+    pub level: Level,
+    /// Konuya özel seçim. `None`: genel seçimi izler.
+    pub own_level: Option<LevelChoice>,
     /// Kullanıcının kendi açtığı konu; yalnızca bunlar silinebilir.
     pub own: bool,
 }
@@ -193,6 +204,9 @@ pub struct Settings {
     /// İlk açılıştaki "Mentorunu seç" ekranı geçildi mi?
     #[serde(default)]
     pub setup_done: bool,
+    /// Soruların genel seviyesi.
+    #[serde(default)]
+    pub level: LevelChoice,
 }
 
 /// Mentorun yeni soru yazmak için bilmesi gerekenler.
@@ -218,6 +232,8 @@ pub struct BriefTopic {
     pub id: String,
     pub name: String,
     pub score: Option<f64>,
+    /// Yazılacak soruların seviyesi.
+    pub level: Level,
     /// Aynısı yazılmasın diye var olan sorular.
     pub existing: Vec<String>,
 }

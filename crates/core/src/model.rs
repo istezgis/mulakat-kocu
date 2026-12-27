@@ -5,6 +5,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::level::Level;
+
 /// Bir quiz konusu, örneğin "Kubernetes ve CI/CD".
 ///
 /// `#[derive(...)]` derleyiciye "bu yetenekleri benim için yaz" der.
@@ -30,6 +32,9 @@ pub struct Question {
     pub explain: String,
     /// Mentor notu: bir adım ötesi, akılda tutma yolu ya da mülakatta nasıl söyleneceği.
     pub mentor: String,
+    /// `None`: seviyesi bilinmiyor. Seviye seçimi eklenmeden önce yazılmış mentor sorularında böyledir.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<Level>,
     /// Yalnızca yapay zekâ mentorun ürettiği sorularda doludur.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
@@ -184,6 +189,9 @@ pub struct Case {
     /// Puanlama ölçütleri. Cevaptan önce yazılır ki cevaba göre uydurulmasın.
     pub rubric: Vec<Criterion>,
     pub strong_answer: String,
+    /// Hazır vakalarda ve eski mentor vakalarında `None`.
+    #[serde(default)]
+    pub level: Option<Level>,
     /// Yazan mentor; hazır vakada `None`.
     #[serde(default)]
     pub author: Option<String>,

@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use serde::Deserialize;
 
 use crate::error::{Error, Result};
+use crate::level;
 use crate::model::{Body, Lang, Question, Topic, Video};
 
 /// Bir konunun iki dildeki dosyasını programın içine gömer.
@@ -62,6 +63,7 @@ impl Bank {
     /// Gömülü içeriği seçilen dilde yükler. Tek bir hatalı soru bile varsa hata döner.
     pub fn embedded(lang: Lang) -> Result<Self> {
         let mut bank = Bank { videos: serde_json::from_str(VIDEOS)?, ..Bank::default() };
+        let levels = level::built_in()?;
         for (tr, en) in FILES {
             let text = match lang {
                 Lang::Tr => tr,
@@ -69,7 +71,8 @@ impl Bank {
             };
             let file: TopicFile = serde_json::from_str(text)?;
             bank.topics.push(file.topic);
-            for question in file.questions {
+            for mut question in file.questions {
+                question.level = levels.get(&question.id).copied();
                 bank.add(question)?;
             }
         }

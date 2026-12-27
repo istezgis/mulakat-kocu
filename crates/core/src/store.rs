@@ -10,6 +10,7 @@ use std::time::Duration;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::error::Result;
+use crate::level::LevelChoice;
 use crate::model::{Case, CaseResult, Document, Job, Outcome, Question, Requirement, Topic};
 use crate::schedule::Card;
 use crate::score::PastExercise;
@@ -223,6 +224,23 @@ impl Store {
         Ok(removed)
     }
 
+    /// Konuya özel seviye seçimi ayarların yanında durur; ayrı tablo gerekmez.
+    pub fn topic_level(&self, topic: &str) -> Result<Option<LevelChoice>> {
+        Ok(self.setting(&topic_level_key(topic))?.as_deref().and_then(LevelChoice::parse))
+    }
+
+    /// `None` seçimi siler, konu yeniden genel seviyeyi izler.
+    pub fn set_topic_level(&self, topic: &str, level: Option<LevelChoice>) -> Result<()> {
+        let key = topic_level_key(topic);
+        match level {
+            Some(level) => self.set_setting(&key, level.as_str()),
+            None => {
+                self.db.execute("DELETE FROM settings WHERE key = ?1", [key])?;
+                Ok(())
+            }
+        }
+    }
+
     pub fn setting(&self, key: &str) -> Result<Option<String>> {
         // `optional()` "satır yok" hatasını None'a çevirir; diğer hatalar hata olarak kalır.
         Ok(self
@@ -406,6 +424,7 @@ impl Store {
                 tx.execute("DELETE FROM exercise_answers WHERE question_id = ?1", [&question.id])?;
             }
             tx.execute("DELETE FROM attempts WHERE topic = ?1", [id])?;
+            tx.execute("DELETE FROM settings WHERE key = ?1", [topic_level_key(id)])?;
             // Şart ilanda durur ama konusu kalmadı: ölçülemeyen şartlara geçer.
             tx.execute(
                 "UPDATE requirements SET json = json_set(json, '$.topic', NULL)
@@ -509,4 +528,8 @@ impl Store {
             statement.query_map([], |row| row.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
         texts.iter().map(|text| Ok(serde_json::from_str(text)?)).collect()
     }
+}
+
+fn topic_level_key(topic: &str) -> String {
+    format!("level:{topic}")
 }

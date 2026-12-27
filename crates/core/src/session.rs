@@ -6,6 +6,7 @@ use rand::Rng;
 use rand::seq::SliceRandom;
 use serde::{Deserialize, Serialize};
 
+use crate::level::Level;
 use crate::mastery::State;
 use crate::model::{Body, Question};
 use crate::schedule::Card;
@@ -44,6 +45,8 @@ pub enum Reason {
 pub struct Planned {
     pub question_id: String,
     pub reason: Reason,
+    /// İstenen seviyede görülmemiş soru kalmadığı için en yakını geldiyse, istenen seviye.
+    pub wanted: Option<Level>,
 }
 
 /// Seçim için gereken her şey. Tek struct'ta toplamak, uzun parametre listesinden okunaklıdır.
@@ -56,6 +59,9 @@ pub struct Input<'a> {
     pub mastery: &'a HashMap<String, f64>,
     /// Konuyu isteyen başvuru sayısı; çok istenen konunun yeni soruları öne geçer.
     pub demand: &'a HashMap<String, usize>,
+    /// Konu → istenen seviye. Yeni ve zayıf konu sorularına uygulanır; tekrarlar seviyeye bakmaz,
+    /// çünkü zamanı geçen tekrar unutulur.
+    pub levels: &'a HashMap<String, Level>,
     pub now: i64,
 }
 
@@ -72,14 +78,15 @@ pub fn plan(input: &Input, scope: &Scope, rng: &mut impl Rng) -> Vec<Planned> {
         pool.iter().copied().filter(|q| card(q).is_some_and(|c| c.due <= input.now)).collect();
     due.sort_by_key(|q| card(q).map(|c| c.due));
 
-    // 2) Zayıf konular, en zayıf önce; o konuda henüz görülmemiş sorular öncelikli.
+    // 2) Zayıf konular: görülmemiş olan, istenen seviyeye en yakın olan, en zayıf olan önce.
     let mut weak: Vec<_> = pool.iter().copied().filter(|q| is_weak(q, input.mastery)).collect();
     weak.sort_by(|a, b| {
-        let key = |q: &Question| (input.mastery[&q.topic], card(q).is_some());
+        let key = |q: &Question| (card(q).is_some(), level_gap(q, input), input.mastery[&q.topic]);
         key(a).partial_cmp(&key(b)).unwrap_or(std::cmp::Ordering::Equal)
     });
 
-    // 3) Yeni sorular: konu başına az görülen önce, eşitlikte işlerin çok istediği önce.
+    // 3) Yeni sorular: istenen seviyeye yakın, sonra konu başına az görülen, sonra işlerin çok
+    // istediği önce.
     let fresh = spread_over_topics(pool.iter().copied().filter(|q| card(q).is_none()).collect(), input);
 
     // 4) Geçmişten: vakti gelmemiş ama daha önce görülmüş sorular, en eski aralıklar önce.
@@ -99,6 +106,22 @@ pub fn plan(input: &Input, scope: &Scope, rng: &mut impl Rng) -> Vec<Planned> {
     picker.take(&past, SESSION_SIZE, Reason::Past);
 
     interleave(picker.picked)
+        .into_iter()
+        .map(|(question, reason)| {
+            let wanted = wanted_level(question, input);
+            let missed = matches!(reason, Reason::New | Reason::Weak) && question.level != Some(wanted);
+            Planned { question_id: question.id.clone(), reason, wanted: missed.then_some(wanted) }
+        })
+        .collect()
+}
+
+fn wanted_level(question: &Question, input: &Input) -> Level {
+    input.levels.get(&question.topic).copied().unwrap_or(Level::Medium)
+}
+
+/// İstenen seviyeye uzaklık. Seviyesi bilinmeyen soru en sona kalır.
+fn level_gap(question: &Question, input: &Input) -> u8 {
+    question.level.map_or(u8::MAX, |level| level.distance(wanted_level(question, input)))
 }
 
 fn in_scope(question: &Question, scope: &Scope, mastery: &HashMap<String, f64>) -> bool {
@@ -116,7 +139,7 @@ fn is_weak(question: &Question, mastery: &HashMap<String, f64>) -> bool {
 }
 
 /// Yeni soruları konulara yayar: her konudan bir soru, sonra ikinciler...
-fn spread_over_topics<'a>(questions: Vec<&'a Question>, input: &Input) -> Vec<&'a Question> {
+fn spread_over_topics<'a>(mut questions: Vec<&'a Question>, input: &Input) -> Vec<&'a Question> {
     // Konu başına daha önce görülen soru sayısından başla ki az çalışılan konu öne geçsin.
     let mut turn: HashMap<&str, usize> = HashMap::new();
     for question in input.questions {
@@ -124,6 +147,7 @@ fn spread_over_topics<'a>(questions: Vec<&'a Question>, input: &Input) -> Vec<&'
             *turn.entry(&question.topic).or_default() += 1;
         }
     }
+    questions.sort_by_key(|question| level_gap(question, input));
     let mut ranked: Vec<_> = questions
         .into_iter()
         .map(|question| {
@@ -132,7 +156,7 @@ fn spread_over_topics<'a>(questions: Vec<&'a Question>, input: &Input) -> Vec<&'
             *seen += 1;
             let demand = input.demand.get(&question.topic).copied().unwrap_or(0);
             // `Reverse` büyükten küçüğe sıralatır.
-            ((rank, std::cmp::Reverse(demand)), question)
+            ((level_gap(question, input), rank, std::cmp::Reverse(demand)), question)
         })
         .collect();
     ranked.sort_by_key(|(key, _)| *key);
@@ -167,7 +191,7 @@ impl<'a> Picker<'a> {
 
 /// Aynı konunun ve aynı soru türünün art arda gelmesini önler.
 /// Karışık sıra hem sıkmaz hem de kalıcı öğrenmeye yardım eder (interleaving).
-fn interleave(mut rest: Vec<(&Question, Reason)>) -> Vec<Planned> {
+fn interleave(mut rest: Vec<(&Question, Reason)>) -> Vec<(&Question, Reason)> {
     let mut ordered: Vec<(&Question, Reason)> = Vec::with_capacity(rest.len());
     while !rest.is_empty() {
         let best = match ordered.last() {
@@ -186,7 +210,4 @@ fn interleave(mut rest: Vec<(&Question, Reason)>) -> Vec<Planned> {
         ordered.push(rest.remove(best));
     }
     ordered
-        .into_iter()
-        .map(|(question, reason)| Planned { question_id: question.id.clone(), reason })
-        .collect()
 }

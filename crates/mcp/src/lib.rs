@@ -12,6 +12,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use coach_core::Coach;
+use coach_core::level::Level;
 use coach_core::model::{Body, Origin, Question, WrongOption};
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{ServerCapabilities, ServerConfig};
@@ -42,6 +43,10 @@ pub struct NewQuestion {
     explain: String,
     /// A mentor's remark: what an interviewer listens for, or a memory hook.
     mentor: String,
+    /// "easy" (one clear idea), "medium" (a realistic trade-off) or "hard" (interacting constraints or a
+    /// subtle failure). Use the topic's `level` from get_overview unless the learner asks otherwise.
+    #[serde(default)]
+    level: Option<String>,
     /// Your product name, for example "Claude" or "ChatGPT".
     author: String,
 }
@@ -92,6 +97,7 @@ impl CoachServer {
                     body: Body::Choice { answer: new.answer, wrong: wrong.collect() },
                     explain: new.explain,
                     mentor: new.mentor,
+                    level: new.level.as_deref().and_then(Level::parse),
                     origin: Some(Origin { author: new.author, lang, source: None, video: None }),
                 })
                 .map_err(text)?;

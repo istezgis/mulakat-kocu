@@ -132,6 +132,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::remove_topic,
             commands::cases,
             commands::create_case,
+            commands::set_topic_level,
             commands::follow_up,
             commands::grade_case,
             commands::save_case_result,

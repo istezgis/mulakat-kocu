@@ -5,6 +5,7 @@ use std::collections::VecDeque;
 
 use coach_core::Coach;
 use coach_core::content::Bank;
+use coach_core::level::Level;
 use coach_core::model::{Body, Lang, Video};
 use coach_core::store::Store;
 use coach_mentor::links::Links;
@@ -82,10 +83,10 @@ fn only_questions_that_survive_the_blind_review_are_kept() {
         Box::new(|prompt| {
             let wrong = right_option(prompt, 2) % 4 + 1;
             json!({"answers": [
-                {"question": 1, "option": right_option(prompt, 1), "sound": true},
-                {"question": 2, "option": wrong, "sound": true},
-                {"question": 3, "option": right_option(prompt, 3), "sound": false},
-                {"question": 9, "option": 0, "sound": true}
+                {"question": 1, "option": right_option(prompt, 1), "sound": true, "level": "medium"},
+                {"question": 2, "option": wrong, "sound": true, "level": "medium"},
+                {"question": 3, "option": right_option(prompt, 3), "sound": false, "level": "medium"},
+                {"question": 9, "option": 0, "sound": true, "level": "medium"}
             ]})
         }),
     ]);
@@ -104,11 +105,39 @@ fn only_questions_that_survive_the_blind_review_are_kept() {
     coach.add_question(kept[0].clone()).unwrap();
 }
 
+/// İstenen seviye özetteki konudan gelir ve denetçiye söylenmez; iki adımlık fark elenir.
+#[test]
+fn a_question_far_from_its_level_is_dropped() {
+    let mut brief = brief();
+    brief.topics.iter_mut().for_each(|topic| topic.level = Level::Easy);
+    let model = FakeModel::new(vec![
+        Box::new(|_| json!({"questions": [draft("same", ""), draft("near", ""), draft("far", "")]})),
+        Box::new(|prompt| {
+            let answers: Vec<Value> = ["easy", "medium", "hard"]
+                .iter()
+                .enumerate()
+                .map(|(index, level)| {
+                    let option = right_option(prompt, index + 1);
+                    json!({"question": index + 1, "option": option, "sound": true, "level": level})
+                })
+                .collect();
+            json!({ "answers": answers })
+        }),
+    ]);
+    let kept = questions::write(&model, &FakeLinks, &brief, 1, &mut StdRng::seed_from_u64(1)).unwrap();
+    let kept: Vec<_> = kept.iter().map(|question| (question.q.as_str(), question.level)).collect();
+    assert_eq!(kept, [("same", Some(Level::Easy)), ("near", Some(Level::Easy))]);
+    let asked = model.asked.borrow();
+    assert!(asked[0].0.contains(r#""level":"easy""#) && !asked[1].0.contains(r#""level":"easy""#));
+}
+
 #[test]
 fn unverified_links_are_dropped() {
     let model = FakeModel::new(vec![
         Box::new(|_| json!({"questions": [draft("ok", "invented")]})),
-        Box::new(|p| json!({"answers": [{"question": 1, "option": right_option(p, 1), "sound": true}]})),
+        Box::new(
+            |p| json!({"answers": [{"question": 1, "option": right_option(p, 1), "sound": true, "level": "medium"}]}),
+        ),
     ]);
     let kept = questions::write(&model, &FakeLinks, &brief(), 1, &mut StdRng::seed_from_u64(1)).unwrap();
     let origin = kept[0].origin.as_ref().unwrap();

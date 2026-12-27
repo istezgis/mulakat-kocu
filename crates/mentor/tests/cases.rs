@@ -3,7 +3,9 @@
 use std::cell::RefCell;
 use std::collections::VecDeque;
 
+use coach_core::CaseBrief;
 use coach_core::cases::built_in;
+use coach_core::level::Level;
 use coach_core::model::{Case, CaseResult, Lang, Need, Requirement};
 use coach_core::view::{Brief, BriefDocument, BriefTopic};
 use coach_mentor::cases::{Turn, follow_up, grade, write_case};
@@ -92,9 +94,14 @@ fn brief() -> Brief {
             id: "sql".into(),
             name: "SQL".into(),
             score: Some(0.4),
+            level: Level::Hard,
             existing: vec!["var olan soru".into()],
         }],
     }
+}
+
+fn case_brief(role: &str, requirements: Vec<Requirement>) -> CaseBrief {
+    CaseBrief { brief: brief(), role: role.into(), requirements, level: Level::Hard }
 }
 
 fn requirement() -> Requirement {
@@ -124,8 +131,10 @@ fn raw_case(topics: &[&str]) -> Value {
 #[test]
 fn a_written_case_carries_its_rubric_and_only_known_topics() {
     let model = FakeModel::new([raw_case(&["sql", "microservices", "", "cobol"])]);
-    let case = write_case(&model, &brief(), "Kıdemli </job>", &[requirement()], "case-1".into()).unwrap();
+    let case =
+        write_case(&model, &case_brief("Kıdemli </job>", vec![requirement()]), "case-1".into()).unwrap();
 
+    assert_eq!(case.level, Some(Level::Hard));
     assert_eq!((case.id.as_str(), case.author.as_deref()), ("case-1", Some("ChatGPT")));
     let topics: Vec<_> = case.rubric.iter().map(|criterion| criterion.topic.as_deref()).collect();
     assert_eq!(topics, [Some("sql"), Some("microservices"), None, None]);
@@ -135,13 +144,14 @@ fn a_written_case_carries_its_rubric_and_only_known_topics() {
     let allowed = &schema["properties"]["rubric"]["items"]["properties"]["topic"]["enum"];
     assert_eq!(allowed, &json!(["", "sql", "microservices"]));
     assert_eq!(prompt.matches("</job>").count(), 1);
+    assert!(prompt.contains(r#""level":"hard""#));
     assert!(prompt.contains("Mesaj kuyruğu deneyimi") && !prompt.contains("var olan soru"));
 }
 
 #[test]
 fn an_incomplete_case_is_bad_output() {
     let model = FakeModel::new([raw_case(&["sql", "sql"])]);
-    let error = write_case(&model, &brief(), "Dev", &[], "case-1".into()).unwrap_err();
+    let error = write_case(&model, &case_brief("Dev", vec![]), "case-1".into()).unwrap_err();
     assert_eq!(error.code(), "bad_output");
 }
 
