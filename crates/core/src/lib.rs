@@ -3,18 +3,25 @@
 //! Bu paket arayüzü de MCP'yi de tanımaz; ikisi de bu paketi kullanır (Clean Architecture'daki
 //! "Core" katmanı). Dışarıya açılan tek kapı [`Coach`] tipidir.
 //!
-//! Okuma sırası: `model` → `grading` → `schedule` → `mastery` → `session` → `store` → bu dosya.
+//! Okuma sırası: `model` → `grading` → `schedule` → `mastery` → `session` → `store` → `documents` → `keywords` → `score` → bu dosya.
 
 /// Uygulamanın değişmeyen kimliği. Görünen ad değişse de kayıtların yeri değişmesin diye ayrı.
 /// `src-tauri/tauri.conf.json` içindeki `identifier` ile aynı olmalıdır; bunu bir test denetler.
 pub const APP_ID: &str = "com.istezgis.interviewcoach";
 
+pub mod cases;
 pub mod content;
+pub mod documents;
 pub mod error;
 pub mod grading;
+pub mod keywords;
 pub mod mastery;
 pub mod model;
+mod preparation;
+pub mod readiness;
+pub mod requirements;
 pub mod schedule;
+pub mod score;
 pub mod session;
 pub mod store;
 pub mod view;
@@ -26,10 +33,13 @@ use rand::Rng;
 
 use content::Bank;
 use error::{Error, Result};
-use model::{Answer, Job, Lang, Outcome, Question};
-use session::Scope;
-use store::{Attempt, Store};
-use view::{Brief, BriefTopic, Feedback, JobView, Overview, QuestionView, Settings, TopicView, Trap};
+use model::{Answer, Job, Lang, Outcome, Question, Requirement, Topic};
+use score::ScoreBoard;
+use session::{Reason, Scope};
+use store::{Attempt, SavedJob, Store, StoredFile};
+use view::{
+    Brief, BriefDocument, BriefTopic, Feedback, JobView, Overview, QuestionView, Settings, TopicView, Trap,
+};
 
 /// Uygulamanın beyni: soru bankası ile kayıtları bir araya getirir.
 ///
@@ -43,6 +53,11 @@ pub struct Coach {
 
 /// Arka planda günde bir kez soru üretilir. 20 saat, saat kaymasına pay bırakır.
 const AUTO_BATCH_EVERY: i64 = 20 * 3600;
+/// Mentora gönderilen belge metninin sınırları (karakter). İlanın istediği beceriler genelde baştadır.
+const DOCUMENT_CHARS: usize = 4_000;
+const ALL_DOCUMENTS_CHARS: usize = 12_000;
+/// Kullanıcının açtığı konuların kimliği bununla başlar; hazır konularla karışmaz.
+const OWN_TOPIC: &str = "own-";
 
 impl Coach {
     pub fn open(path: &Path) -> Result<Self> {
@@ -58,6 +73,11 @@ impl Coach {
 
     /// Uygulama açıkken MCP üzerinden eklenen soruları görmek için bankayı tazeler.
     fn reload_custom_questions(&mut self) -> Result<()> {
+        for topic in self.store.topics()? {
+            if !self.bank.has_topic(&topic.id) {
+                self.bank.topics.push(topic);
+            }
+        }
         for question in self.store.custom_questions()? {
             let same_lang = question.origin.as_ref().is_none_or(|origin| origin.lang == self.lang);
             if same_lang && self.bank.question(&question.id).is_none() {
@@ -70,6 +90,9 @@ impl Coach {
     /// Yeni bir tur hazırlar.
     pub fn start(&mut self, scope: &Scope, now: i64, rng: &mut impl Rng) -> Result<Vec<QuestionView>> {
         self.reload_custom_questions()?;
+        if let Scope::Exercise { id } = scope {
+            return self.exercise(*id, rng);
+        }
         let cards = self.store.cards()?;
         let mastery = mastery_by_topic(&self.store.attempts()?);
         let demand = demand(&self.store.jobs()?);
@@ -90,12 +113,25 @@ impl Coach {
             .collect())
     }
 
+    /// Kayıtlı egzersizin soruları. Sonradan kaldırılmış sorular atlanır.
+    fn exercise(&self, id: i64, rng: &mut impl Rng) -> Result<Vec<QuestionView>> {
+        let ids = self.store.exercise_questions(id)?;
+        Ok(ids
+            .iter()
+            .filter_map(|id| self.bank.question(id))
+            .map(|question| {
+                QuestionView::new(question, self.bank.topic_name(&question.topic), Reason::Exercise, rng)
+            })
+            .collect())
+    }
+
     /// Yanıtı değerlendirir, kaydeder ve öğretici geri bildirimi döndürür.
     pub fn answer(
         &mut self,
         question_id: &str,
         answer: &Answer,
         confident: bool,
+        exercise: Option<i64>,
         now: i64,
     ) -> Result<Feedback> {
         let question =
@@ -103,8 +139,9 @@ impl Coach {
         let outcome = grading::grade(question, answer, confident)?;
         let card = schedule::next(self.store.cards()?.get(question_id).copied(), outcome, now);
         let feedback = Feedback::new(question, outcome, card.interval, self.bank.videos(&question.topic));
-        let attempt = Attempt { question_id: question.id.clone(), topic: question.topic.clone(), outcome };
-        self.store.record(&attempt, card, now)?;
+        let attempt =
+            Attempt { question_id: question.id.clone(), topic: question.topic.clone(), outcome, at: now };
+        self.store.record(&attempt, card, exercise)?;
         Ok(feedback)
     }
 
@@ -130,6 +167,7 @@ impl Coach {
                     seen: ids().filter(|q| cards.contains_key(&q.id)).count(),
                     total: ids().count(),
                     jobs: demand.get(&topic.id).copied().unwrap_or(0),
+                    own: topic.id.starts_with(OWN_TOPIC),
                 }
             })
             .collect();
@@ -137,6 +175,10 @@ impl Coach {
         topics
             .sort_by(|a, b| a.risk_order().partial_cmp(&b.risk_order()).unwrap_or(std::cmp::Ordering::Equal));
 
+        let jobs = jobs
+            .into_iter()
+            .map(|SavedJob { id, job }| Ok(JobView::new(id, job, self.store.documents(id)?, &mastery)))
+            .collect::<Result<_>>()?;
         let active_days = self.store.active_days_ago(now)?;
         Ok(Overview {
             due: cards
@@ -147,28 +189,183 @@ impl Coach {
             streak: streak(&active_days),
             recent_days: (0..7).map(|day| active_days.contains(&day)).collect(),
             traps: self.traps(&attempts),
-            jobs: jobs.iter().map(|job| JobView::new(job, &mastery)).collect(),
+            jobs,
             topics,
         })
     }
 
-    /// JSON metninden iş listesini içe aktarır. Bilinmeyen konu varsa hiçbir şey değişmez.
-    pub fn import_jobs(&mut self, json: &str) -> Result<usize> {
+    /// Skor tablosu: bütün konuların ölçümü ve geçmiş egzersizler.
+    pub fn score_board(&mut self, now: i64) -> Result<ScoreBoard> {
+        self.reload_custom_questions()?;
+        let attempts = self.store.attempts()?;
+        Ok(ScoreBoard {
+            answered: attempts.len(),
+            accuracy: score::accuracy(attempts.iter()),
+            overconfident: score::overconfident(attempts.iter()),
+            streak: streak(&self.store.active_days_ago(now)?),
+            topics: self.bank.topics.iter().map(|topic| score::row(topic, &attempts, now)).collect(),
+            exercises: self.store.exercises()?,
+        })
+    }
+
+    /// Daha önce dışa aktarılmış iş listesini okur. Hiçbir şey kaydetmez; bilinmeyen konu varsa hata verir.
+    pub fn parse_jobs(&self, json: &str) -> Result<Vec<Job>> {
         let jobs: Vec<Job> = serde_json::from_str(json)?;
         jobs.iter().try_for_each(|job| self.check_job(job))?;
-        self.store.replace_jobs(&jobs)?;
-        Ok(jobs.len())
+        Ok(jobs)
     }
 
-    pub fn add_job(&mut self, job: &Job) -> Result<()> {
+    /// Yapay zekâ olmadan, belge metninden tek bir iş taslağı çıkarır. Rol dosya adından gelir;
+    /// kullanıcı kaydetmeden önce düzeltir.
+    pub fn draft_job(&self, name: &str, text: &str) -> Job {
+        let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+        let role = stem.split(['_', '-', ' ']).filter(|word| !word.is_empty()).collect::<Vec<_>>().join(" ");
+        Job { company: String::new(), role, from_posting: true, topics: self.topics_in(text) }
+    }
+
+    /// İşi ekler ve kimliğini döndürür. Aynı şirket ve rol zaten varsa yenisini açmaz, konularını birleştirir.
+    pub fn add_job(&mut self, job: &Job) -> Result<i64> {
         self.check_job(job)?;
-        self.store.add_job(job)
+        let same = |saved: &SavedJob| {
+            keywords::lower(&saved.job.company) == keywords::lower(&job.company)
+                && keywords::lower(&saved.job.role) == keywords::lower(&job.role)
+        };
+        let Some(SavedJob { id, job: mut known }) = self.store.jobs()?.into_iter().find(same) else {
+            return self.store.add_job(job);
+        };
+        merge(&mut known.topics, job.topics.clone());
+        known.from_posting |= job.from_posting;
+        self.store.update_job(id, &known)?;
+        Ok(id)
     }
 
-    pub fn remove_job(&mut self, company: &str, role: &str) -> Result<()> {
-        let mut jobs = self.store.jobs()?;
-        jobs.retain(|job| job.company != company || job.role != role);
-        self.store.replace_jobs(&jobs)
+    pub fn update_job(&mut self, id: i64, job: &Job) -> Result<()> {
+        self.check_job(job)?;
+        self.store.update_job(id, job)
+    }
+
+    pub fn remove_job(&mut self, id: i64) -> Result<()> {
+        self.store.remove_job(id)
+    }
+
+    /// Belgeyi işe bağlar ve metninde geçen konuları işe ekler. Yeni eklenen konu sayısını döndürür.
+    pub fn attach(&mut self, job: i64, name: &str, content: &[u8]) -> Result<usize> {
+        let text = documents::text_of(name, content)?;
+        let mut known = self.saved_job(job)?;
+        self.store.add_document(job, name, &text, content)?;
+        let before = known.topics.len();
+        merge(&mut known.topics, self.topics_in(&text));
+        let added = known.topics.len() - before;
+        if added > 0 {
+            self.store.update_job(job, &known)?;
+        }
+        Ok(added)
+    }
+
+    pub fn document_texts(&self, job: i64) -> Result<Vec<String>> {
+        self.store.document_texts(job)
+    }
+
+    pub fn file(&self, document: i64) -> Result<Option<StoredFile>> {
+        self.store.file(document)
+    }
+
+    pub fn remove_document(&self, id: i64) -> Result<()> {
+        self.store.remove_document(id)
+    }
+
+    /// Mentorun çıkardığı şartları kaydeder ve teknik olanların konularını işe ekler.
+    pub fn save_requirements(&mut self, job: i64, found: &[Requirement]) -> Result<()> {
+        let mut saved = self.saved_job(job)?;
+        self.store.replace_requirements(job, found)?;
+        merge(&mut saved.topics, found.iter().filter_map(|requirement| requirement.topic.clone()).collect());
+        self.store.update_job(job, &saved)
+    }
+
+    pub fn update_requirement(&self, requirement: &Requirement) -> Result<()> {
+        if let Some(topic) = requirement.topic.as_deref().filter(|topic| !self.bank.has_topic(topic)) {
+            return Err(Error::InvalidContent { id: topic.into(), reason: "bilinmeyen konu".into() });
+        }
+        self.store.update_requirement(requirement)
+    }
+
+    pub fn remove_requirement(&self, id: i64) -> Result<()> {
+        self.store.remove_requirement(id)
+    }
+
+    fn saved_job(&self, id: i64) -> Result<Job> {
+        let found = self.store.jobs()?.into_iter().find(|saved| saved.id == id);
+        found
+            .map(|saved| saved.job)
+            .ok_or_else(|| Error::InvalidContent { id: id.to_string(), reason: "iş bulunamadı".into() })
+    }
+
+    /// Metinde geçen konular: hazır konular kelimelerinden, kullanıcının konuları adlarından tanınır.
+    pub fn topics_in(&self, text: &str) -> Vec<String> {
+        let mut found: Vec<String> = keywords::topics_in(text).into_iter().map(String::from).collect();
+        // Tam kelime aranır: "Go" konusu "Google" içinde bulunmasın.
+        let text = keywords::fold(text);
+        let own = self.bank.topics.iter().filter(|topic| topic.id.starts_with(OWN_TOPIC));
+        let named = own.filter(|topic| keywords::count(&text, &keywords::fold(&topic.name)) > 0);
+        found.extend(named.map(|topic| topic.id.clone()));
+        found
+    }
+
+    /// Yazılan isim için konu taslağı. Kaydedilmez; ancak soruları hazır olunca [`Self::add_topic`] ile eklenir.
+    pub fn draft_topic(&self, name: &str) -> Topic {
+        let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+        let slug: String = keywords::lower(&name)
+            .chars()
+            .map(|letter| if letter.is_alphanumeric() { letter } else { '-' })
+            .collect();
+        Topic { id: format!("{OWN_TOPIC}{slug}"), name }
+    }
+
+    pub fn add_topic(&mut self, topic: &Topic) -> Result<()> {
+        self.reload_custom_questions()?;
+        if !self.bank.has_topic(&topic.id) {
+            self.store.add_topic(topic)?;
+            self.bank.topics.push(topic.clone());
+        }
+        Ok(())
+    }
+
+    /// Kullanıcının açtığı konuyu soruları ve yanıtlarıyla siler, işlerden de çıkarır.
+    pub fn remove_topic(&mut self, id: &str) -> Result<bool> {
+        if !self.store.remove_topic(id)? {
+            return Ok(false);
+        }
+        self.bank.remove_topic(id);
+        for SavedJob { id: job_id, mut job } in self.store.jobs()? {
+            if job.topics.iter().any(|topic| topic == id) {
+                job.topics.retain(|topic| topic != id);
+                self.store.update_job(job_id, &job)?;
+            }
+        }
+        Ok(true)
+    }
+
+    pub fn add_exercise(&mut self, title: &str, questions: &[String], now: i64) -> Result<i64> {
+        self.store.add_exercise(title, questions, now)
+    }
+
+    /// Mentor yokken: verilen konuların hazır sorularından egzersiz seçer. Zamanı gelen, zayıf ve
+    /// yeni soru dengesi günlük turdakiyle aynıdır.
+    pub fn pick_ready(
+        &mut self,
+        topics: &[String],
+        count: usize,
+        now: i64,
+        rng: &mut impl Rng,
+    ) -> Result<Vec<String>> {
+        let mut picked: Vec<String> = Vec::new();
+        let scope = Scope::Topics { ids: topics.to_vec() };
+        merge(&mut picked, self.start(&scope, now, rng)?.into_iter().map(|question| question.id).collect());
+        // Bir tur 7 sorudur; daha çoğu istendiyse konunun kalan sorularıyla tamamlanır.
+        let rest = self.bank.questions.iter().filter(|question| topics.contains(&question.topic));
+        merge(&mut picked, rest.map(|question| question.id.clone()).collect());
+        picked.truncate(count);
+        Ok(picked)
     }
 
     fn check_job(&self, job: &Job) -> Result<()> {
@@ -223,6 +420,7 @@ impl Coach {
             theme: get("theme", "system")?,
             mentor: get("mentor", "auto")?,
             profile: get("profile", "")?,
+            setup_done: get("setup_done", "")? == "yes",
         })
     }
 
@@ -236,6 +434,7 @@ impl Coach {
         self.store.set_setting("theme", &settings.theme)?;
         self.store.set_setting("mentor", &settings.mentor)?;
         self.store.set_setting("profile", settings.profile.trim())?;
+        self.store.set_setting("setup_done", if settings.setup_done { "yes" } else { "" })?;
         if settings.lang != self.lang {
             self.lang = settings.lang;
             self.bank = Bank::embedded(self.lang)?;
@@ -268,19 +467,54 @@ impl Coach {
                 id: topic.id.clone(),
                 name: topic.name.clone(),
                 score: topic.score,
-                existing: self
-                    .bank
-                    .questions
-                    .iter()
-                    .filter(|question| question.topic == topic.id)
-                    .map(|question| question.q.clone())
-                    .collect(),
+                existing: self.existing(&topic.id),
             })
             .collect();
+        let ids: Vec<&str> = overview.topics.iter().take(count).map(|topic| topic.id.as_str()).collect();
+        let documents = self.brief_documents(&ids, &overview.jobs)?;
         let mut roles: Vec<String> = overview.jobs.into_iter().map(|job| job.job.role).collect();
         roles.sort();
         roles.dedup();
-        Ok(Brief { lang: self.lang, profile: self.settings()?.profile, roles, topics })
+        Ok(Brief { lang: self.lang, profile: self.settings()?.profile, roles, documents, topics })
+    }
+
+    /// Egzersizin özeti: verilen konular ve onlarda var olan sorular.
+    pub fn exercise_brief(&mut self, topics: &[Topic], now: i64) -> Result<Brief> {
+        let mut brief = self.brief(0, now)?;
+        let ids: Vec<&str> = topics.iter().map(|topic| topic.id.as_str()).collect();
+        let jobs = self.overview(now)?.jobs;
+        brief.documents = self.brief_documents(&ids, &jobs)?;
+        let mastery = mastery_by_topic(&self.store.attempts()?);
+        brief.topics = topics
+            .iter()
+            .map(|topic| BriefTopic {
+                id: topic.id.clone(),
+                name: topic.name.clone(),
+                score: mastery.get(&topic.id).copied(),
+                existing: self.existing(&topic.id),
+            })
+            .collect();
+        Ok(brief)
+    }
+
+    fn existing(&self, topic: &str) -> Vec<String> {
+        self.bank.questions.iter().filter(|q| q.topic == topic).map(|q| q.q.clone()).collect()
+    }
+
+    fn brief_documents(&self, topics: &[&str], jobs: &[JobView]) -> Result<Vec<BriefDocument>> {
+        let mut left = ALL_DOCUMENTS_CHARS;
+        let mut documents = Vec::new();
+        for job in jobs.iter().filter(|job| job.job.topics.iter().any(|id| topics.contains(&id.as_str()))) {
+            for text in self.store.document_texts(job.id)? {
+                // Bayt değil karakter sayılır; Türkçe harfin ortasından kesilmez.
+                let text: String = text.chars().take(DOCUMENT_CHARS.min(left)).collect();
+                left -= text.chars().count();
+                if !text.is_empty() {
+                    documents.push(BriefDocument { role: job.job.role.clone(), text });
+                }
+            }
+        }
+        Ok(documents)
     }
 
     /// Emin olup yanıldığın ve henüz düzeltmediğin sorular.
@@ -313,6 +547,15 @@ fn mastery_by_topic(attempts: &[Attempt]) -> HashMap<String, f64> {
         .collect()
 }
 
+/// `new` içinde olup `known` içinde olmayanları sırayı bozmadan ekler.
+fn merge(known: &mut Vec<String>, new: Vec<String>) {
+    for item in new {
+        if !known.contains(&item) {
+            known.push(item);
+        }
+    }
+}
+
 /// Kayıtlı dili okur; kayıt yoksa ya da tanınmıyorsa Türkçe.
 fn read_lang(store: &Store) -> Result<Lang> {
     Ok(match store.setting("lang")?.as_deref() {
@@ -322,9 +565,9 @@ fn read_lang(store: &Store) -> Result<Lang> {
 }
 
 /// Konu → o konuyu isteyen iş sayısı.
-fn demand(jobs: &[Job]) -> HashMap<String, usize> {
+fn demand(jobs: &[SavedJob]) -> HashMap<String, usize> {
     let mut demand = HashMap::new();
-    for topic in jobs.iter().flat_map(|job| &job.topics) {
+    for topic in jobs.iter().flat_map(|saved| &saved.job.topics) {
         *demand.entry(topic.clone()).or_default() += 1;
     }
     demand

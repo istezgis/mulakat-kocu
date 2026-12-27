@@ -1,0 +1,168 @@
+[
+ {
+  "id": "case-double-charge",
+  "title": "Aynı sipariş için iki kez çekilen ödeme",
+  "situation": "Bir e-ticaret uygulamasının ödeme servisi ASP.NET Core ve EF Core ile yazılmış. Servis, kartı çekmesi için dışarıdaki bir ödeme sağlayıcısını çağırıyor. Yoğun saatlerde sağlayıcı geç yanıt veriyor, mobil uygulama 10 saniye sonra vazgeçip isteği yeniden gönderiyor. Bazı müşterilerin kartından aynı sipariş için iki kez para çekildiği anlaşılıyor.",
+  "constraints": [
+   "Servis üç kopya olarak çalışıyor; aynı siparişin iki isteği farklı kopyalara düşebiliyor.",
+   "Sağlayıcı idempotency anahtarı kabul ediyor ama anahtarı 24 saat hatırlıyor.",
+   "Mobil uygulamanın eski sürümleri anahtar göndermiyor ve kısa sürede güncellenemiyor.",
+   "Sağlayıcıdan yanıt gelmediğinde paranın çekilip çekilmediği bilinmiyor.",
+   "Kesin reddedilen bir ödemeden sonra müşteri başka kartla yeniden deneyebilmeli."
+  ],
+  "question": "Bir siparişin parasının iki kez çekilmesini nasıl önlersin? Eşzamanlı istekleri, zaman aşımını ve daha önce oluşmuş çift çekimleri de ele al.",
+  "hint": "Önce şunu netleştir: iki isteğin aynı niyet olduğunu ne belirliyor? Sonra \"yanıt gelmedi\" ile \"ödeme başarısız\" arasındaki farkı düşün.",
+  "rubric": [
+   {
+    "name": "Aynı niyeti tanımak",
+    "expect": "Her ödeme girişimine sabit bir anahtar verir ve tekrarlarda aynısını kullanır. Eski istemciler için anahtarı sunucuda siparişe bağlı girişimden üretir. Kesin redden sonra yeni girişim ve yeni anahtar açar.",
+    "topic": "payments"
+   },
+   {
+    "name": "Eşzamanlı istekler",
+    "expect": "Tekilliği veritabanındaki benzersiz kısıtla sağlar. Bellekteki kilidin ve \"önce bak, sonra ekle\" yönteminin birden çok kopyada yetmediğini söyler.",
+    "topic": "sql"
+   },
+   {
+    "name": "Belirsiz sonuç",
+    "expect": "Zaman aşımını başarısızlık saymaz. Durumu belirsiz olarak saklar, sağlayıcıya sorar ya da aynı anahtarla tekrar eder. Anahtarın 24 saatlik ömrünü hesaba katar.",
+    "topic": "payments"
+   },
+   {
+    "name": "Kayıt ve transaction sınırı",
+    "expect": "Girişimi dış çağrıdan önce kalıcı kaydeder, sonucu ayrı bir transaction ile yazar. HTTP çağrısı boyunca veritabanı transaction'ını açık tutmaz.",
+    "topic": "efcore"
+   },
+   {
+    "name": "Mutabakat ve düzeltme",
+    "expect": "Sağlayıcının kayıtlarını kendi kayıtlarıyla düzenli karşılaştırır, geçmiş çift çekimleri bulup iade eder ve yenileri için alarm kurar.",
+    "topic": "payments"
+   }
+  ],
+  "strong_answer": "Sorunun kökü şu: istemci \"yanıt gelmedi\" durumunu \"olmadı\" sanıp yeniden deniyor, biz de her isteği yeni bir ödeme sayıyoruz. Yeniden denemeyi engelleyemem, o yüzden tekrarı zararsız hâle getiririm.\n\nHer ödeme için sunucuda bir PaymentAttempt kaydı açarım: sipariş numarası, tutar, durum ve sağlayıcıya göndereceğim idempotency anahtarı. Eski uygulamalar anahtar göndermediği için kimliği siparişten çıkarırım. Bir siparişin aynı anda tek bir açık ya da başarılı girişimi olabilir. Bunu kodla değil, veritabanında filtreli benzersiz indeksle garanti ederim. İki istek farklı kopyalara aynı anda düşse bile biri ekler, diğeri benzersizlik hatası alır, var olan girişimi okur ve onun durumunu döner. Kart kesin reddedildiyse girişim kapanır, müşteri yeni bir girişim ve yeni anahtarla devam eder.\n\nSıra şöyle: girişimi \"işleniyor\" olarak kaydedip commit ederim, sağlayıcıyı çağırırım, sonucu ikinci bir kısa transaction ile yazarım. HTTP çağrısını transaction içinde yapmam; sağlayıcı yavaşladığında kilitler ve bağlantılar da beklerdi.\n\nZaman aşımında durumu \"belirsiz\" yaparım. Bir arka plan işi sağlayıcıya kendi referansımla durumu sorar. Tekrar göndermem gerekirse aynı anahtarı kullanırım. 24 saat geçtiyse anahtar artık korumaz; o noktada sorgulamadan asla tekrar göndermem.\n\nGeçmiş için sağlayıcının işlem dökümünü bizim kayıtlarla eşleştirir, aynı siparişte birden çok başarılı çekimi bulup fazlasını iade ederim. Aynı karşılaştırma her gün çalışır; çift çekim sayısı ve uzun süre belirsiz kalan girişimler alarm üretir. Bunun bedeli ek bir tablo ve bir arka plan işi, ama para söz konusu olduğunda bu bedel makul."
+ },
+ {
+  "id": "case-slow-orders",
+  "title": "Büyük müşterilerde yavaşlayan sipariş listesi",
+  "situation": "Şirketlere satış yapan bir uygulamada müşteriler geçmiş siparişlerini listeliyor. Orders tablosu SQL Server üzerinde 40 milyon satıra ulaştı. Sorgu müşteri ve yıla göre süzüyor (YEAR(CreatedAt) = @year), en yeniden eskiye sıralıyor ve OFFSET ile sayfalıyor. Çoğu müşteride liste hızlı açılırken büyük müşterilerde 8 saniyeyi buluyor. Aynı müşteride bile bazen hızlı, bazen yavaş olduğu söyleniyor.",
+  "constraints": [
+   "Tabloya yoğun saatte saniyede yaklaşık 300 yeni sipariş yazılıyor; her yeni indeks yazmayı da pahalılaştırıyor.",
+   "Müşterilerin çoğunun birkaç düzine, birkaçının ise bir milyondan fazla siparişi var.",
+   "Liste ekranı altı alan gösteriyor ama kod bütün entity'yi ve ilişkili satırları yüklüyor.",
+   "Bakım için kesinti yapılamıyor ve bu çeyrekte sunucu büyütülemiyor."
+  ],
+  "question": "Yavaşlığın nedenini nasıl bulursun ve hangi değişiklikleri hangi sırayla yaparsın?",
+  "hint": "İndeks eklemeden önce kanıt topla. Aynı sorgunun müşteriye göre neden farklı davrandığını ve YEAR(CreatedAt) ifadesinin indeksi nasıl etkilediğini düşün.",
+  "rubric": [
+   {
+    "name": "Önce ölçmek",
+    "expect": "Query Store, gerçek yürütme planı ve okunan sayfa sayısıyla nedeni bulur. Tahmini ve gerçek satır sayısını karşılaştırır, değişiklikten önce ve sonra ölçer.",
+    "topic": "sql"
+   },
+   {
+    "name": "Süzme ve indeks",
+    "expect": "YEAR(CreatedAt) yerine tarih aralığı yazar. Eşitlik sütunu önde, sıralama sütunu ardından gelen bileşik indeks önerir ve sütun sırasının nedenini açıklar.",
+    "topic": "sql"
+   },
+   {
+    "name": "Dengesiz veri",
+    "expect": "Hızlı ve yavaş davranışı parametre koklama ve veri dağılımıyla açıklar. İstatistik, RECOMPILE ya da benzeri bir çözümü bedeliyle birlikte söyler.",
+    "topic": "sql"
+   },
+   {
+    "name": "Sayfalama ve yüklenen veri",
+    "expect": "Derin OFFSET yerine son görülen satırdan devam eden sayfalamayı önerir. Yalnızca gereken alanları seçer, gereksiz Include ve N+1 sorgularını kaldırır.",
+    "topic": "efcore"
+   },
+   {
+    "name": "Güvenli geçiş",
+    "expect": "İndeksin yazma ve disk maliyetini tartar, kesintisiz oluşturmayı planlar, geri dönüş yolunu ve başarı ölçüsünü belirler.",
+    "topic": "architecture"
+   }
+  ],
+  "strong_answer": "Önce ölçerim. Query Store'da bu sorgunun planlarını ve sürelerini açar, büyük bir müşteriyle küçük bir müşteri için gerçek yürütme planını ve okunan sayfa sayısını karşılaştırırım. Aynı sorgunun birden çok planı varsa ve tahmini satır sayısı gerçekten çok uzaksa, \"bazen hızlı bazen yavaş\" şikâyetinin açıklaması büyük olasılıkla budur.\n\nİlk düzeltme sorgunun kendisi. YEAR(CreatedAt) = @year yazınca sütun bir fonksiyonun içinde kalır ve tarih üzerinde aralık araması yapılamaz. Bunu CreatedAt >= yıl başı AND CreatedAt < sonraki yıl başı olarak yazarım. Sonra (CustomerId, CreatedAt DESC, Id DESC) indeksini eklerim. Eşitlikle süzülen CustomerId önde olunca müşterinin satırları yan yana durur, tarih de sıralı geldiği için ayrıca sıralama gerekmez. Ekranın gösterdiği birkaç alanı INCLUDE ile eklerim ki her satır için tabloya dönülmesin. Mevcut indekslerden biri bunun alt kümesi olduysa kaldırmayı da değerlendiririm.\n\nVeri çok dengesiz. Küçük müşteriye göre derlenen plan önbellekte kalıp büyük müşteriye uygulanınca milyonlarca arama yapabilir. Kapsayan indeks planların farkını zaten çok azaltır. Yetmezse bu sorguya OPTION (RECOMPILE) koyarım; her çalışmada derleme maliyeti var, bu yüzden bütün sorgulara değil yalnızca buna.\n\nKod tarafında Select ile altı alanı doğrudan DTO'ya alırım, Include'ları kaldırırım. OFFSET 200000 demek, atılacak 200 bin satırı yine de okumak demektir. Yerine son görülen CreatedAt ve Id değerinden devam ederim. Bedeli, kullanıcının doğrudan 500. sayfaya atlayamaması; bu ekranda kabul edilebilir.\n\nSırayı riske göre kurarım: önce sorgu ve projeksiyon, sonra indeks. İndeksi, sürüm destekliyorsa ONLINE = ON ile ve sakin saatte oluştururum. Sipariş yazma süresini izlerim. Başarı ölçüm, büyük müşterilerde p95 süresinin hedefe inmesi ve yazma süresinin kötüleşmemesi. Olmazsa indeksi düşürmek geri dönüş yolumdur."
+ },
+ {
+  "id": "case-lost-events",
+  "title": "Kaybolan ve sırası karışan sipariş olayları",
+  "situation": "Sipariş servisi siparişi kendi veritabanına kaydediyor, ardından Kafka'ya olay yayımlıyor. Stok ve bildirim servisleri bu olayları dinliyor. Son haftalarda iki sorun görülüyor: bazı siparişler veritabanında var ama olayı hiç çıkmamış, bazılarında ise \"iptal edildi\" olayı \"oluşturuldu\" olayından önce işlenmiş ve stok yanlış kalmış.",
+  "constraints": [
+   "Veritabanı ile Kafka arasında ortak bir transaction kurulamıyor.",
+   "Topic 12 partition'dan oluşuyor ve olaylar anahtarsız gönderiliyor.",
+   "Tüketiciler birden çok kopya çalışıyor ve aynı olay birden fazla kez gelebiliyor.",
+   "Olayları başka ekipler de okuyor; biçim onları kıracak şekilde değişemez."
+  ],
+  "question": "Olayların kaybolmamasını ve bir siparişin olaylarının doğru sırayla işlenmesini nasıl sağlarsın? Canlı sisteme nasıl geçersin?",
+  "hint": "İki ayrı sorun var. Biri kayıt ile yayın arasındaki boşluk, diğeri sıranın hangi kapsamda garanti edildiği. Her siparişin sırası mı önemli, bütün siparişlerin sırası mı?",
+  "rubric": [
+   {
+    "name": "Kayıp olayın nedeni ve outbox",
+    "expect": "Sorunu iki ayrı yere yazma olarak tanımlar. Olayı siparişle aynı transaction'da outbox tablosuna yazar, ayrı bir süreç ya da CDC ile yayımlar.",
+    "topic": "microservices"
+   },
+   {
+    "name": "Sıranın kapsamı",
+    "expect": "Kafka'nın sırayı yalnızca partition içinde koruduğunu bilir ve sipariş kimliğini anahtar yapar. Outbox'ı yayımlayan sürecin de sırayı bozmaması gerektiğini söyler.",
+    "topic": "microservices"
+   },
+   {
+    "name": "Tekrarlanan olay",
+    "expect": "En az bir kez teslimi kabul eder. Tüketicide işlenen olay kimliğini iş değişikliğiyle aynı transaction'da saklayarak tekrarı etkisiz kılar.",
+    "topic": "microservices"
+   },
+   {
+    "name": "Sıra dışı gelen olay",
+    "expect": "Olaya sipariş başına artan bir sürüm ekler. Eski sürümü yok sayar, eksik sürüm varsa bekletir ya da güncel durumu kaynaktan okur.",
+    "topic": "architecture"
+   },
+   {
+    "name": "Geçiş ve işletme",
+    "expect": "Yalnızca geriye uyumlu alan ekler, tüketicileri anahtar değişikliğinden önce hazırlar. Outbox gecikmesini izler, hatalı mesaj ve tablo temizliği için plan verir.",
+    "topic": "system-design"
+   }
+  ],
+  "strong_answer": "Burada iki ayrı hata var, ayrı ayrı çözerim.\n\nKayıp olay, iki ayrı yere yazmaktan doğuyor: sipariş commit edildikten sonra süreç çökerse olay hiç çıkmaz. Sırayı tersine çevirmek de çözmez, bu kez var olmayan siparişin olayı çıkar. Olayı siparişle aynı veritabanı transaction'ında bir outbox tablosuna yazarım. Ayrı bir yayımlayıcı bu tabloyu okuyup Kafka'ya gönderir ve onay gelince satırı işaretler. Gönderdikten sonra, işaretlemeden önce çökerse olay ikinci kez gider. Yani kayıp yerine tekrar alırım, tekrarı yönetmek daha kolaydır.\n\nSıra için bütün sistemin sırasına ihtiyacım yok, her siparişin kendi sırası yeterli. Kafka sırayı yalnızca partition içinde korur. Sipariş kimliğini mesaj anahtarı yaparım, böylece bir siparişin olayları aynı partition'a düşer. Yayımlayıcı da aynı siparişin satırlarını paralel göndermemeli: tek yayımlayıcıyla başlarım, yetmezse işi sipariş kimliğine göre bölerim.\n\nTüketici tarafında iki koruma koyarım. İşlenen olay kimliğini stok değişikliğiyle aynı transaction'da kaydederim; aynı olay yeniden gelirse atlanır. Ayrıca olaya sipariş başına artan bir sürüm numarası eklerim. Beklediğimden eski sürüm gelirse yok sayarım, arada boşluk varsa olayı bekletir ya da siparişin güncel hâlini servisten okurum.\n\nGeçişte sürüm ve olay kimliğini yeni, isteğe bağlı alanlar olarak eklerim; diğer ekiplerin okuması bozulmaz. Önce tüketicileri sürüm denetimine hazırlarım, sonra anahtarı değiştiririm. Çünkü geçiş anında bir siparişin eski olayları başka partition'da bekliyor olabilir ve sıra o aralıkta bozulabilir.\n\nCanlıda outbox'taki en eski gönderilmemiş satırın yaşını izlerim, bu değer büyürse alarm çalar. Sürekli hata veren mesajı birkaç denemeden sonra ayrı bir topic'e alırım ve o siparişin sonraki olaylarını da bekletirim, yoksa sırayı kendi elimle bozarım. Gönderilmiş satırları düzenli silerim. Olayı hiç çıkmamış eski siparişler için de bir kerelik karşılaştırma yapıp eksikleri yayımlarım."
+ },
+ {
+  "id": "case-release-incident",
+  "title": "Kampanya akşamı tükenen veritabanı bağlantıları",
+  "situation": "Kampanya akşamı yeni sürüm yayına çıktıktan 20 dakika sonra sipariş servisinde hata oranı yüzde 30'a yükseliyor. Loglarda veritabanı bağlantısı alınamadığına dair zaman aşımı hataları var. Kubernetes'teki otomatik ölçekleme pod sayısını artırıyor ama durum daha da kötüleşiyor. Olayı sen yönetiyorsun.",
+  "constraints": [
+   "Servis normalde 8 pod ile çalışıyor, otomatik ölçekleme 40 pod'a kadar çıkabiliyor.",
+   "Her pod'un bağlantı havuzu en çok 100 bağlantı açabiliyor, veritabanı toplam 1000 bağlantı kabul ediyor.",
+   "Yeni sürüm veritabanına yalnızca boş bırakılabilen bir sütun ekledi; eski sürüm bu şemayla çalışabiliyor.",
+   "Kampanya durdurulamıyor ve kök neden henüz bilinmiyor.",
+   "Destek ekibi ve yöneticiler düzenli bilgi bekliyor."
+  ],
+  "question": "İlk 30 dakikada ne yaparsın, kök nedeni nasıl bulursun ve aynı olayın yeniden yaşanmaması için ne değiştirirsin?",
+  "hint": "Müşteriyi kurtarmak için kök nedeni bilmen şart mı? Pod sayısı ile bağlantı sınırını çarpıp ölçeklemenin neden zarar verdiğine bak.",
+  "rubric": [
+   {
+    "name": "Önce etkiyi durdurmak",
+    "expect": "Kök nedeni beklemeden eski sürüme döner. Şemanın geriye uyumlu olduğunu denetler ve geri dönüşün işe yaradığını hata oranıyla doğrular.",
+    "topic": "leadership"
+   },
+   {
+    "name": "Ölçekleme ve bağlantı hesabı",
+    "expect": "40 pod ile 100 bağlantının 1000 sınırını aştığını hesaplar. Pod üst sınırını ve havuz boyutunu birlikte ayarlar, geçiş sırasındaki fazladan pod'ları da sayar.",
+    "topic": "kubernetes"
+   },
+   {
+    "name": "Kanıtla teşhis",
+    "expect": "İki sürümün farkını, açık oturumları, uzun transaction'ları ve yavaş sorguları inceler. Bağlantı sızıntısı ile bağlantıyı uzun tutan sorguyu birbirinden ayırır.",
+    "topic": "sql"
+   },
+   {
+    "name": "Rol ve iletişim",
+    "expect": "Olayı yöneten, teknik işi yapan ve bilgi veren kişileri ayırır. Belirli aralıklarla etki, yapılan iş ve sonraki bilgi zamanını paylaşır, tahmini kesin bilgi gibi sunmaz.",
+    "topic": "leadership"
+   },
+   {
+    "name": "Kalıcı önlem",
+    "expect": "Suçlu aramayan bir değerlendirme yapar. Kademeli yayın, bağlantı havuzu alarmı ve gerçekçi yük testi gibi sahibi ve tarihi olan işler çıkarır.",
+    "topic": "system-design"
+   }
+  ],
+  "strong_answer": "İlk hedefim nedeni bulmak değil, müşterinin sipariş verebilmesi. Hata yeni sürümden 20 dakika sonra başladı, şema değişikliği de geriye uyumlu. Bu yüzden kök nedeni beklemeden eski sürüme dönerim. Dönmeden önce yeni sürümün birkaç pod'undan log, açık bağlantı sayısı ve veritabanındaki etkin oturumların görüntüsünü aldırırım; bu birkaç dakikayı geçmemeli.\n\nAynı anda ölçeklemeyi durdururum. Hesap basit: 40 pod çarpı 100 bağlantı 4000 eder, veritabanı 1000 kabul ediyor. Darboğaz veritabanı olduğunda pod eklemek kuyruğu büyütür. Üst sınırı 8 pod'a çekerim, bu en çok 800 bağlantı demek. Eski sürüme dönüşte kısa süre iki sürümün pod'ları birlikte yaşar, kalan 200 bağlantılık pay onun için. Daha fazla pod gerekiyorsa önce pod başına havuzu küçültürüm. Sonra hata oranı ve sipariş sayısı normale döndü mü diye bakarım; dönmediyse varsayımım yanlıştır, trafiği kısmayı ve önemsiz özellikleri kapatmayı değerlendiririm.\n\nRolleri baştan ayırırım. Ben olayı yönetirim, bir kişi geri dönüşü yapar, bir kişi veritabanına bakar, bir kişi bilgi verir. Her 15 dakikada bir kısa mesaj çıkar: kim etkileniyor, ne yapıyoruz, sonraki bilgi ne zaman. Nedeni bilmiyorsak bilmediğimizi yazarız.\n\nServis toparlanınca teşhise geçerim. İki sürümün farkına bakarım. Veritabanında uzun süredir açık ama iş yapmayan oturumlar varsa kapatılmayan bağlantı ya da dış servis çağrısı boyunca açık kalan transaction ararım. Oturumlar gerçekten çalışıyorsa yeni ya da planı değişmiş yavaş bir sorgu ararım. Bulduğum nedeni test ortamında yük altında yeniden üretmeden düzelttim demem.\n\nBirkaç gün içinde suçlu aramadan bir değerlendirme yaparız. Çıkacak işler belli: yeni sürümü önce trafiğin küçük bir bölümüne açmak, havuz doluluğu için hatadan önce çalan bir alarm, pod sınırı ile havuz boyutunun birlikte denetlenmesi ve kampanya yüküyle test. Her işin bir sahibi ve tarihi olur. Yoğun kampanya akşamında sürüm çıkmamak da konuşulacak kurallardan biri."
+ }
+]

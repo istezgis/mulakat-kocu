@@ -83,6 +83,12 @@ impl Bank {
         Ok(())
     }
 
+    /// Konuyu ve sorularını bankadan çıkarır.
+    pub fn remove_topic(&mut self, id: &str) {
+        self.topics.retain(|topic| topic.id != id);
+        self.questions.retain(|question| question.topic != id);
+    }
+
     /// `&str` ödünç alınmış metindir (kopya yok), `Option<&Question>` ise "belki bulunur" demektir.
     pub fn question(&self, id: &str) -> Option<&Question> {
         self.questions.iter().find(|question| question.id == id)

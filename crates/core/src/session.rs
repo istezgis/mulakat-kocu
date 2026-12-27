@@ -24,6 +24,8 @@ pub enum Scope {
     Weak,
     /// Seçilen konular: tek konu ya da bir işin istediği konular.
     Topics { ids: Vec<String> },
+    /// Oluşturulmuş bir egzersiz: soruları bellidir, seçim yapılmaz.
+    Exercise { id: i64 },
 }
 
 /// Sorunun neden bu tura girdiği. Ekranda kullanıcıya söylenir.
@@ -34,6 +36,8 @@ pub enum Reason {
     Weak,
     New,
     Past,
+    /// Kullanıcının istediği egzersizden.
+    Exercise,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -104,6 +108,8 @@ fn in_scope(question: &Question, scope: &Scope, mastery: &HashMap<String, f64>) 
         Scope::Daily => true,
         Scope::Weak => mastery.get(&question.topic).is_some_and(|score| *score < WEAK_BELOW),
         Scope::Topics { ids } => ids.contains(&question.topic),
+        // Egzersizin soruları kayıtlıdır; `Coach::start` onları doğrudan okur.
+        Scope::Exercise { .. } => false,
     }
 }
 

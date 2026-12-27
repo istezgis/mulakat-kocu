@@ -142,3 +142,96 @@ pub struct Job {
     pub from_posting: bool,
     pub topics: Vec<String>,
 }
+
+/// İlandaki şart zorunlu mu, tercih mi?
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Need {
+    Must,
+    Nice,
+}
+
+/// İlandan çıkarılmış tek bir şart.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Requirement {
+    /// Veritabanı kimliği; henüz kaydedilmemişse 0.
+    #[serde(default)]
+    pub id: i64,
+    pub text: String,
+    pub need: Need,
+    /// İstenen deneyim süresi (yıl).
+    #[serde(default)]
+    pub years: Option<u32>,
+    /// İlandaki dayanak cümle. Belgede gerçekten geçtiği denetlenmiştir.
+    pub quote: String,
+    /// Quizle ölçülebilen şartın konusu. `None`: dil, diploma, deneyim yılı gibi ölçülemeyen şart.
+    #[serde(default)]
+    pub topic: Option<String>,
+    /// Ölçülemeyen şartı karşılayıp karşılamadığını kullanıcı kendisi işaretler.
+    #[serde(default)]
+    pub met: Option<bool>,
+}
+
+/// Vaka çalışması: kurgu bir iş senaryosu.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Case {
+    pub id: String,
+    pub title: String,
+    pub situation: String,
+    pub constraints: Vec<String>,
+    pub question: String,
+    pub hint: String,
+    /// Puanlama ölçütleri. Cevaptan önce yazılır ki cevaba göre uydurulmasın.
+    pub rubric: Vec<Criterion>,
+    pub strong_answer: String,
+    /// Yazan mentor; hazır vakada `None`.
+    #[serde(default)]
+    pub author: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Criterion {
+    pub name: String,
+    /// Tam puan için cevapta ne olmalı.
+    pub expect: String,
+    #[serde(default)]
+    pub topic: Option<String>,
+}
+
+/// Bir vakanın puanlanmış cevabı.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CaseResult {
+    pub case: String,
+    pub title: String,
+    /// Vaka bir iş için çözüldüyse o iş.
+    #[serde(default)]
+    pub job: Option<i64>,
+    pub at: i64,
+    /// Puanlayan mentor. `None`: kullanıcı kendini puanladı.
+    #[serde(default)]
+    pub graded_by: Option<String>,
+    pub marks: Vec<Mark>,
+}
+
+/// Tek bir ölçütün puanı.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Mark {
+    pub name: String,
+    #[serde(default)]
+    pub topic: Option<String>,
+    /// 0 (yok) ile 4 (tam) arası.
+    pub points: u8,
+    /// Cevaptan birebir alıntı; yoksa boş.
+    #[serde(default)]
+    pub quote: String,
+    #[serde(default)]
+    pub missing: String,
+}
+
+/// Bir işe bağlanmış belgenin künyesi. İçeriği ayrı okunur; listelemek için megabaytlar taşınmaz.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Document {
+    pub id: i64,
+    pub name: String,
+    pub bytes: u32,
+}

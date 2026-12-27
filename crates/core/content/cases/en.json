@@ -1,0 +1,168 @@
+[
+ {
+  "id": "case-double-charge",
+  "title": "One order, charged twice",
+  "situation": "The payment service of an online shop is written with ASP.NET Core and EF Core. It calls an external payment provider to charge the card. At busy hours the provider answers slowly, and the mobile app gives up after 10 seconds and sends the request again. It turns out that some customers have been charged twice for the same order.",
+  "constraints": [
+   "The service runs as three instances, and two requests for the same order can reach different ones.",
+   "The provider accepts an idempotency key but remembers it for only 24 hours.",
+   "Older versions of the mobile app send no key and cannot be updated soon.",
+   "When the provider does not answer, nobody knows whether the money was taken.",
+   "After a definite decline the customer must be able to try again with another card."
+  ],
+  "question": "How do you prevent an order from being charged twice? Cover concurrent requests, timeouts and the double charges that have already happened.",
+  "hint": "Start by settling what makes two requests the same intent. Then think about the difference between \"no answer\" and \"payment failed\".",
+  "rubric": [
+   {
+    "name": "Recognising the same intent",
+    "expect": "Gives each payment attempt a stable key and reuses it on every retry. For old clients, derives it on the server from the attempt tied to the order. Opens a new attempt with a new key after a definite decline.",
+    "topic": "payments"
+   },
+   {
+    "name": "Concurrent requests",
+    "expect": "Enforces uniqueness with a unique constraint in the database. Explains why an in-memory lock or \"check, then insert\" is not enough with several instances.",
+    "topic": "sql"
+   },
+   {
+    "name": "Unknown outcome",
+    "expect": "Does not treat a timeout as a failure. Stores the state as unknown, then asks the provider or retries with the same key. Accounts for the key expiring after 24 hours.",
+    "topic": "payments"
+   },
+   {
+    "name": "Record and transaction boundary",
+    "expect": "Saves the attempt before the external call and writes the result in a separate transaction. Does not hold a database transaction open during the HTTP call.",
+    "topic": "efcore"
+   },
+   {
+    "name": "Reconciliation and repair",
+    "expect": "Regularly compares the provider's records with its own, finds and refunds past double charges, and raises an alert for new ones.",
+    "topic": "payments"
+   }
+  ],
+  "strong_answer": "The root of the problem is that the client reads \"no answer\" as \"it did not happen\" and tries again, while we treat every request as a new payment. I cannot stop retries, so I make them harmless.\n\nFor each payment I create a PaymentAttempt record on the server: order number, amount, state and the idempotency key I will send to the provider. Old apps send no key, so I derive identity from the order. An order may have only one open or successful attempt at a time. I guarantee that with a filtered unique index in the database, not in code. If two requests reach different instances at the same moment, one inserts and the other gets a uniqueness error, reads the existing attempt and returns its state. If the card is definitely declined, the attempt closes and the customer continues with a new attempt and a new key.\n\nThe order of work is: save the attempt as \"processing\" and commit, call the provider, then write the result in a second short transaction. I do not make the HTTP call inside a transaction, because locks and connections would then wait whenever the provider is slow.\n\nOn a timeout I set the state to \"unknown\". A background job asks the provider for the status using our own reference. If I need to resend, I use the same key. After 24 hours the key no longer protects us, so from then on I never resend without checking first.\n\nFor the past, I match the provider's transaction export against our records, find orders with more than one successful charge and refund the extra ones. The same comparison then runs every day. The number of double charges and attempts that stay unknown for too long both raise alerts. The price is one more table and a background job, which is reasonable when money is involved."
+ },
+ {
+  "id": "case-slow-orders",
+  "title": "An order list that slows down for large customers",
+  "situation": "In a business-to-business sales application, customers list their past orders. The Orders table on SQL Server has reached 40 million rows. The query filters by customer and year (YEAR(CreatedAt) = @year), sorts from newest to oldest and pages with OFFSET. The list opens quickly for most customers but takes up to 8 seconds for large ones. People report that even for the same customer it is sometimes fast and sometimes slow.",
+  "constraints": [
+   "At busy hours about 300 new orders per second are written, and every new index makes writes more expensive.",
+   "Most customers have a few dozen orders, while a few have more than a million.",
+   "The list screen shows six fields, but the code loads the whole entity and its related rows.",
+   "There can be no maintenance downtime, and the server cannot be made larger this quarter."
+  ],
+  "question": "How do you find the cause of the slowness, and which changes do you make in which order?",
+  "hint": "Collect evidence before adding an index. Think about why the same query behaves differently per customer, and what YEAR(CreatedAt) does to index use.",
+  "rubric": [
+   {
+    "name": "Measuring first",
+    "expect": "Finds the cause with Query Store, the actual execution plan and the number of pages read. Compares estimated with actual row counts, and measures before and after each change.",
+    "topic": "sql"
+   },
+   {
+    "name": "Filter and index",
+    "expect": "Replaces YEAR(CreatedAt) with a date range. Proposes a composite index with the equality column first and the sort column next, and explains why that order matters.",
+    "topic": "sql"
+   },
+   {
+    "name": "Skewed data",
+    "expect": "Explains the fast and slow behaviour through parameter sniffing and data distribution. Offers statistics, RECOMPILE or a similar remedy together with its cost.",
+    "topic": "sql"
+   },
+   {
+    "name": "Paging and loaded data",
+    "expect": "Replaces deep OFFSET with paging that continues from the last row seen. Selects only the needed fields and removes unnecessary Include calls and N+1 queries.",
+    "topic": "efcore"
+   },
+   {
+    "name": "Safe rollout",
+    "expect": "Weighs the write and disk cost of the index, plans to build it without downtime, and defines a way back and a measure of success.",
+    "topic": "architecture"
+   }
+  ],
+  "strong_answer": "I measure first. I open this query's plans and durations in Query Store, then compare the actual execution plan and pages read for a large and a small customer. If the same query has several plans and the estimated row count is far from the actual one, that is most likely the explanation for \"sometimes fast, sometimes slow\".\n\nThe first fix is the query itself. With YEAR(CreatedAt) = @year the column sits inside a function, so the engine cannot seek to a date range. I rewrite it as CreatedAt >= start of the year AND CreatedAt < start of the next year. Then I add an index on (CustomerId, CreatedAt DESC, Id DESC). With CustomerId first, which is filtered by equality, a customer's rows sit next to each other, and because the dates are already in order no separate sort is needed. I add the few fields the screen shows with INCLUDE so that the engine does not go back to the table for every row. If this makes an existing index redundant, I consider dropping that one.\n\nThe data is very uneven. A plan compiled for a small customer can stay in the cache and then perform millions of lookups for a large one. A covering index already removes most of the difference between plans. If that is not enough, I add OPTION (RECOMPILE) to this query. It costs a compilation on every run, so I use it here only, not everywhere.\n\nIn the code I project the six fields straight into a DTO with Select and remove the Include calls. OFFSET 200000 still reads the 200 thousand rows it throws away. Instead I continue from the last CreatedAt and Id seen. The price is that users cannot jump straight to page 500, which is acceptable on this screen.\n\nI order the steps by risk: query and projection first, index second. I build the index at a quiet hour, with ONLINE = ON if the edition supports it, and watch how long order writes take. Success means that p95 for large customers reaches the target and writes do not get slower. If that fails, dropping the index is my way back."
+ },
+ {
+  "id": "case-lost-events",
+  "title": "Order events that vanish or arrive out of order",
+  "situation": "The order service saves an order in its own database and then publishes an event to Kafka. The stock and notification services listen to these events. Two problems have appeared in recent weeks. Some orders exist in the database but their event was never published. For others, the \"cancelled\" event was processed before the \"created\" event, which left the stock wrong.",
+  "constraints": [
+   "The database and Kafka cannot share a transaction.",
+   "The topic has 12 partitions, and events are sent without a key.",
+   "Consumers run as several instances, and the same event can arrive more than once.",
+   "Other teams read these events too, so the format cannot change in a way that breaks them."
+  ],
+  "question": "How do you make sure that no event is lost and that the events of one order are processed in the right order? How do you introduce this into the live system?",
+  "hint": "There are two separate problems. One is the gap between saving and publishing, the other is the scope in which order is guaranteed. Do you need order for each order, or across all of them?",
+  "rubric": [
+   {
+    "name": "Cause of lost events and the outbox",
+    "expect": "Identifies the problem as writing to two separate systems. Writes the event to an outbox table in the same transaction as the order, and publishes it with a separate process or CDC.",
+    "topic": "microservices"
+   },
+   {
+    "name": "Scope of ordering",
+    "expect": "Knows that Kafka keeps order only within a partition and uses the order id as the key. Points out that the process publishing the outbox must not break the order either.",
+    "topic": "microservices"
+   },
+   {
+    "name": "Repeated events",
+    "expect": "Accepts at-least-once delivery. Makes repeats harmless by storing the processed event id in the same transaction as the business change.",
+    "topic": "microservices"
+   },
+   {
+    "name": "Events out of order",
+    "expect": "Adds a version that increases per order. Ignores older versions, and on a gap either holds the event back or reads the current state from the source.",
+    "topic": "architecture"
+   },
+   {
+    "name": "Rollout and operation",
+    "expect": "Adds only backward-compatible fields and prepares consumers before changing the key. Monitors outbox delay and has a plan for failing messages and for cleaning the table.",
+    "topic": "system-design"
+   }
+  ],
+  "strong_answer": "There are two separate faults here and I solve them separately.\n\nLost events come from writing to two systems: if the process crashes after the order is committed, the event is never sent. Reversing the steps does not help, because then we could publish an event for an order that does not exist. I write the event to an outbox table in the same database transaction as the order. A separate publisher reads that table, sends to Kafka and marks the row once the send is acknowledged. If it crashes after sending but before marking, the event goes out twice. So I trade loss for repetition, which is easier to handle.\n\nFor ordering, I do not need one sequence for the whole system, only for each order. Kafka keeps order only within a partition. I use the order id as the message key, so all events of an order land in the same partition. The publisher must not send rows of the same order in parallel either: I start with a single publisher and, if that is not enough, split the work by order id.\n\nOn the consumer side I add two protections. I store the processed event id in the same transaction as the stock change, so a repeated event is skipped. I also add a version number to the event that increases per order. If an older version than expected arrives, I ignore it. If there is a gap, I hold the event back or read the current state of the order from the service.\n\nFor the rollout, I add the version and event id as new optional fields, so other teams can keep reading. I prepare the consumers to check versions first and change the key afterwards. During the switch, older events of an order may still be waiting in another partition, and order can break in that window.\n\nIn production I watch the age of the oldest unsent outbox row and alert when it grows. After a few attempts, I move a message that keeps failing to a separate topic and also hold back later events of that order, otherwise I would break the order myself. I delete sent rows regularly. For old orders whose event was never published, I run a one-off comparison and publish what is missing."
+ },
+ {
+  "id": "case-release-incident",
+  "title": "Database connections run out on campaign night",
+  "situation": "On the evening of a campaign, 20 minutes after a new release, the error rate of the order service climbs to 30 percent. The logs show timeouts while waiting for a database connection. Autoscaling in Kubernetes adds more pods, but things get worse. You are leading the incident.",
+  "constraints": [
+   "The service normally runs 8 pods, and autoscaling can go up to 40.",
+   "Each pod's connection pool can open up to 100 connections, and the database accepts 1000 in total.",
+   "The release only added one nullable column to the database, and the previous version works with this schema.",
+   "The campaign cannot be stopped, and the root cause is not known yet.",
+   "The support team and managers expect regular updates."
+  ],
+  "question": "What do you do in the first 30 minutes, how do you find the root cause, and what do you change so that this does not happen again?",
+  "hint": "Do you need to know the root cause to help the customers? Multiply the number of pods by the connection limit to see why scaling did harm.",
+  "rubric": [
+   {
+    "name": "Stopping the impact first",
+    "expect": "Rolls back without waiting for the root cause. Checks that the schema is backward compatible and confirms with the error rate that the rollback worked.",
+    "topic": "leadership"
+   },
+   {
+    "name": "Scaling and connection maths",
+    "expect": "Calculates that 40 pods with 100 connections exceed the limit of 1000. Sets the pod maximum and pool size together, and counts the extra pods that exist during a rollout.",
+    "topic": "kubernetes"
+   },
+   {
+    "name": "Diagnosis from evidence",
+    "expect": "Examines the difference between the two versions, open sessions, long transactions and slow queries. Distinguishes a connection leak from a query that holds connections for too long.",
+    "topic": "sql"
+   },
+   {
+    "name": "Roles and communication",
+    "expect": "Separates who leads, who does the technical work and who informs others. Shares impact, current action and the time of the next update at set intervals, and does not present a guess as fact.",
+    "topic": "leadership"
+   },
+   {
+    "name": "Lasting prevention",
+    "expect": "Holds a review that does not look for someone to blame. Produces tasks with an owner and a date, such as gradual rollout, a connection pool alert and realistic load tests.",
+    "topic": "system-design"
+   }
+  ],
+  "strong_answer": "My first goal is not to find the cause but to let customers place orders again. The errors began 20 minutes after the release, and the schema change is backward compatible. So I roll back without waiting for the root cause. Before that I have someone capture logs and open connection counts from a few pods of the new version, and a snapshot of active database sessions. This must not take more than a few minutes.\n\nAt the same time I stop the scaling. The maths is simple: 40 pods times 100 connections is 4000, and the database accepts 1000. When the database is the bottleneck, adding pods only makes the queue longer. I set the maximum to 8 pods, which means at most 800 connections. During the rollback, pods of both versions exist together for a short time, and the remaining 200 connections are the margin for that. If more pods are needed, I shrink the pool per pod first. Then I check whether the error rate and the number of orders are back to normal. If they are not, my assumption was wrong, and I consider limiting traffic and switching off less important features.\n\nI separate the roles from the start. I lead the incident, one person performs the rollback, one looks at the database and one keeps others informed. A short message goes out every 15 minutes: who is affected, what we are doing, when the next update comes. If we do not know the cause, we say so.\n\nOnce the service has recovered, I move on to diagnosis. I look at the difference between the two versions. If the database shows sessions that have been open for a long time without doing any work, I look for connections that are never closed or a transaction held open during a call to another service. If the sessions are really working, I look for a slow query that is new or whose plan has changed. I do not call it fixed until I have reproduced the cause under load in a test environment.\n\nWithin a few days we hold a review without looking for someone to blame. The likely tasks are releasing to a small share of traffic first, an alert on pool usage that fires before errors appear, checking the pod limit and pool size together, and a test with campaign-level load. Each task gets an owner and a date. Not releasing on a busy campaign evening is another rule worth discussing."
+ }
+]

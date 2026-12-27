@@ -10,8 +10,9 @@ use std::time::Duration;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::error::Result;
-use crate::model::{Job, Outcome, Question};
+use crate::model::{Case, CaseResult, Document, Job, Outcome, Question, Requirement, Topic};
 use crate::schedule::Card;
+use crate::score::PastExercise;
 
 pub struct Store {
     db: Connection,
@@ -23,6 +24,22 @@ pub struct Attempt {
     pub question_id: String,
     pub topic: String,
     pub outcome: Outcome,
+    /// Yanıt zamanı (Unix saniyesi).
+    pub at: i64,
+}
+
+/// Kayıtlı iş ve veritabanı kimliği. Aynı şirket ve rol iki kez yazılabildiği için kimlik gerekir.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SavedJob {
+    pub id: i64,
+    pub job: Job,
+}
+
+/// Bir belgenin özgün hâli.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoredFile {
+    pub name: String,
+    pub content: Vec<u8>,
 }
 
 impl Store {
@@ -39,6 +56,7 @@ impl Store {
         // WAL: masaüstü uygulaması ile MCP sunucusu aynı dosyayı aynı anda kullanabilsin.
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.busy_timeout(Duration::from_secs(3))?;
+        // `IF NOT EXISTS`: eski veritabanı açılınca yalnızca eksik tablolar eklenir, veriye dokunulmaz.
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS attempts (
                  id          INTEGER PRIMARY KEY,
@@ -66,6 +84,46 @@ impl Store {
              CREATE TABLE IF NOT EXISTS settings (
                  key   TEXT PRIMARY KEY,
                  value TEXT NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS documents (
+                 id      INTEGER PRIMARY KEY,
+                 job     INTEGER NOT NULL,
+                 name    TEXT    NOT NULL,
+                 text    TEXT    NOT NULL,
+                 content BLOB    NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS ix_documents_job ON documents (job);
+             CREATE TABLE IF NOT EXISTS topics (
+                 id   TEXT PRIMARY KEY,
+                 name TEXT NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS exercises (
+                 id        INTEGER PRIMARY KEY,
+                 title     TEXT    NOT NULL,
+                 at        INTEGER NOT NULL,
+                 questions TEXT    NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS exercise_answers (
+                 exercise    INTEGER NOT NULL,
+                 question_id TEXT    NOT NULL,
+                 correct     INTEGER NOT NULL,
+                 PRIMARY KEY (exercise, question_id)
+             );
+             CREATE TABLE IF NOT EXISTS requirements (
+                 id   INTEGER PRIMARY KEY,
+                 job  INTEGER NOT NULL,
+                 json TEXT    NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS ix_requirements_job ON requirements (job);
+             CREATE TABLE IF NOT EXISTS cases (
+                 id   TEXT PRIMARY KEY,
+                 job  INTEGER,
+                 json TEXT NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS case_results (
+                 id   INTEGER PRIMARY KEY,
+                 at   INTEGER NOT NULL,
+                 json TEXT    NOT NULL
              );",
         )?;
         Ok(Self { db })
@@ -73,11 +131,12 @@ impl Store {
 
     /// Yanıtı ve yeni tekrar tarihini birlikte yazar. Transaction sayesinde ya ikisi de
     /// kaydolur ya hiçbiri.
-    pub fn record(&mut self, attempt: &Attempt, card: Card, now: i64) -> Result<()> {
+    /// `exercise` doluysa yanıt o egzersizin sonucuna da yazılır.
+    pub fn record(&mut self, attempt: &Attempt, card: Card, exercise: Option<i64>) -> Result<()> {
         let tx = self.db.transaction()?;
         tx.execute(
             "INSERT INTO attempts (question_id, topic, outcome, at) VALUES (?1, ?2, ?3, ?4)",
-            params![attempt.question_id, attempt.topic, attempt.outcome.as_str(), now],
+            params![attempt.question_id, attempt.topic, attempt.outcome.as_str(), attempt.at],
         )?;
         tx.execute(
             "INSERT INTO cards (question_id, interval, ease, due, streak) VALUES (?1, ?2, ?3, ?4, ?5)
@@ -86,6 +145,14 @@ impl Store {
                  due = excluded.due, streak = excluded.streak",
             params![attempt.question_id, card.interval, card.ease, card.due, card.streak],
         )?;
+        if let Some(exercise) = exercise {
+            // Aynı egzersiz yeniden çözülürse son sonuç geçerlidir.
+            tx.execute(
+                "INSERT INTO exercise_answers (exercise, question_id, correct) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (exercise, question_id) DO UPDATE SET correct = excluded.correct",
+                params![exercise, attempt.question_id, attempt.outcome.is_correct()],
+            )?;
+        }
         // commit çağrılmazsa transaction kendiliğinden geri alınır (C#'taki `using` + Rollback).
         tx.commit()?;
         Ok(())
@@ -105,15 +172,16 @@ impl Store {
 
     /// Bütün yanıtlar, en yeniden en eskiye.
     pub fn attempts(&self) -> Result<Vec<Attempt>> {
-        let mut statement =
-            self.db.prepare("SELECT question_id, topic, outcome FROM attempts ORDER BY at DESC, id DESC")?;
+        let mut statement = self
+            .db
+            .prepare("SELECT question_id, topic, outcome, at FROM attempts ORDER BY at DESC, id DESC")?;
         let rows = statement
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get::<_, String>(2)?)))?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get::<_, String>(2)?, row.get(3)?)))?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows
             .into_iter()
-            .filter_map(|(question_id, topic, text)| {
-                Outcome::parse(&text).map(|outcome| Attempt { question_id, topic, outcome })
+            .filter_map(|(question_id, topic, text, at)| {
+                Outcome::parse(&text).map(|outcome| Attempt { question_id, topic, outcome, at })
             })
             .collect())
     }
@@ -148,6 +216,7 @@ impl Store {
         if removed {
             tx.execute("DELETE FROM cards WHERE question_id = ?1", [id])?;
             tx.execute("DELETE FROM attempts WHERE question_id = ?1", [id])?;
+            tx.execute("DELETE FROM exercise_answers WHERE question_id = ?1", [id])?;
         }
         tx.commit()?;
         Ok(removed)
@@ -170,24 +239,219 @@ impl Store {
         Ok(())
     }
 
-    pub fn jobs(&self) -> Result<Vec<Job>> {
-        self.read_json("SELECT json FROM jobs ORDER BY position")
+    pub fn jobs(&self) -> Result<Vec<SavedJob>> {
+        let mut statement = self.db.prepare("SELECT position, json FROM jobs ORDER BY position")?;
+        let rows = statement
+            .query_map([], |row| Ok((row.get(0)?, row.get::<_, String>(1)?)))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        rows.into_iter().map(|(id, json)| Ok(SavedJob { id, job: serde_json::from_str(&json)? })).collect()
     }
 
-    pub fn add_job(&self, job: &Job) -> Result<()> {
+    pub fn add_job(&self, job: &Job) -> Result<i64> {
         self.db.execute("INSERT INTO jobs (json) VALUES (?1)", [serde_json::to_string(job)?])?;
+        Ok(self.db.last_insert_rowid())
+    }
+
+    pub fn update_job(&self, id: i64, job: &Job) -> Result<()> {
+        self.db.execute(
+            "UPDATE jobs SET json = ?2 WHERE position = ?1",
+            params![id, serde_json::to_string(job)?],
+        )?;
         Ok(())
     }
 
-    /// İş listesini yenisiyle değiştirir. Yanıt geçmişine dokunmaz.
-    pub fn replace_jobs(&mut self, jobs: &[Job]) -> Result<()> {
+    /// İşi belgeleriyle birlikte siler. Yanıt geçmişine dokunmaz.
+    pub fn remove_job(&mut self, id: i64) -> Result<()> {
         let tx = self.db.transaction()?;
-        tx.execute("DELETE FROM jobs", [])?;
-        for job in jobs {
-            tx.execute("INSERT INTO jobs (json) VALUES (?1)", [serde_json::to_string(job)?])?;
+        tx.execute("DELETE FROM documents WHERE job = ?1", [id])?;
+        tx.execute("DELETE FROM requirements WHERE job = ?1", [id])?;
+        tx.execute("DELETE FROM cases WHERE job = ?1", [id])?;
+        // SQLite silinen son satırın numarasını yeniden verebilir; eski sonuç yeni işe ait görünmesin.
+        tx.execute(
+            "UPDATE case_results SET json = json_set(json, '$.job', NULL)
+             WHERE json_extract(json, '$.job') = ?1",
+            [id],
+        )?;
+        tx.execute("DELETE FROM jobs WHERE position = ?1", [id])?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn documents(&self, job: i64) -> Result<Vec<Document>> {
+        let mut statement =
+            self.db.prepare("SELECT id, name, length(content) FROM documents WHERE job = ?1 ORDER BY id")?;
+        let rows = statement.query_map([job], |row| {
+            Ok(Document { id: row.get(0)?, name: row.get(1)?, bytes: row.get(2)? })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn document_texts(&self, job: i64) -> Result<Vec<String>> {
+        let mut statement = self.db.prepare("SELECT text FROM documents WHERE job = ?1 ORDER BY id")?;
+        let rows = statement.query_map([job], |row| row.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn add_document(&self, job: i64, name: &str, text: &str, content: &[u8]) -> Result<()> {
+        self.db.execute(
+            "INSERT INTO documents (job, name, text, content) VALUES (?1, ?2, ?3, ?4)",
+            params![job, name, text, content],
+        )?;
+        Ok(())
+    }
+
+    pub fn file(&self, document: i64) -> Result<Option<StoredFile>> {
+        Ok(self
+            .db
+            .query_row("SELECT name, content FROM documents WHERE id = ?1", [document], |row| {
+                Ok(StoredFile { name: row.get(0)?, content: row.get(1)? })
+            })
+            .optional()?)
+    }
+
+    pub fn remove_document(&self, id: i64) -> Result<()> {
+        self.db.execute("DELETE FROM documents WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    pub fn requirements(&self, job: i64) -> Result<Vec<Requirement>> {
+        let mut statement =
+            self.db.prepare("SELECT id, json FROM requirements WHERE job = ?1 ORDER BY id")?;
+        let rows = statement
+            .query_map([job], |row| Ok((row.get(0)?, row.get::<_, String>(1)?)))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        rows.into_iter().map(|(id, json)| Ok(Requirement { id, ..serde_json::from_str(&json)? })).collect()
+    }
+
+    /// İşin şart listesini yenisiyle değiştirir.
+    pub fn replace_requirements(&mut self, job: i64, requirements: &[Requirement]) -> Result<()> {
+        let tx = self.db.transaction()?;
+        tx.execute("DELETE FROM requirements WHERE job = ?1", [job])?;
+        for requirement in requirements {
+            tx.execute(
+                "INSERT INTO requirements (job, json) VALUES (?1, ?2)",
+                params![job, serde_json::to_string(requirement)?],
+            )?;
         }
         tx.commit()?;
         Ok(())
+    }
+
+    pub fn update_requirement(&self, requirement: &Requirement) -> Result<()> {
+        self.db.execute(
+            "UPDATE requirements SET json = ?2 WHERE id = ?1",
+            params![requirement.id, serde_json::to_string(requirement)?],
+        )?;
+        Ok(())
+    }
+
+    pub fn remove_requirement(&self, id: i64) -> Result<()> {
+        self.db.execute("DELETE FROM requirements WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    pub fn add_case(&self, job: Option<i64>, case: &Case) -> Result<()> {
+        self.db.execute(
+            "INSERT INTO cases (id, job, json) VALUES (?1, ?2, ?3)",
+            params![case.id, job, serde_json::to_string(case)?],
+        )?;
+        Ok(())
+    }
+
+    /// Bir iş için yazdırılmış vakalar, en yeni önce.
+    pub fn cases(&self, job: i64) -> Result<Vec<Case>> {
+        let mut statement = self.db.prepare("SELECT json FROM cases WHERE job = ?1 ORDER BY rowid DESC")?;
+        let texts = statement
+            .query_map([job], |row| row.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        texts.iter().map(|text| Ok(serde_json::from_str(text)?)).collect()
+    }
+
+    pub fn add_case_result(&self, result: &CaseResult) -> Result<()> {
+        self.db.execute(
+            "INSERT INTO case_results (at, json) VALUES (?1, ?2)",
+            params![result.at, serde_json::to_string(result)?],
+        )?;
+        Ok(())
+    }
+
+    /// Bütün vaka sonuçları, en yeni önce.
+    pub fn case_results(&self) -> Result<Vec<CaseResult>> {
+        self.read_json("SELECT json FROM case_results ORDER BY at DESC, id DESC")
+    }
+
+    /// Kullanıcının egzersiz oluştururken açtığı konular.
+    pub fn topics(&self) -> Result<Vec<Topic>> {
+        let mut statement = self.db.prepare("SELECT id, name FROM topics ORDER BY rowid")?;
+        let rows = statement.query_map([], |row| Ok(Topic { id: row.get(0)?, name: row.get(1)? }))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn add_topic(&self, topic: &Topic) -> Result<()> {
+        self.db.execute("INSERT INTO topics (id, name) VALUES (?1, ?2)", [&topic.id, &topic.name])?;
+        Ok(())
+    }
+
+    /// Kullanıcının açtığı konuyu, sorularını ve yanıtlarını siler. Hazır konular tabloda olmadığı
+    /// için silinemez; `false` döner.
+    pub fn remove_topic(&mut self, id: &str) -> Result<bool> {
+        let questions = self.custom_questions()?;
+        let tx = self.db.transaction()?;
+        let removed = tx.execute("DELETE FROM topics WHERE id = ?1", [id])? > 0;
+        if removed {
+            for question in questions.iter().filter(|question| question.topic == id) {
+                tx.execute("DELETE FROM custom_questions WHERE id = ?1", [&question.id])?;
+                tx.execute("DELETE FROM cards WHERE question_id = ?1", [&question.id])?;
+                tx.execute("DELETE FROM exercise_answers WHERE question_id = ?1", [&question.id])?;
+            }
+            tx.execute("DELETE FROM attempts WHERE topic = ?1", [id])?;
+            // Şart ilanda durur ama konusu kalmadı: ölçülemeyen şartlara geçer.
+            tx.execute(
+                "UPDATE requirements SET json = json_set(json, '$.topic', NULL)
+             WHERE json_extract(json, '$.topic') = ?1",
+                [id],
+            )?;
+        }
+        tx.commit()?;
+        Ok(removed)
+    }
+
+    pub fn add_exercise(&self, title: &str, questions: &[String], now: i64) -> Result<i64> {
+        self.db.execute(
+            "INSERT INTO exercises (title, at, questions) VALUES (?1, ?2, ?3)",
+            params![title, now, serde_json::to_string(questions)?],
+        )?;
+        Ok(self.db.last_insert_rowid())
+    }
+
+    /// Egzersizin soru kimlikleri, sırasıyla. Egzersiz yoksa boş.
+    pub fn exercise_questions(&self, id: i64) -> Result<Vec<String>> {
+        let json: Option<String> = self
+            .db
+            .query_row("SELECT questions FROM exercises WHERE id = ?1", [id], |row| row.get(0))
+            .optional()?;
+        Ok(json.map(|json| serde_json::from_str(&json)).transpose()?.unwrap_or_default())
+    }
+
+    /// Geçmiş egzersizler, en yeni önce.
+    pub fn exercises(&self) -> Result<Vec<PastExercise>> {
+        let mut statement = self.db.prepare(
+            "SELECT e.id, e.title, e.at, json_array_length(e.questions),
+                    COUNT(a.question_id), COALESCE(SUM(a.correct), 0)
+             FROM exercises e LEFT JOIN exercise_answers a ON a.exercise = e.id
+             GROUP BY e.id ORDER BY e.at DESC, e.id DESC",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok(PastExercise {
+                id: row.get(0)?,
+                title: row.get(1)?,
+                at: row.get(2)?,
+                total: row.get(3)?,
+                answered: row.get(4)?,
+                correct: row.get(5)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Generic yardımcı: `T`, JSON'dan okunabilen herhangi bir tip olabilir.

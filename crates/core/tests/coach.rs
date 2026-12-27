@@ -46,7 +46,7 @@ fn reply(question: &Question, correct: bool) -> Answer {
 
 fn give(coach: &mut Coach, id: &str, correct: bool, confident: bool, now: i64) -> Outcome {
     let question = coach.bank().question(id).unwrap().clone();
-    coach.answer(id, &reply(&question, correct), confident, now).unwrap().outcome
+    coach.answer(id, &reply(&question, correct), confident, None, now).unwrap().outcome
 }
 
 fn ids_of(coach: &Coach, topic: &str) -> Vec<String> {
@@ -212,8 +212,10 @@ fn topics_wanted_by_jobs_come_first() {
 fn jobs_are_imported_all_or_nothing() {
     let mut coach = coach();
     let good = r#"[{"company":"A","role":"Dev","from_posting":true,"topics":["csharp","sql"]}]"#;
-    assert_eq!(coach.import_jobs(good).unwrap(), 1);
-    assert!(coach.import_jobs(r#"[{"company":"B","role":"Dev","topics":["cobol"]}]"#).is_err());
+    for job in coach.parse_jobs(good).unwrap() {
+        coach.add_job(&job).unwrap();
+    }
+    assert!(coach.parse_jobs(r#"[{"company":"B","role":"Dev","topics":["cobol"]}]"#).is_err());
     let jobs = coach.overview(NOW).unwrap().jobs;
     assert_eq!((jobs.len(), jobs[0].job.company.as_str()), (1, "A"));
 
@@ -222,7 +224,8 @@ fn jobs_are_imported_all_or_nothing() {
     coach.add_job(&job).unwrap();
     assert_eq!(coach.overview(NOW).unwrap().jobs.len(), 2);
 
-    coach.remove_job("A", "Dev").unwrap();
+    let first = coach.overview(NOW).unwrap().jobs[0].id;
+    coach.remove_job(first).unwrap();
     let left = coach.overview(NOW).unwrap().jobs;
     assert_eq!((left.len(), left[0].job.company.as_str()), (1, "C"));
 }
@@ -230,7 +233,8 @@ fn jobs_are_imported_all_or_nothing() {
 #[test]
 fn brief_never_contains_company_names() {
     let mut coach = coach();
-    coach.import_jobs(r#"[{"company":"Gizli Şirket","role":"Dev","topics":["sql"]}]"#).unwrap();
+    let jobs = coach.parse_jobs(r#"[{"company":"Gizli Şirket","role":"Dev","topics":["sql"]}]"#).unwrap();
+    coach.add_job(&jobs[0]).unwrap();
     let brief = coach.brief(3, NOW).unwrap();
     assert_eq!((brief.topics.len(), brief.roles.as_slice()), (3, ["Dev".to_string()].as_slice()));
     assert!(!serde_json::to_string(&brief).unwrap().contains("Gizli Şirket"));
@@ -292,4 +296,49 @@ fn system_language_is_used_only_until_the_user_chooses() {
     assert_eq!(coach.settings().unwrap().lang, Lang::En);
     coach.use_system_lang(Lang::Tr).unwrap();
     assert_eq!(coach.settings().unwrap().lang, Lang::En);
+}
+
+#[test]
+fn requirements_and_case_results_reach_the_readiness_of_the_job() {
+    use coach_core::model::{Need, Requirement};
+    let mut coach = coach();
+    let jobs = coach.parse_jobs(r#"[{"company":"A","role":"Dev","topics":["csharp"]}]"#).unwrap();
+    let job = coach.add_job(&jobs[0]).unwrap();
+    let requirement = |text: &str, topic: Option<&str>| Requirement {
+        id: 0,
+        text: text.into(),
+        need: Need::Must,
+        years: None,
+        quote: text.into(),
+        topic: topic.map(String::from),
+        met: None,
+    };
+    coach
+        .save_requirements(
+            job,
+            &[requirement("Ödeme sistemleri", Some("payments")), requirement("İngilizce", None)],
+        )
+        .unwrap();
+    assert_eq!(coach.overview(NOW).unwrap().jobs[0].job.topics, ["csharp", "payments"]);
+
+    let case = coach.case("case-double-charge", Some(job)).unwrap();
+    let result = coach_core::cases::self_graded(&case, Some(job), &vec![4; case.rubric.len()], NOW).unwrap();
+    coach.add_case_result(&result).unwrap();
+    let ready = coach.readiness().unwrap();
+    assert_eq!((ready[0].rows.len(), ready[0].others.len()), (1, 1));
+    assert_eq!(ready[0].rows[0].answered, 0);
+
+    // Şart bilinmeyen bir konuya bağlanamaz.
+    let mut saved = ready[0].others[0].clone();
+    saved.topic = Some("cobol".into());
+    assert!(coach.update_requirement(&saved).is_err());
+    saved.topic = None;
+    saved.met = Some(true);
+    coach.update_requirement(&saved).unwrap();
+    assert_eq!(coach.readiness().unwrap()[0].others[0].met, Some(true));
+
+    // İş silinince vaka sonucu kalır ama hiçbir işe ait görünmez.
+    coach.remove_job(job).unwrap();
+    assert_eq!(coach.case_results().unwrap()[0].job, None);
+    assert!(coach.readiness().unwrap().is_empty());
 }

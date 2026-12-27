@@ -13,6 +13,11 @@ thiserror.workspace = true
 rand = "0.10"
 # "bundled": SQLite'ı uygulamanın içine gömer, Mac'te ayrıca kurulum gerekmez.
 rusqlite = { version = "0.44", features = ["bundled"] }
+# PDF metnini çıkarır; ağ ya da dış program kullanmaz.
+pdf-extract = "0.12"
+# DOCX, içinde XML olan bir zip dosyasıdır. Yalnızca gereken sıkıştırma türü alınır.
+quick-xml = "0.43"
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 tempfile = "3"

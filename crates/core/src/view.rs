@@ -6,7 +6,7 @@ use rand::Rng;
 use rand::seq::SliceRandom;
 use serde::{Deserialize, Serialize};
 
-use crate::model::{Body, Job, Lang, Outcome, Question, Video, WrongOption};
+use crate::model::{Body, Document, Job, Lang, Outcome, Question, Video, WrongOption};
 use crate::session::Reason;
 
 #[derive(Debug, Clone, Serialize)]
@@ -113,6 +113,8 @@ pub struct TopicView {
     pub seen: usize,
     pub total: usize,
     pub jobs: usize,
+    /// Kullanıcının kendi açtığı konu; yalnızca bunlar silinebilir.
+    pub own: bool,
 }
 
 impl TopicView {
@@ -136,18 +138,22 @@ pub struct Trap {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct JobView {
+    pub id: i64,
     #[serde(flatten)]
     pub job: Job,
+    pub documents: Vec<Document>,
     /// Ölçülmüş konuların ortalaması.
     pub score: Option<f64>,
     pub measured: usize,
 }
 
 impl JobView {
-    pub fn new(job: &Job, mastery: &HashMap<String, f64>) -> Self {
+    pub fn new(id: i64, job: Job, documents: Vec<Document>, mastery: &HashMap<String, f64>) -> Self {
         let scores: Vec<f64> = job.topics.iter().filter_map(|topic| mastery.get(topic).copied()).collect();
         Self {
-            job: job.clone(),
+            id,
+            job,
+            documents,
             measured: scores.len(),
             score: (!scores.is_empty()).then(|| scores.iter().sum::<f64>() / scores.len() as f64),
         }
@@ -175,6 +181,9 @@ pub struct Settings {
     pub mentor: String,
     /// Mentora verilecek kısa özgeçmiş. Yalnızca bu bilgisayarda durur ve mentora gönderilir.
     pub profile: String,
+    /// İlk açılıştaki "Mentorunu seç" ekranı geçildi mi?
+    #[serde(default)]
+    pub setup_done: bool,
 }
 
 /// Mentorun yeni soru yazmak için bilmesi gerekenler.
@@ -182,9 +191,17 @@ pub struct Settings {
 pub struct Brief {
     pub lang: Lang,
     pub profile: String,
-    /// Başvurulan roller; şirket adları bilerek gönderilmez.
+    /// Başvurulan roller. Şirket adlarını biz eklemeyiz; kullanıcının belgesinde geçiyorsa orada kalır.
     pub roles: Vec<String>,
+    /// Bu konuları isteyen işlere bağlanmış belgelerin baş kısımları.
+    pub documents: Vec<BriefDocument>,
     pub topics: Vec<BriefTopic>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BriefDocument {
+    pub role: String,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
