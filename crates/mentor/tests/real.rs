@@ -45,3 +45,41 @@ fn chatgpt_reads_postings_and_long_lists() {
     let invented = postings::read_requirements(&model, &bank, &[SUMMARY.into()], Lang::Tr).unwrap();
     assert!(invented.is_empty(), "ilan metni yokken şart uyduruldu: {invented:?}");
 }
+
+/// Hesap sorusu hak harcamaz. E-posta yazdırılmaz, yalnızca gelip gelmediğine bakılır.
+#[test]
+#[ignore = "bu bilgisayarda açık hesap gerekir"]
+fn the_real_programs_tell_account_and_limits() {
+    for provider in cli::Provider::ALL {
+        let started = Instant::now();
+        let account = coach_mentor::account::account(provider).unwrap();
+        println!(
+            "{provider:?}: girişli {}, e-posta {}, plan {:?}, sınırlar {:?}, {:?}",
+            account.signed_in,
+            account.email.is_some(),
+            account.plan,
+            account.limits,
+            started.elapsed()
+        );
+        assert!(account.signed_in && account.email.is_some() && !account.limits.is_empty());
+    }
+}
+
+#[test]
+#[ignore = "gerçek hesap gerekir, her mentora küçük bir istek gönderir"]
+fn the_real_programs_report_their_tokens() {
+    let schema = serde_json::json!({
+        "type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"], "additionalProperties": false
+    });
+    for choice in ["claude", "chatgpt"] {
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink = seen.clone();
+        let mentor = cli::choose(choice).unwrap().with_meter(std::sync::Arc::new(move |tokens, failed| {
+            sink.lock().unwrap().push((tokens, failed))
+        }));
+        coach_mentor::Model::complete(&mentor, "Reply with ok set to true.", &schema, coach_mentor::Web::Off)
+            .unwrap();
+        println!("{choice}: {:?}", seen.lock().unwrap());
+        assert!(matches!(seen.lock().unwrap()[..], [(Some(_), false)]));
+    }
+}

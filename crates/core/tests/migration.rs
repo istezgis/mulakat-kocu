@@ -11,6 +11,7 @@ use coach_core::readiness::{self, JobReadiness};
 use coach_core::schedule::DAY;
 use coach_core::session::Scope;
 use coach_core::store::Store;
+use coach_core::usage::{MentorRequest, Tokens};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rusqlite::Connection;
@@ -192,6 +193,15 @@ fn new_features_work_on_an_old_database() {
     };
     // İkinci bağlantı: MCP sunucusu da aynı dosyayı uygulama açıkken kullanır.
     Store::open(&path).unwrap().add_case_result(&result).unwrap();
+    let request = MentorRequest {
+        at: NOW,
+        provider: "claude".into(),
+        work: "case".into(),
+        tokens: Some(Tokens { input: 5, cached: 0, output: 2 }),
+        failed: false,
+    };
+    coach.count_request(&request).unwrap();
+    assert_eq!(coach.usage(NOW, NOW).unwrap().total[0].input, 5);
     // Yeni işin numarası eskilerle çakışmaz.
     let job = Job { company: "Yeni".into(), role: "Dev".into(), from_posting: false, topics: vec![] };
     assert_eq!(coach.add_job(&job).unwrap(), 6);

@@ -6,6 +6,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use coach_core::cases;
 use coach_core::documents;
@@ -14,7 +15,9 @@ use coach_core::model::{Answer, Case, CaseResult, Job, Requirement};
 use coach_core::readiness::JobReadiness;
 use coach_core::score::ScoreBoard;
 use coach_core::session::Scope;
+use coach_core::usage::Usage;
 use coach_core::view::{Feedback, Overview, QuestionView, Settings};
+use coach_mentor::account::{self, Account};
 use coach_mentor::cases::{self as mentor_cases, Turn};
 use coach_mentor::cli::{self, Cli, Provider};
 use coach_mentor::connect::{self, How, InstallInfo, Session};
@@ -149,7 +152,7 @@ pub fn read_jobs(state: State<AppState>, request: Request) -> CommandResult<Read
             (coach.settings()?.mentor, coach.bank().clone(), coach.draft_job(&name, &text))
         };
         let by_words = |job| ReadJobs { jobs: vec![job], found_by: "words" };
-        let Ok(mentor) = cli::choose(&preference) else {
+        let Ok(mentor) = state.mentor(&preference, Work::Posting.name()) else {
             return Ok(by_words(draft));
         };
         let working = state.works.start(Work::Posting);
@@ -434,14 +437,14 @@ pub fn ask_mentor(state: State<AppState>, id: String, text: String) -> CommandRe
             let question = coach.bank().question(&id).cloned();
             (coach.settings()?, question.ok_or(CoreError::UnknownQuestion(id))?)
         };
-        let mentor = cli::choose(&settings.mentor)?;
+        let (mentor, _working) = mentor_for(&state, &settings, Work::Talk)?;
         Ok(talk::ask(&mentor, &Online::default(), &question, &text, settings.lang)?)
     })
 }
 
 /// Seçili mentoru bulur ve işi iptal edilebilir yapar. Dönen `Working` yaşadıkça iş kayıtlıdır.
 fn mentor_for<'a>(state: &'a AppState, settings: &Settings, work: Work) -> CommandResult<(Cli, Working<'a>)> {
-    let mentor = cli::choose(&settings.mentor)?;
+    let mentor = state.mentor(&settings.mentor, work.name())?;
     let working = state.works.start(work);
     Ok((mentor.with_cancel(working.cancel()), working))
 }
@@ -498,6 +501,48 @@ pub fn open_connect_page(app: AppHandle, state: State<AppState>) -> CommandResul
         app.opener()
             .open_url(page, None::<&str>)
             .map_err(|_| Failure { code: "connect_failed", message: String::new() })
+    })
+}
+
+// ---- Hesap ve kullanım ----
+
+/// Bağlı hesap ve kalan kullanım. E-posta yalnızca ekrana gider, hiçbir yere yazılmaz.
+#[tauri::command(async)]
+pub fn mentor_account(provider: Provider) -> CommandResult<Account> {
+    safely(|| Ok(account::account(provider)?))
+}
+
+/// `today` ve `week`: dönemlerin başladığı an. Saat dilimini arayüz bilir.
+#[tauri::command(async)]
+pub fn mentor_usage(state: State<AppState>, today: i64, week: i64) -> CommandResult<Usage> {
+    safely(|| Ok(state.coach().usage(today, week)?))
+}
+
+/// Çıkıştan önce sorulur: yarım kalacak bir iş var mı?
+#[tauri::command]
+pub fn mentor_busy(state: State<AppState>) -> bool {
+    state.writing.load(Ordering::SeqCst) || state.works.any()
+}
+
+#[tauri::command(async)]
+pub fn sign_out(state: State<AppState>, provider: Provider) -> CommandResult<cli::Status> {
+    safely(|| {
+        state.works.cancel_all();
+        Ok(connect::sign_out(provider)?)
+    })
+}
+
+/// Sağlayıcının kendi kullanım sayfası. Adresler sabittir, arayüzden adres alınmaz.
+#[tauri::command(async)]
+pub fn open_usage_page(app: AppHandle, provider: Provider) -> CommandResult<()> {
+    safely(|| {
+        let page = match provider {
+            Provider::Claude => "https://claude.ai/settings/usage",
+            Provider::Chatgpt => "https://chatgpt.com/codex/settings/usage",
+        };
+        app.opener()
+            .open_url(page, None::<&str>)
+            .map_err(|error| Failure { code: "io", message: error.to_string() })
     })
 }
 

@@ -16,6 +16,8 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use coach_core::usage::Tokens;
+
 use crate::{Cancel, Error, Model, Result, Web, trouble};
 
 /// Soru üretmek dakikalar sürebilir: model arama yapıyor ve düşünüyor.
@@ -27,6 +29,11 @@ const LAST_OUTPUT: Duration = Duration::from_secs(2);
 const RETRY_AFTER: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(3)];
 /// Codex'in son yanıtını yazdığı dosya; geçici klasördedir.
 const CODEX_REPLY: &str = "reply.json";
+/// Kullanıcının config.toml'u okunmaz: orada kalmış eski bir model adı her isteği düşürüyordu.
+/// Modeli Codex kendisi seçer; giriş bundan etkilenmez.
+const OWN_DEFAULTS: &str = "--ignore-user-config";
+/// Codex olup biteni satır satır JSON yazar; token sayısı da oradadır.
+const EVENTS: &str = "--json";
 /// Süreç bekleyen döngülerin iki bakış arasındaki molası.
 pub(crate) const TICK: Duration = Duration::from_millis(50);
 
@@ -48,7 +55,7 @@ impl Provider {
         }
     }
 
-    fn id(self) -> &'static str {
+    pub fn id(self) -> &'static str {
         match self {
             Provider::Claude => "claude",
             Provider::Chatgpt => "chatgpt",
@@ -67,14 +74,19 @@ pub struct Status {
     pub method: Option<String>,
 }
 
+/// Biten her istekten sonra çağrılır: programın bildirdiği token sayısı ve istek başarısız mı?
+/// C#'taki `Action<Tokens?, bool>`; `Arc` olduğu için `Cli` kopyalanınca o da paylaşılır.
+pub type Meter = Arc<dyn Fn(Option<Tokens>, bool) + Send + Sync>;
+
 /// Bulunmuş ve çalıştırılabilir bir program.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Cli {
     provider: Provider,
     program: PathBuf,
     /// Programa verilecek PATH. npm ile kurulan sürümler `node`u buradan bulur.
     path: OsString,
     cancel: Cancel,
+    meter: Option<Meter>,
 }
 
 /// Bütün mentorların durumunu sorar.
@@ -113,13 +125,22 @@ impl Cli {
                 let own = program.parent().map(Path::to_path_buf);
                 let folders = own.into_iter().chain(env::split_paths(path));
                 let path = env::join_paths(folders).unwrap_or_else(|_| path.clone());
-                Self { provider, program, path, cancel: Cancel::default() }
+                Self { provider, program, path, cancel: Cancel::default(), meter: None }
             })
     }
 
     /// İşaret `true` olunca çalışan süreç durdurulur ve [`Error::Cancelled`] döner.
     pub fn with_cancel(self, cancel: Cancel) -> Self {
         Self { cancel, ..self }
+    }
+
+    /// Bundan sonraki istekleri sayar.
+    pub fn with_meter(self, meter: Meter) -> Self {
+        Self { meter: Some(meter), ..self }
+    }
+
+    pub fn provider(&self) -> Provider {
+        self.provider
     }
 
     pub fn status(&self) -> Status {
@@ -154,7 +175,18 @@ impl Cli {
         command
     }
 
-    fn command(&self) -> Command {
+    /// Programın kendi çıkış komutu.
+    pub(crate) fn logout(&self) -> Command {
+        let args: &[&str] = match self.provider {
+            Provider::Claude => &["auth", "logout"],
+            Provider::Chatgpt => &["logout"],
+        };
+        let mut command = self.command();
+        command.args(args);
+        command
+    }
+
+    pub(crate) fn command(&self) -> Command {
         let mut command = Command::new(&self.program);
         command.env("PATH", &self.path);
         command
@@ -165,7 +197,14 @@ impl Cli {
         self.program.extension().is_some_and(|end| end.eq_ignore_ascii_case("cmd"))
     }
 
-    fn ask_claude(&self, prompt: &str, schema: &Value, web: Web, folder: &Path) -> Result<Value> {
+    fn ask_claude(
+        &self,
+        prompt: &str,
+        schema: &Value,
+        web: Web,
+        folder: &Path,
+        spent: &mut Option<Tokens>,
+    ) -> Result<Value> {
         let mut command = self.command();
         let tools = match web {
             Web::Search => "WebSearch",
@@ -187,6 +226,7 @@ impl Cli {
 
         let output = run(command, &prompt, ANSWER_TIMEOUT, &self.cancel)?;
         let reply: Value = serde_json::from_str(&output.stdout).map_err(|_| output.failure())?;
+        *spent = claude_tokens(&reply);
         if reply["is_error"] == true || !output.success {
             return Err(trouble::classify(reply["result"].as_str().unwrap_or_default()));
         }
@@ -196,13 +236,29 @@ impl Cli {
         }
     }
 
-    fn ask_codex(&self, prompt: &str, schema: &Value, web: Web, folder: &Path) -> Result<Value> {
-        let output = self.run_codex(prompt, schema, web, folder, true)?;
-        // Eski Codex sürümleri bu seçeneği tanımaz ve hiçbir şey yapmadan çıkar; onsuz denenir.
-        let too_old = !output.success && output.stderr.contains("unexpected argument '--ignore-user-config'");
-        let output = if too_old { self.run_codex(prompt, schema, web, folder, false)? } else { output };
+    fn ask_codex(
+        &self,
+        prompt: &str,
+        schema: &Value,
+        web: Web,
+        folder: &Path,
+        spent: &mut Option<Tokens>,
+    ) -> Result<Value> {
+        // Eski Codex sürümleri bu seçenekleri tanımaz ve hiçbir şey yapmadan çıkar; onsuz denenir.
+        let mut options = vec![OWN_DEFAULTS, EVENTS];
+        let output = loop {
+            let output = self.run_codex(prompt, schema, web, folder, &options)?;
+            let unknown = |option: &&str| output.stderr.contains(&format!("unexpected argument '{option}'"));
+            match options.iter().position(unknown) {
+                Some(index) if !output.success => options.remove(index),
+                _ => break output,
+            };
+        };
+        let events = CodexEvents::read(&output.stdout);
+        *spent = events.tokens;
         if !output.success {
-            return Err(output.failure());
+            // Olaylar açıkken neden stderr'e değil olaya yazılır; stderr'de yalnızca uyarılar kalır.
+            return Err(events.error.map_or_else(|| output.failure(), |text| trouble::classify(&text)));
         }
         json_inside(&std::fs::read_to_string(folder.join(CODEX_REPLY))?)
     }
@@ -213,7 +269,7 @@ impl Cli {
         schema: &Value,
         web: Web,
         folder: &Path,
-        own_defaults: bool,
+        options: &[&str],
     ) -> Result<Output> {
         let schema_file = folder.join("schema.json");
         std::fs::write(&schema_file, schema.to_string())?;
@@ -234,13 +290,8 @@ impl Cli {
             .arg(&schema_file)
             .arg("--output-last-message")
             .arg(folder.join(CODEX_REPLY));
-        if own_defaults {
-            // Kullanıcının config.toml'u okunmaz: orada kalmış eski bir model adı her isteği
-            // düşürüyordu. Modeli Codex kendisi seçer; giriş bundan etkilenmez.
-            command.arg("--ignore-user-config");
-        }
         // Tek başına tire: istemi stdin'den oku.
-        command.arg("-");
+        command.args(options).arg("-");
         run(command, prompt, ANSWER_TIMEOUT, &self.cancel)
     }
 }
@@ -286,10 +337,81 @@ impl Cli {
         // Boş, geçici bir klasörde çalışır: mentor kullanıcının projelerini görmesin.
         // `folder` kapsam dışına çıkınca klasör kendiliğinden silinir (C#'taki `using`).
         let folder = tempfile::tempdir()?;
-        match self.provider {
-            Provider::Claude => self.ask_claude(prompt, schema, web, folder.path()),
-            Provider::Chatgpt => self.ask_codex(prompt, schema, web, folder.path()),
+        let mut spent = None;
+        let result = match self.provider {
+            Provider::Claude => self.ask_claude(prompt, schema, web, folder.path(), &mut spent),
+            Provider::Chatgpt => self.ask_codex(prompt, schema, web, folder.path(), &mut spent),
+        };
+        // Program hiç başlayamadıysa istek de gitmemiştir.
+        if let Some(meter) = &self.meter
+            && !matches!(result, Err(Error::Io(_)))
+        {
+            meter(spent, result.is_err());
         }
+        result
+    }
+}
+
+/// Claude'un yanıtındaki token sayıları.
+///
+/// `modelUsage` bütün modelleri kapsar: arama gibi yan işleri başka bir model yapabilir. Yoksa
+/// `usage` okunur. Önbelleğe yazılanlar da yeni okunmuş girdidir, `input`a eklenir.
+fn claude_tokens(reply: &Value) -> Option<Tokens> {
+    let read = |from: &Value, [input, written, cached, output]: [&str; 4]| {
+        Some(Tokens {
+            input: from[input].as_i64()? + from[written].as_i64().unwrap_or(0),
+            cached: from[cached].as_i64().unwrap_or(0),
+            output: from[output].as_i64()?,
+        })
+    };
+    let names = ["inputTokens", "cacheCreationInputTokens", "cacheReadInputTokens", "outputTokens"];
+    let by_model = reply["modelUsage"].as_object().filter(|models| !models.is_empty());
+    if let Some(models) = by_model {
+        // `Option` toplamı: bir modelin sayısı okunamazsa eksik toplam yerine `None` çıkar.
+        return models.values().map(|model| read(model, names)).try_fold(Tokens::default(), add);
+    }
+    let names = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"];
+    read(&reply["usage"], names)
+}
+
+fn add(sum: Tokens, next: Option<Tokens>) -> Option<Tokens> {
+    let next = next?;
+    Some(Tokens {
+        input: sum.input + next.input,
+        cached: sum.cached + next.cached,
+        output: sum.output + next.output,
+    })
+}
+
+/// Codex'in olay satırlarından bize gerekenler.
+#[derive(Default)]
+struct CodexEvents {
+    tokens: Option<Tokens>,
+    error: Option<String>,
+}
+
+impl CodexEvents {
+    fn read(stdout: &str) -> Self {
+        let mut events = Self::default();
+        for event in stdout.lines().filter_map(|line| serde_json::from_str::<Value>(line).ok()) {
+            match event["type"].as_str() {
+                Some("turn.completed") => {
+                    let usage = &event["usage"];
+                    let read = |name: &str| usage[name].as_i64();
+                    // Codex'te girdi sayısı önbellekten okunanları da içerir; ayrılır.
+                    let cached = read("cached_input_tokens").unwrap_or(0);
+                    let turn = read("input_tokens")
+                        .zip(read("output_tokens"))
+                        .map(|(input, output)| Tokens { input: (input - cached).max(0), cached, output });
+                    events.tokens = add(events.tokens.unwrap_or_default(), turn);
+                }
+                Some("turn.failed") => events.error = event["error"]["message"].as_str().map(String::from),
+                // Aradaki "yeniden bağlanılıyor" gibi satırlar; asıl neden arkadan gelirse onu ezer.
+                Some("error") => events.error = event["message"].as_str().map(String::from),
+                _ => {}
+            }
+        }
+        events
     }
 }
 
@@ -562,6 +684,27 @@ mod tests {
         assert_eq!(claude_status(json), (true, Some("claude.ai".into())));
         assert_eq!(claude_status(r#"{"loggedIn":false,"authMethod":"none"}"#), (false, None));
         assert_eq!(claude_status("bozuk"), (false, None));
+    }
+
+    #[test]
+    fn token_counts_are_read_and_never_guessed() {
+        let reply = serde_json::json!({
+            "usage": {"input_tokens": 1, "output_tokens": 1},
+            "modelUsage": {
+                "a": {"inputTokens": 2, "cacheCreationInputTokens": 100, "cacheReadInputTokens": 50, "outputTokens": 7},
+                "b": {"inputTokens": 3, "outputTokens": 1}
+            }
+        });
+        assert_eq!(claude_tokens(&reply), Some(Tokens { input: 105, cached: 50, output: 8 }));
+        let old = serde_json::json!({"usage": {"input_tokens": 4, "cache_read_input_tokens": 6, "output_tokens": 2}});
+        assert_eq!(claude_tokens(&old), Some(Tokens { input: 4, cached: 6, output: 2 }));
+        assert_eq!(claude_tokens(&serde_json::json!({"result": "x"})), None);
+
+        let events = CodexEvents::read(
+            "{\"type\":\"turn.started\"}\nuyarı\n{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":10,\"cached_input_tokens\":4,\"output_tokens\":3}}",
+        );
+        assert_eq!(events.tokens, Some(Tokens { input: 6, cached: 4, output: 3 }));
+        assert_eq!(CodexEvents::read("{\"type\":\"turn.completed\"}").tokens, None);
     }
 
     #[test]

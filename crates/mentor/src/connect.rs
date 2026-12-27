@@ -24,6 +24,7 @@ use crate::{Cancel, Error, Result};
 /// Kullanıcının tarayıcıda hesap açması ya da parola bulması gerekebilir.
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 const INSTALL_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+const LOGOUT_TIMEOUT: Duration = Duration::from_secs(30);
 /// Program hiçbir şey yazmasa da bu süreden sonra ekran "bekleniyor"a geçer.
 const QUIET_START: Duration = Duration::from_secs(2);
 /// İptal edilen bağlantının süreçleri kapanırken yenisinin bekleyeceği süre.
@@ -194,6 +195,30 @@ pub fn connect_with(
     // Giriş bitti; adres ve kod bellekte gereğinden uzun kalmasın.
     *session.lock() = Shared::default();
     result
+}
+
+/// Programın kendi çıkış komutunu çalıştırır ve son durumu döndürür. Oturum programındır: aynı
+/// programı terminalde kullanan da çıkmış olur.
+pub fn sign_out(provider: Provider) -> Result<Status> {
+    sign_out_with(&Setup::default(), provider)
+}
+
+#[doc(hidden)]
+pub fn sign_out_with(setup: &Setup, provider: Provider) -> Result<Status> {
+    let session = Session::new();
+    // Giriş sürerken çıkılmasın; ikisi aynı kaydı yazar.
+    let _turn = take_turn(&session)?;
+    let cli = setup.find(provider, &session).ok_or(Error::NotInstalled)?;
+    let output = run(cli.logout(), "", LOGOUT_TIMEOUT, &session.cancel).map_err(|error| match error {
+        Error::Timeout(_) => Error::SignOutFailed("program zamanında yanıt vermedi".into()),
+        other => other,
+    })?;
+    // Çıkış koduna değil duruma bakılır: "zaten çıkılmış" da hata koduyla dönebilir.
+    let status = cli.status();
+    if status.signed_in {
+        return Err(Error::SignOutFailed(explain(&output.stderr, &output.stdout, &[])));
+    }
+    Ok(status)
 }
 
 /// Aynı anda tek bağlantı: iki giriş aynı yerel geri dönüş kapısını (Codex'te 1455) ister.
@@ -372,7 +397,7 @@ fn sign_in_page(provider: Provider, text: &str) -> Option<String> {
     })
 }
 
-/// Programın son sözünü ekranda gösterilebilir hâle getirir: adres, kod ve uzun anahtarlar çıkar.
+/// Programın son sözünü ekranda gösterilebilir hâle getirir: adres, e-posta, kod ve uzun anahtarlar çıkar.
 fn explain(stderr: &str, stdout: &str, codes: &[String]) -> String {
     let clean = |text: &str| {
         let text = without_colors(text);
@@ -383,7 +408,9 @@ fn explain(stderr: &str, stdout: &str, codes: &[String]) -> String {
         }
         let words: Vec<_> = line
             .split_whitespace()
-            .filter(|word| !word.contains("://") && word.chars().count() <= LONGEST_WORD)
+            .filter(|word| {
+                !word.contains("://") && !word.contains('@') && word.chars().count() <= LONGEST_WORD
+            })
             .filter(|word| !codes.iter().any(|code| word.contains(code.as_str())))
             .collect();
         let short: String = words.join(" ").chars().take(200).collect();
@@ -445,7 +472,9 @@ mod tests {
     #[test]
     fn error_text_carries_no_address_code_or_key() {
         let key = "k".repeat(60);
-        let line = format!("\u{1b}[31mLogin failed\u{1b}[0m at https://claude.com/x?s=1 for ABC#1 {key}\n\n");
+        let line = format!(
+            "\u{1b}[31mLogin failed\u{1b}[0m at https://claude.com/x?s=1 for ABC#1 biri@example.com {key}\n\n"
+        );
         assert_eq!(explain(&line, "", &["ABC#1".into()]), "Login failed at for");
         assert_eq!(explain("", "Run `claude auth login`", &[]), "program bir açıklama vermedi");
     }

@@ -5,6 +5,7 @@
 //!
 //! Okuma sırası: bu dosya → `cli` (programı bulup çalıştırma) → `questions` → `talk` → `links`.
 
+pub mod account;
 pub mod cases;
 pub mod cli;
 pub mod connect;
@@ -73,6 +74,8 @@ pub enum Error {
     ConnectTimeout,
     #[error("Giriş tamamlanamadı: {0}")]
     ConnectFailed(String),
+    #[error("Çıkış yapılamadı: {0}")]
+    SignOutFailed(String),
     #[error("Dosya ya da süreç hatası: {0}")]
     Io(#[from] std::io::Error),
 }
@@ -94,6 +97,7 @@ impl Error {
             Error::InstallFailed(_) => "install_failed",
             Error::ConnectTimeout => "connect_timeout",
             Error::ConnectFailed(_) => "connect_failed",
+            Error::SignOutFailed(_) => "sign_out_failed",
             Error::Io(_) => "io",
         }
     }
@@ -109,7 +113,8 @@ impl Error {
             | Error::Offline(text)
             | Error::Failed(text)
             | Error::InstallFailed(text)
-            | Error::ConnectFailed(text) => text.clone(),
+            | Error::ConnectFailed(text)
+            | Error::SignOutFailed(text) => text.clone(),
             Error::Io(error) => trouble::tidy(&error.to_string()),
             _ => String::new(),
         }

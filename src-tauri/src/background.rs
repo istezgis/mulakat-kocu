@@ -78,7 +78,7 @@ fn write_batch(state: &AppState) -> Result<usize, Failure> {
         (brief, coach.settings()?.mentor)
     }; // Kilit burada bırakılır.
 
-    let mentor = cli::choose(&preference)?;
+    let mentor = state.mentor(&preference, "questions")?;
     let written = questions::write(&mentor, &Online::default(), &brief, now(), &mut rand::rng())?;
 
     let mut coach = state.coach();

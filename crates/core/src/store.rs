@@ -13,6 +13,7 @@ use crate::error::Result;
 use crate::model::{Case, CaseResult, Document, Job, Outcome, Question, Requirement, Topic};
 use crate::schedule::Card;
 use crate::score::PastExercise;
+use crate::usage::{MentorRequest, UsageRow};
 
 pub struct Store {
     db: Connection,
@@ -124,7 +125,18 @@ impl Store {
                  id   INTEGER PRIMARY KEY,
                  at   INTEGER NOT NULL,
                  json TEXT    NOT NULL
-             );",
+             );
+             CREATE TABLE IF NOT EXISTS mentor_requests (
+                 id       INTEGER PRIMARY KEY,
+                 at       INTEGER NOT NULL,
+                 provider TEXT    NOT NULL,
+                 work     TEXT    NOT NULL,
+                 input    INTEGER,
+                 cached   INTEGER,
+                 output   INTEGER,
+                 failed   INTEGER NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS ix_mentor_requests_at ON mentor_requests (at);",
         )?;
         Ok(Self { db })
     }
@@ -441,6 +453,52 @@ impl Store {
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn add_mentor_request(&self, request: &MentorRequest) -> Result<()> {
+        let tokens = request.tokens;
+        self.db.execute(
+            "INSERT INTO mentor_requests (at, provider, work, input, cached, output, failed)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                request.at,
+                request.provider,
+                request.work,
+                tokens.map(|t| t.input),
+                tokens.map(|t| t.cached),
+                tokens.map(|t| t.output),
+                request.failed
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// `since` ve sonrasındaki istekler, mentora ve işe göre toplanmış.
+    pub fn mentor_usage(&self, since: i64) -> Result<Vec<UsageRow>> {
+        // SQL'de `SUM` boş değerleri atlar; hepsi boşsa boş döner, `COALESCE` onu sıfır yapar.
+        let mut statement = self.db.prepare(
+            "SELECT provider, work, COUNT(*), SUM(failed), SUM(input IS NULL),
+                    COALESCE(SUM(input), 0), COALESCE(SUM(cached), 0), COALESCE(SUM(output), 0)
+             FROM mentor_requests WHERE at >= ?1
+             GROUP BY provider, work ORDER BY provider, work",
+        )?;
+        let rows = statement.query_map([since], |row| {
+            Ok(UsageRow {
+                provider: row.get(0)?,
+                work: row.get(1)?,
+                requests: row.get(2)?,
+                failed: row.get(3)?,
+                uncounted: row.get(4)?,
+                input: row.get(5)?,
+                cached: row.get(6)?,
+                output: row.get(7)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn first_mentor_request(&self) -> Result<Option<i64>> {
+        Ok(self.db.query_row("SELECT MIN(at) FROM mentor_requests", [], |row| row.get(0))?)
     }
 
     /// Generic yardımcı: `T`, JSON'dan okunabilen herhangi bir tip olabilir.

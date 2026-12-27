@@ -16,6 +16,21 @@ pub enum Work {
     Posting,
     Requirements,
     Case,
+    Talk,
+}
+
+impl Work {
+    /// Kullanım sayımındaki adı; src/api.ts içindeki `Spender` ile aynıdır.
+    pub fn name(self) -> &'static str {
+        match self {
+            Work::Connect => "connect",
+            Work::Exercise => "exercise",
+            Work::Posting => "posting",
+            Work::Requirements => "requirements",
+            Work::Case => "case",
+            Work::Talk => "talk",
+        }
+    }
 }
 
 #[derive(Default)]
@@ -40,6 +55,14 @@ impl Works {
         if let Some(cancel) = self.lock().get(&work) {
             cancel.store(true, Ordering::SeqCst);
         }
+    }
+
+    pub fn any(&self) -> bool {
+        !self.lock().is_empty()
+    }
+
+    pub fn cancel_all(&self) {
+        self.lock().values().for_each(|cancel| cancel.store(true, Ordering::SeqCst));
     }
 
     fn lock(&self) -> MutexGuard<'_, HashMap<Work, Cancel>> {
@@ -95,5 +118,9 @@ mod tests {
         let (case, exercise) = (works.start(Work::Case), works.start(Work::Exercise));
         works.cancel(Work::Exercise);
         assert!(!stopped(&case) && stopped(&exercise));
+        works.cancel_all();
+        assert!(stopped(&case) && works.any());
+        drop((case, exercise));
+        assert!(!works.any());
     }
 }

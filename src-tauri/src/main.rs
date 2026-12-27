@@ -15,11 +15,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use coach_core::Coach;
 use coach_core::model::Lang;
 use coach_core::store::Store;
+use coach_core::usage::MentorRequest;
+use coach_mentor::cli::{self, Cli};
 use coach_mentor::connect::Session;
 
 /// Bütün komutların paylaştığı durum. ASP.NET Core'daki singleton servis gibidir.
 pub struct AppState {
-    coach: Mutex<Coach>,
+    /// `Arc`: mentorun sayacı da aynı çekirdeğe yazar.
+    coach: Arc<Mutex<Coach>>,
     /// Açılamayan veritabanının yeri. Doluyken `coach` boş ve geçicidir, arayüz yalnızca hatayı gösterir.
     unopened: Mutex<Option<PathBuf>>,
     /// Aynı anda iki soru üretimi çalışmasın.
@@ -43,6 +46,19 @@ impl AppState {
             *unopened = None;
         }
         Ok(())
+    }
+
+    /// Seçili mentoru bulur; her isteği `work` adıyla sayıma yazılır.
+    fn mentor(&self, preference: &str, work: &'static str) -> coach_mentor::Result<Cli> {
+        let cli = cli::choose(preference)?;
+        let provider = cli.provider().id();
+        let coach = Arc::clone(&self.coach);
+        Ok(cli.with_meter(Arc::new(move |tokens, failed| {
+            let request =
+                MentorRequest { at: now(), provider: provider.into(), work: work.into(), tokens, failed };
+            // Sayım yazılamadı diye mentorun hazır yanıtı çöpe gitmesin.
+            let _ = coach.lock().unwrap_or_else(PoisonError::into_inner).count_request(&request);
+        })))
     }
 
     fn connecting(&self) -> MutexGuard<'_, Option<Arc<Session>>> {
@@ -88,7 +104,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(AppState {
-            coach: Mutex::new(coach),
+            coach: Arc::new(Mutex::new(coach)),
             unopened: Mutex::new(unopened),
             writing: AtomicBool::new(false),
             works: work::Works::default(),
@@ -125,6 +141,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::connect,
             commands::send_connect_code,
             commands::open_connect_page,
+            commands::mentor_account,
+            commands::mentor_usage,
+            commands::mentor_busy,
+            commands::sign_out,
+            commands::open_usage_page,
             commands::remove_question,
             commands::mentor_status,
             commands::ask_mentor,
@@ -150,7 +171,7 @@ mod tests {
         let broken = "bu bir veritabanı değil ".repeat(100);
         std::fs::write(&file, &broken).unwrap();
         let state = AppState {
-            coach: Mutex::new(Coach::new(Store::in_memory().unwrap()).unwrap()),
+            coach: Arc::new(Mutex::new(Coach::new(Store::in_memory().unwrap()).unwrap())),
             unopened: Mutex::new(Some(file.clone())),
             writing: AtomicBool::new(false),
             works: work::Works::default(),

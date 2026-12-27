@@ -24,6 +24,7 @@ pub mod schedule;
 pub mod score;
 pub mod session;
 pub mod store;
+pub mod usage;
 pub mod view;
 
 use std::collections::{HashMap, HashSet};
@@ -38,6 +39,7 @@ use model::{Answer, Job, Lang, Outcome, Question, Requirement, Topic};
 use score::ScoreBoard;
 use session::{Reason, Scope};
 use store::{Attempt, SavedJob, Store, StoredFile};
+use usage::{MentorRequest, Usage};
 use view::{
     Brief, BriefDocument, BriefTopic, Feedback, JobView, LastAnswer, Overview, QuestionView, Settings,
     TopicView, Trap,
@@ -87,6 +89,21 @@ impl Coach {
             }
         }
         Ok(())
+    }
+
+    /// Mentora giden bir isteği sayıma ekler.
+    pub fn count_request(&self, request: &MentorRequest) -> Result<()> {
+        self.store.add_mentor_request(request)
+    }
+
+    /// Mentora ne harcandı? Günün ne zaman başladığını saat dilimini bilen arayüz söyler.
+    pub fn usage(&self, today: i64, week: i64) -> Result<Usage> {
+        Ok(Usage {
+            today: self.store.mentor_usage(today)?,
+            week: self.store.mentor_usage(week)?,
+            total: self.store.mentor_usage(i64::MIN)?,
+            since: self.store.first_mentor_request()?,
+        })
     }
 
     /// Yeni bir tur hazırlar.
