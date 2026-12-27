@@ -1,0 +1,235 @@
+.quiz-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.3rem 1.5rem;
+  margin-bottom: 0.9rem;
+}
+.origin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.8rem;
+}
+.origin .topic-name {
+  font-weight: 700;
+}
+.progress-line {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.progress {
+  display: flex;
+  gap: 2px;
+}
+.progress li {
+  width: 9px;
+  height: 14px;
+  border: 1px solid var(--control);
+}
+.progress .current {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.progress .right {
+  border-color: var(--right);
+  background: var(--right);
+}
+/* Yanlış, renkten bağımsız da ayırt edilsin: içi yarım dolu. */
+.progress .wrong {
+  border-color: var(--wrong);
+  box-shadow: inset 0 -6px var(--wrong);
+}
+.quiz-body,
+.summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+.quiz-body > pre,
+.quiz-body > textarea {
+  align-self: stretch;
+}
+.question {
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+/* Şıklar tek bir çizelge gibi bitişik durur; harf hücresi solda. */
+.options {
+  align-self: stretch;
+  border: 1px solid var(--control);
+}
+.options > li + li {
+  border-top: 1px solid var(--line);
+}
+.options label,
+.options button {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+.options label:focus-within,
+.options button:focus-visible {
+  outline-offset: -2px;
+}
+.options input {
+  position: absolute;
+  opacity: 0;
+}
+.options .key {
+  display: grid;
+  place-items: center;
+  border-right: 1px solid var(--line);
+  color: var(--soft);
+  font-weight: 700;
+}
+.option-text {
+  padding: 0.6rem 0.8rem;
+}
+.options input:not(:disabled) ~ .option-text:hover,
+.options button:hover .option-text {
+  background: var(--ground);
+}
+.options input:checked ~ .key,
+.options button[aria-pressed="true"] .key {
+  background: var(--action);
+  color: var(--on-action);
+}
+.options input:checked ~ .option-text,
+.options button[aria-pressed="true"] .option-text {
+  background: var(--pick);
+}
+.options input:disabled ~ * {
+  cursor: default;
+}
+.options .right .key,
+.options .right input:checked ~ .key {
+  background: var(--right);
+  color: var(--surface);
+}
+.options .right .option-text,
+.options .right input:checked ~ .option-text {
+  background: var(--right-tint);
+}
+.options .wrong input:checked ~ .key {
+  background: var(--wrong);
+  color: var(--surface);
+}
+.options .wrong input:checked ~ .option-text {
+  background: var(--wrong-tint);
+}
+.keys {
+  font-size: 0.84rem;
+}
+
+.reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 0.25s ease-out;
+}
+.reveal > * {
+  overflow: hidden;
+  margin-left: 2.4rem;
+}
+.reveal.open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  padding: 0.35rem 0.8rem 0.6rem 0;
+}
+
+.steps {
+  align-self: stretch;
+  counter-reset: step;
+}
+.steps li {
+  counter-increment: step;
+  display: flex;
+  gap: 0.8rem;
+  padding: 0.45rem 0.8rem;
+  border-left: 4px solid var(--right);
+}
+.steps li + li {
+  margin-top: 2px;
+}
+.steps li.wrong {
+  border-left-color: var(--wrong);
+}
+.steps li::before {
+  content: counter(step);
+  flex: none;
+  width: 0.8em;
+  font-weight: 700;
+}
+.points {
+  display: grid;
+  gap: 0.35rem;
+}
+.points legend {
+  margin-bottom: 0.4rem;
+}
+.points label {
+  display: flex;
+  gap: 0.6rem;
+  font-weight: 400;
+}
+.points input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0.25rem 0 0;
+  accent-color: var(--right);
+}
+
+.explanation {
+  align-self: stretch;
+  gap: 1rem;
+  margin-top: 0.4rem;
+}
+.explanation h2 {
+  margin-bottom: 0.2rem;
+}
+.mentor-note {
+  padding-left: 0.8rem;
+  border-left: 3px solid var(--mentor);
+  color: var(--mentor);
+}
+/* Açıklama uzunsa "Sonraki" ekranın altında kalsın, aramak gerekmesin. */
+.next {
+  position: sticky;
+  bottom: 0;
+  padding: 0.6rem 0;
+  background: var(--surface);
+}
+.ask {
+  display: grid;
+  gap: 0.8rem;
+}
+.asked {
+  margin-bottom: 0.3rem;
+  font-weight: 700;
+}
+.summary section {
+  align-self: stretch;
+}
+.learned li {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    transition: none;
+  }
+}

@@ -1,30 +1,56 @@
 /**
  * Arayüzü gerçek bileşenlerle çalıştırır; yalnızca Rust tarafı taklit edilir.
- * `mockIPC`, `invoke` çağrılarını yakalar; komut adları ve argümanlar böylece denetlenir.
+ * Çağrılar komut adı, argüman ve başlıklarıyla kaydedilir, böylece sözleşme de denetlenir.
  */
+import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { Feedback, Overview, Question, Settings } from "./api";
+import type {
+  Case,
+  CaseResult,
+  Feedback,
+  MentorStatus,
+  Overview,
+  Question,
+  ScoreBoard,
+  ScoreRow,
+  Settings,
+  Topic,
+} from "./api";
 import { App } from "./App";
 
-const settings: Settings = { lang: "tr", theme: "dark", mentor: "auto", profile: "" };
+const settings: Settings = { lang: "tr", theme: "dark", mentor: "auto", profile: "", setup_done: true };
+const topic = (id: string, name: string, score: number | null): Topic => ({
+  id,
+  name,
+  score,
+  seen: 4,
+  total: 6,
+  jobs: 0,
+  own: false,
+});
 const overview: Overview = {
   due: 2,
   answered: 9,
   streak: 2,
   recent_days: [true, true, false, false, false, false, false],
-  topics: [{ id: "sql", name: "SQL", score: 0.3, seen: 4, total: 6, jobs: 5 }],
+  topics: [topic("sql", "SQL", 0.3), topic("csharp", "C#", 0.8)],
   traps: [],
   jobs: [],
 };
 const base = { topic: "SQL", reason: "due", code: null, author: null } as const;
-const questions: Question[] = [
-  { ...base, id: "q1", q: "Hangisi?", kind: "choice", options: ["elma", "armut"] },
-  { ...base, id: "q2", q: "Sırala", kind: "order", options: ["iki", "bir"] },
-  { ...base, id: "q3", q: "Anlat", kind: "recall", options: ["nokta 1", "nokta 2"], author: "Claude" },
-];
+const choice: Question = { ...base, id: "q1", q: "Hangisi?", kind: "choice", options: ["elma", "armut"] };
+const order: Question = { ...base, id: "q2", q: "Sırala", kind: "order", options: ["iki", "bir"] };
+const recall: Question = {
+  ...base,
+  id: "q3",
+  q: "Anlat",
+  kind: "recall",
+  options: ["nokta 1", "nokta 2"],
+  author: "Claude",
+};
 const feedback: Feedback = {
   outcome: "overconfident",
   correct: false,
@@ -37,38 +63,96 @@ const feedback: Feedback = {
   source: null,
   videos: [{ url: "https://www.youtube.com/watch?v=8aGhZQkoFbQ", title: "Video", channel: "Kanal" }],
 };
+const claude: MentorStatus = { provider: "claude", installed: true, signed_in: true, method: null };
+const noMentor: MentorStatus[] = [
+  { ...claude, signed_in: false },
+  { provider: "chatgpt", installed: false, signed_in: false, method: null },
+];
+const board: ScoreBoard = { answered: 0, accuracy: null, overconfident: 0, streak: 0, topics: [], exercises: [] };
+const vaka: Case = {
+  id: "case-1",
+  title: "Çift ödeme",
+  situation: "Durum metni",
+  constraints: ["Kısıt"],
+  question: "Nasıl önlersin?",
+  hint: "İpucu metni",
+  rubric: [
+    { name: "Birinci ölçüt", expect: "Beklenen bir", topic: "sql" },
+    { name: "İkinci ölçüt", expect: "Beklenen iki", topic: null },
+  ],
+  strong_answer: "Güçlü cevap metni",
+  author: null,
+};
+const result: CaseResult = {
+  case: "case-1",
+  title: "Çift ödeme",
+  job: null,
+  at: 1_700_000_000,
+  graded_by: "Claude",
+  marks: [
+    { name: "Birinci ölçüt", topic: "sql", points: 3, quote: "alıntı", missing: "eksik söz" },
+    { name: "İkinci ölçüt", topic: null, points: 1, quote: "", missing: "" },
+  ],
+};
 
-let calls: { command: string; args: unknown }[];
+type Call = { command: string; args: unknown; headers: Record<string, string> | undefined };
+let calls: Call[];
+/** Komutların taklit yanıtları; her test yalnızca kendine gerekeni değiştirir. */
+let answers: Record<string, (args: Record<string, unknown>) => unknown>;
 
 beforeEach(() => {
   calls = [];
+  answers = {
+    settings: () => settings,
+    overview: () => overview,
+    start_session: () => [choice, order, recall],
+    answer: () => feedback,
+    mentor_status: () => noMentor,
+    readiness: () => [],
+    score_board: () => board,
+    cases: () => [vaka],
+    case_results: () => [],
+    remove_question: () => true,
+  };
   window.scrollTo = vi.fn() as typeof window.scrollTo;
   mockWindows("main");
-  mockIPC(
-    (command, args) => {
-      calls.push({ command, args });
-      if (command === "settings") return settings;
-      if (command === "overview") return overview;
-      if (command === "start_session") return questions;
-      if (command === "answer") return feedback;
-      if (command === "ask_mentor") throw { code: "no_mentor", message: "" };
-      if (command === "mentor_status") return [];
-      return null;
-    },
-    { shouldMockEvents: true },
-  );
+  mockIPC((command, args) => answers[command]?.(args as Record<string, unknown>) ?? null, { shouldMockEvents: true });
+  // `mockIPC` başlıkları iletmez; yükleme sözleşmesi başlıkta olduğu için araya girilir.
+  const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: (...all: unknown[]) => unknown } })
+    .__TAURI_INTERNALS__;
+  const invoke = internals.invoke;
+  internals.invoke = (command, args, options) => {
+    const headers = (options as { headers?: Record<string, string> } | undefined)?.headers;
+    calls.push({ command: command as string, args, headers });
+    return invoke(command, args, options);
+  };
 });
 afterEach(cleanup);
 
-const press = (key: string) => fireEvent.keyDown(document.body, { key });
+const press = (key: string, target: Element = document.body) => fireEvent.keyDown(target, { key });
 const called = (command: string) => calls.filter((call) => call.command === command).map((call) => call.args);
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const click = async (name: string | RegExp) => fireEvent.click(await screen.findByRole("button", { name }));
+const goTo = async (name: string) =>
+  fireEvent.click(within(await screen.findByRole("navigation")).getByRole("button", { name }));
+const step = (payload: unknown) => act(async () => void (await emit("connect", payload)));
+/** Testin istediği anda biten iş. */
+function later<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
 
-test("tur baştan sona yürür ve yanıtlar doğru biçimde gönderilir", async () => {
+test("ilk soru doğrudan ekrandadır, tur baştan sona yürür ve yanıtlar doğru biçimde gönderilir", async () => {
   render(<App />);
-  fireEvent.click(await screen.findByRole("button", { name: "Başla" }));
-
-  // Çoktan seçmeli, klavyeyle: A, sonra Enter (eminim).
   await screen.findByRole("heading", { name: "Hangisi?" });
+  expect(called("start_session")).toEqual([{ scope: { mode: "daily" } }]);
+
+  // Çoktan seçmeli, klavyeyle: şık seçilmeden Enter bir şey göndermez.
   press("Enter");
   expect(called("answer")).toHaveLength(0);
   press("a");
@@ -76,48 +160,271 @@ test("tur baştan sona yürür ve yanıtlar doğru biçimde gönderilir", async 
   await screen.findByText("Yanlış, üstelik emindin");
   screen.getByText("Çünkü elma değil.");
   screen.getByText("Yarım gün sonra yeniden sorulacak.");
-  fireEvent.click(screen.getByRole("button", { name: "Sonraki" }));
+  await click("Sonraki");
 
   // Sıralama, tıklayarak; T: tahmin.
-  fireEvent.click(await screen.findByRole("button", { name: /bir/ }));
-  fireEvent.click(screen.getByRole("button", { name: /iki/ }));
+  const options = (await screen.findByRole("heading", { name: "Sırala" })).closest("section") ?? document.body;
+  fireEvent.click(within(options).getByRole("button", { name: /bir$/ }));
+  fireEvent.click(within(options).getByRole("button", { name: /iki$/ }));
   press("t");
   await screen.findByText("Doğru sıra");
-  fireEvent.click(screen.getByRole("button", { name: "Sonraki" }));
+  await click("Sonraki");
 
-  // Açık uçlu.
-  fireEvent.click(await screen.findByRole("button", { name: "Beklenen noktaları göster" }));
+  await click("Beklenen noktaları göster");
   fireEvent.click(screen.getByLabelText("nokta 2"));
-  fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+  await click("Kaydet");
   await screen.findByText("Açıklama metni");
 
   expect(called("answer")).toEqual([
-    { id: "q1", answer: { kind: "choice", text: "elma" }, confident: true },
-    { id: "q2", answer: { kind: "order", steps: ["bir", "iki"] }, confident: false },
-    { id: "q3", answer: { kind: "recall", covered: 1 }, confident: true },
+    { id: "q1", answer: { kind: "choice", text: "elma" }, confident: true, exercise: null },
+    { id: "q2", answer: { kind: "order", steps: ["bir", "iki"] }, confident: false, exercise: null },
+    { id: "q3", answer: { kind: "recall", covered: 1 }, confident: true, exercise: null },
   ]);
-
-  fireEvent.click(screen.getByRole("button", { name: "Turu bitir" }));
+  await click("Turu bitir");
   await screen.findByRole("heading", { name: "3 sorudan 0 doğru" });
 });
 
-test("mentor sorusu kaldırılınca özetten de düşer", async () => {
-  questions.splice(0, 2);
+test("sekme değişince yarım tur kaybolmaz", async () => {
   render(<App />);
-  fireEvent.click(await screen.findByRole("button", { name: "Başla" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Beklenen noktaları göster" }));
-  fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Soru hatalı, kaldır" }));
+  await screen.findByRole("heading", { name: "Hangisi?" });
+  press("a");
+  press("Enter");
+  await click("Sonraki");
+  await screen.findByRole("heading", { name: "Sırala" });
+  await goTo("Konular");
+  await screen.findByRole("heading", { name: "Konular", level: 1 });
+  await goTo("Bugün");
+  screen.getByRole("heading", { name: "Sırala" });
+  expect(called("start_session")).toHaveLength(1);
+});
+
+test("odak başka bir denetimdeyken tuşlar soruya gitmez", async () => {
+  render(<App />);
+  await screen.findByRole("heading", { name: "Hangisi?" });
+  press("a");
+  press("Enter", screen.getByLabelText("Ne çalışmak istiyorsun?"));
+  press("Enter", button("Ayarlar"));
+  press("b", screen.getByLabelText("Ne çalışmak istiyorsun?"));
+  expect(called("answer")).toHaveLength(0);
+  // Şıkkın kendisi sorunun parçasıdır.
+  press("Enter", screen.getByRole("radio", { name: /elma/ }));
+  await waitFor(() => expect(called("answer")).toHaveLength(1));
+  expect(called("answer")[0]).toMatchObject({ answer: { text: "elma" } });
+});
+
+test("mentor sorusu kaldırılınca özetten de düşer", async () => {
+  answers.start_session = () => [recall];
+  render(<App />);
+  await click("Beklenen noktaları göster");
+  await click("Kaydet");
+  await click("Soru hatalı, kaldır");
   await screen.findByText("Soru kaldırıldı ve sonucu silindi.");
-  fireEvent.click(screen.getByRole("button", { name: "Turu bitir" }));
+  await click("Turu bitir");
   await screen.findByRole("heading", { name: "0 sorudan 0 doğru" });
+});
+
+test("girişsiz yol: mentor seçmeden devam edilir ve ilk soru gelir", async () => {
+  answers.settings = () => ({ ...settings, setup_done: false });
+  render(<App />);
+  await screen.findByRole("heading", { name: "Mentorunu seç" });
+  expect(called("start_session")).toHaveLength(0);
+  await click("Şimdilik mentorsuz devam et");
+  await screen.findByRole("heading", { name: "Hangisi?" });
+  expect(called("save_settings")).toEqual([{ settings: { ...settings, setup_done: true } }]);
+  expect(called("connect")).toHaveLength(0);
+});
+
+test("bağlanma: onaysız kurulum yok, adımlar olaylarla ilerler, yazılan kod silinmez", async () => {
+  const connecting = later<MentorStatus>();
+  answers.settings = () => ({ ...settings, setup_done: false });
+  answers.install_info = () => ({ program: "Codex", publisher: "OpenAI", source: "https://example.test/kaynak" });
+  answers.connect = () => connecting.promise;
+  render(<App />);
+  await click("ChatGPT ile bağlan");
+  await screen.findByText("https://example.test/kaynak");
+  screen.getByText("OpenAI");
+  expect(called("connect")).toHaveLength(0);
+
+  await click("Kur ve bağlan");
+  expect(called("connect")).toEqual([{ provider: "chatgpt", install: true }]);
+  const now = () => document.querySelector('[aria-current="step"]')?.textContent;
+  await step({ step: "installing" });
+  expect(now()).toBe("Program kuruluyor");
+  await step({ step: "opening" });
+  expect(now()).toBe("Giriş sayfası açılıyor");
+  await step({ step: "waiting", page: true, code: false });
+  expect(now()).toBe("Tarayıcıda onayla");
+  expect(screen.queryByLabelText("Sayfa bir kod verdiyse")).toBeNull();
+  await step({ step: "waiting", page: true, code: true });
+  const code = screen.getByLabelText<HTMLInputElement>("Sayfa bir kod verdiyse");
+  fireEvent.change(code, { target: { value: "deneme-kodu" } });
+  await step({ step: "waiting", page: true, code: true });
+  expect(code.value).toBe("deneme-kodu");
+  await click("Kodu gönder");
+  expect(called("send_connect_code")).toEqual([{ code: "deneme-kodu" }]);
+  await click("Aç");
+  expect(called("open_connect_page")).toHaveLength(1);
+
+  await act(async () => connecting.resolve({ provider: "chatgpt", installed: true, signed_in: true, method: null }));
+  await screen.findByRole("heading", { name: "Hangisi?" });
+  await screen.findByText("ChatGPT bağlı");
+});
+
+test("bağlanma iptal edilince öteki sağlayıcıya hemen geçilir, eskisinin sonucu yenisini bozmaz", async () => {
+  const first = later<MentorStatus>();
+  answers.settings = () => ({ ...settings, setup_done: false });
+  answers.mentor_status = () => noMentor.map((status) => ({ ...status, installed: true }));
+  answers.connect = ({ provider }) => (provider === "claude" ? first.promise : new Promise(() => {}));
+  render(<App />);
+  await click("Claude ile bağlan");
+  await click("İptal");
+  expect(called("cancel")).toEqual([{ work: "connect" }]);
+  await screen.findByText("Bağlanma iptal edildi.");
+  await click("ChatGPT ile bağlan");
+  await act(async () => first.reject({ code: "cancelled", message: "" }));
+  screen.getByText("Giriş sayfası açılıyor", { selector: "li" });
+  expect(called("connect")).toEqual([
+    { provider: "claude", install: false },
+    { provider: "chatgpt", install: false },
+  ]);
+});
+
+test("ilan önizlenir, onaylanmadan kaydedilmez, tek ilanlı belge işe bağlanır", async () => {
+  const draft = { company: "Deniz", role: "Geliştirici", from_posting: true, topics: ["sql"] };
+  let read = 0;
+  answers.read_jobs = () => {
+    read += 1;
+    if (read === 2) throw { code: "doc_no_text", message: "" };
+    return { jobs: [draft], found_by: "words" };
+  };
+  answers.add_job = () => 7;
+  answers.attach_document = () => 0;
+  render(<App />);
+  await goTo("İşler");
+  const files = [new File(["ilan"], "şirket ilanı.pdf"), new File(["x"], "taranmış.pdf")];
+  fireEvent.change(await screen.findByLabelText("Dosya seç"), { target: { files } });
+
+  // Bir dosyanın hatası diğerini durdurmaz.
+  await screen.findByText(/Dosyada seçilebilir metin yok/);
+  const preview = screen.getByRole("region", { name: "Eklenecek işler" });
+  expect(called("add_job")).toHaveLength(0);
+  const upload = calls.find((call) => call.command === "read_jobs");
+  expect(upload?.headers).toEqual({ name: encodeURIComponent("şirket ilanı.pdf") });
+  expect(new TextDecoder().decode(upload?.args as Uint8Array)).toBe("ilan");
+
+  fireEvent.change(within(preview).getByLabelText("Şirket"), { target: { value: "Deniz Banka" } });
+  await click("1 işi ekle");
+  await screen.findByText("şirket ilanı.pdf işe bağlandı.");
+  expect(called("add_job")).toEqual([{ job: { ...draft, company: "Deniz Banka" } }]);
+  expect(calls.find((call) => call.command === "attach_document")?.headers).toEqual({
+    name: encodeURIComponent("şirket ilanı.pdf"),
+    job: "7",
+  });
+});
+
+test("egzersiz kurulur, tur ekrana gelir ve yanıtlar egzersizin kimliğiyle gider", async () => {
+  answers.mentor_status = () => [claude];
+  answers.start_session = ({ scope }) =>
+    (scope as { mode: string }).mode === "exercise" ? [{ ...choice, id: "e1", q: "Egzersiz sorusu" }] : [choice];
+  answers.create_exercise = () => ({ id: 42, title: "N+1", asked: 10, passed: 7, source: "mentor" });
+  render(<App />);
+  await screen.findByText("Claude bağlı");
+  fireEvent.change(screen.getByLabelText("Ne çalışmak istiyorsun?"), { target: { value: " EF Core N+1 " } });
+  fireEvent.click(screen.getByLabelText("10"));
+  fireEvent.click(screen.getByLabelText("Zor"));
+  await click("Egzersiz oluştur");
+  expect(called("create_exercise")).toEqual([{ text: "EF Core N+1", count: 10, level: "hard" }]);
+  await screen.findByText("10 soru istendi, 7 tanesi denetimden geçti.");
+  await screen.findByRole("heading", { name: "Egzersiz sorusu" });
+  press("b");
+  press("Enter");
+  await screen.findByText("Açıklama metni");
+  expect(called("answer")).toMatchObject([{ id: "e1", exercise: 42 }]);
+});
+
+test("skor tablosu zayıftan başlar, başlıkla sıralanır, ölçülmeyen hep sonda kalır", async () => {
+  const row = (id: string, name: string, score: number | null, answered: number): ScoreRow => ({
+    id,
+    name,
+    score,
+    answered,
+    questions: answered,
+    accuracy: null,
+    overconfident: 0,
+    last: null,
+    change: null,
+  });
+  answers.score_board = () => ({
+    ...board,
+    answered: 20,
+    topics: [row("csharp", "C#", 0.8, 5), row("docker", "Docker", null, 1), row("sql", "SQL", 0.3, 14)],
+  });
+  render(<App />);
+  await goTo("Skor");
+  const table = await screen.findByRole("table");
+  const names = () => within(table).getAllByRole("rowheader").map((cell) => cell.textContent);
+  expect(names()).toEqual(["SQL", "C#", "Docker"]);
+  const header = within(table).getByRole("columnheader", { name: "Skor" });
+  expect(header.getAttribute("aria-sort")).toBe("ascending");
+  fireEvent.click(within(header).getByRole("button"));
+  expect(names()).toEqual(["C#", "SQL", "Docker"]);
+  expect(header.getAttribute("aria-sort")).toBe("descending");
+  fireEvent.click(within(table).getByRole("button", { name: "Yanıt" }));
+  expect(names()).toEqual(["Docker", "C#", "SQL"]);
+});
+
+test("vaka: mentor takip sorusu sorar, puanlar ve cevaptan alıntıyı gösterir", async () => {
+  answers.mentor_status = () => [claude];
+  answers.follow_up = ({ turns }) => ((turns as unknown[]).length === 1 ? "Peki ya zaman aşımı?" : null);
+  answers.grade_case = () => result;
+  render(<App />);
+  await screen.findByText("Claude bağlı");
+  await goTo("Vakalar");
+  await click(/Çift ödeme/);
+  // Ölçütler cevaptan önce görünmez.
+  expect(screen.queryByText("Beklenen bir")).toBeNull();
+  expect(button("Cevabı gönder")).toHaveProperty("disabled", true);
+  fireEvent.change(screen.getByLabelText("Cevabın"), { target: { value: "İlk cevap" } });
+  await click("Cevabı gönder");
+  await screen.findByText("Peki ya zaman aşımı?");
+  fireEvent.change(screen.getByLabelText("Cevabın"), { target: { value: "İkinci cevap" } });
+  await click("Cevabı gönder");
+  await screen.findByText("eksik söz");
+  screen.getByText("Güçlü cevap metni");
+  expect(called("grade_case")).toEqual([
+    {
+      id: "case-1",
+      job: null,
+      turns: [
+        { asked: "Nasıl önlersin?", answer: "İlk cevap" },
+        { asked: "Peki ya zaman aşımı?", answer: "İkinci cevap" },
+      ],
+    },
+  ]);
+});
+
+test("vaka mentorsuz: bütün ölçütler puanlanmadan kaydedilmez", async () => {
+  answers.save_case_result = () => ({ ...result, graded_by: null });
+  render(<App />);
+  await goTo("Vakalar");
+  await click(/Çift ödeme/);
+  fireEvent.change(await screen.findByLabelText("Cevabın"), { target: { value: "Cevap" } });
+  await click("Cevabı gönder");
+  const first = screen.getByRole("group", { name: "Birinci ölçüt puanı" });
+  fireEvent.click(within(first).getByLabelText("3"));
+  expect(button("Puanları kaydet")).toHaveProperty("disabled", true);
+  fireEvent.click(within(screen.getByRole("group", { name: "İkinci ölçüt puanı" })).getByLabelText("1"));
+  await click("Puanları kaydet");
+  await screen.findByText("Kendin puanladın");
+  expect(called("save_case_result")).toEqual([{ id: "case-1", job: null, points: [3, 1] }]);
+  expect(called("follow_up")).toHaveLength(0);
 });
 
 test("tema uygulanır ve dil değişince arayüz İngilizce olur", async () => {
   render(<App />);
-  fireEvent.click(await screen.findByRole("button", { name: "Ayarlar" }));
+  await goTo("Ayarlar");
   expect(document.documentElement.dataset.theme).toBe("dark");
-  fireEvent.click(screen.getByLabelText("English"));
+  fireEvent.click(await screen.findByLabelText("English"));
   await screen.findByRole("heading", { name: "Settings" });
   expect(called("save_settings")).toEqual([{ settings: { ...settings, lang: "en" } }]);
 });
@@ -125,7 +432,7 @@ test("tema uygulanır ve dil değişince arayüz İngilizce olur", async () => {
 test("arayüzün çağırdığı her komut Rust tarafında kayıtlıdır", () => {
   const api = readFileSync("src/api.ts", "utf8");
   const main = readFileSync("src-tauri/src/main.rs", "utf8");
-  const names = [...api.matchAll(/invoke<.*?>\("(\w+)"/g)].map((match) => match[1]);
+  const names = [...api.matchAll(/(?:invoke|upload)<.*?>\("(\w+)"/g)].map((match) => match[1]);
   expect(names.length).toBeGreaterThan(10);
   for (const name of names) expect(main).toContain(`commands::${name},`);
 });

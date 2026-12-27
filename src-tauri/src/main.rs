@@ -106,7 +106,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::mentor_status,
             commands::ask_mentor,
             commands::write_questions,
-            commands::mcp_program,
         ])
         .setup(|app| {
             background::start_daily(app.handle().clone());

@@ -11,9 +11,10 @@ export type Lang = "tr" | "en";
 export type Theme = "system" | "light" | "dark";
 export type MentorChoice = "auto" | "claude" | "chatgpt" | "off";
 export type Outcome = "solid" | "lucky" | "wrong" | "overconfident";
-export type Reason = "due" | "weak" | "new" | "past";
+export type Reason = "due" | "weak" | "new" | "past" | "exercise";
 
-export type Scope = { mode: "daily" } | { mode: "weak" } | { mode: "topics"; ids: string[] };
+export type Scope = { mode: "daily" } | { mode: "weak" } | { mode: "topics"; ids: string[] }
+  | { mode: "exercise"; id: number };
 
 export type Question = {
   id: string;
@@ -53,9 +54,18 @@ export type Topic = {
   seen: number;
   total: number;
   jobs: number;
+  /** Kullanıcının açtığı konu; yalnızca bunlar silinebilir. */
+  own: boolean;
 };
 
+/** Kaydedilmemiş iş: belgeden okunmuş ya da elle yazılmış. */
+export type JobDraft = { company: string; role: string; from_posting: boolean; topics: string[] };
+
+export type JobDocument = { id: number; name: string; bytes: number };
+
 export type Job = {
+  id: number;
+  documents: JobDocument[];
   company: string;
   role: string;
   from_posting: boolean;
@@ -74,7 +84,7 @@ export type Overview = {
   jobs: Job[];
 };
 
-export type Settings = { lang: Lang; theme: Theme; mentor: MentorChoice; profile: string };
+export type Settings = { lang: Lang; theme: Theme; mentor: MentorChoice; profile: string; setup_done: boolean };
 
 export type MentorStatus = {
   provider: "claude" | "chatgpt";
@@ -88,25 +98,206 @@ export type Writing =
   | { state: "done"; count: number }
   | { state: "failed"; code: ErrorCode; message: string };
 
-export type ErrorCode = "core" | "no_mentor" | "timeout" | "failed" | "bad_output" | "io";
+/** `found_by`: konuları kim buldu. "words" yalnızca kelime eşleşmesidir, ekranda öyle yazılır. */
+export type ReadJobs = { jobs: JobDraft[]; found_by: "mentor" | "words" | "list" };
+
+export type Level = "easy" | "medium" | "hard";
+export type NewExercise = {
+  id: number;
+  title: string;
+  asked: number;
+  /** Denetimden geçen soru sayısı. */
+  passed: number;
+  /** "ready": mentor bağlı değildi, hazır sorulardan kuruldu. */
+  source: "mentor" | "ready";
+};
+
+export type ScoreRow = {
+  id: string;
+  name: string;
+  score: number | null;
+  answered: number;
+  questions: number;
+  accuracy: number | null;
+  overconfident: number;
+  /** Unix saniyesi. */
+  last: number | null;
+  change: number | null;
+};
+export type PastExercise = {
+  id: number;
+  title: string;
+  at: number;
+  total: number;
+  answered: number;
+  correct: number;
+};
+export type ScoreBoard = {
+  answered: number;
+  accuracy: number | null;
+  overconfident: number;
+  streak: number;
+  topics: ScoreRow[];
+  exercises: PastExercise[];
+};
+
+export type Need = "must" | "nice";
+export type Requirement = {
+  id: number;
+  text: string;
+  need: Need;
+  years: number | null;
+  quote: string;
+  topic: string | null;
+  met: boolean | null;
+};
+export type RequirementRow = {
+  /** Mentor şart çıkarmadıysa satır işin konusundan gelir ve `requirement` boştur. */
+  requirement: Requirement | null;
+  topic: string;
+  text: string;
+  need: Need;
+  score: number | null;
+  /** Kaç quiz yanıtı ve kaç vaka ölçütüyle ölçüldü. */
+  answered: number;
+  case_marks: number;
+  state: "ready" | "study" | "unmeasured";
+};
+export type JobReadiness = {
+  job: number;
+  company: string;
+  role: string;
+  score: number | null;
+  /** Ağırlığın ölçülmemiş payı, 0 ile 1 arası. */
+  unmeasured: number;
+  rows: RequirementRow[];
+  /** Quizle ölçülemeyen şartlar; skora katılmaz. */
+  others: Requirement[];
+  /** En büyük açık ve o konunun kaç işte istendiği. */
+  gap: { text: string; topic: string; jobs: number } | null;
+};
+
+export type Criterion = { name: string; expect: string; topic: string | null };
+export type Case = {
+  id: string;
+  title: string;
+  situation: string;
+  constraints: string[];
+  question: string;
+  hint: string;
+  rubric: Criterion[];
+  strong_answer: string;
+  author: string | null;
+};
+export type CaseTurn = { asked: string; answer: string };
+export type Mark = { name: string; topic: string | null; points: number; quote: string; missing: string };
+export type CaseResult = {
+  case: string;
+  title: string;
+  job: number | null;
+  at: number;
+  graded_by: string | null;
+  marks: Mark[];
+};
+
+export type Provider = MentorStatus["provider"];
+/** Kurulacak program: onay ekranında gösterilir. */
+export type InstallInfo = { program: string; publisher: string; source: string };
+export type ConnectStep =
+  | { step: "installing" }
+  | { step: "opening" }
+  /** `page`: tarayıcı açılmadıysa düğmeyle açılabilir. `code`: sayfa bir kod verirse yapıştırılabilir. */
+  | { step: "waiting"; page: boolean; code: boolean };
+/** Uzun süren ve iptal edilebilen mentor işleri. */
+export type Work = "connect" | "exercise" | "posting" | "requirements" | "case";
+
+export type ErrorCode =
+  | "core"
+  | "no_mentor"
+  | "timeout"
+  | "failed"
+  | "bad_output"
+  | "io"
+  | "cancelled"
+  | "not_installed"
+  | "install_failed"
+  | "connect_timeout"
+  | "connect_failed"
+  | "doc_too_big"
+  | "doc_unsupported"
+  | "doc_locked"
+  | "doc_broken"
+  | "doc_no_text";
 export type Failure = { code: ErrorCode; message: string };
+
+/** Dosyanın baytlarını gönderir. Ad başlıkta gider; başlıklar yalnızca ASCII taşıdığı için kodlanır. */
+const upload = async <T>(command: string, file: File, headers: Record<string, string> = {}) =>
+  invoke<T>(command, new Uint8Array(await file.arrayBuffer()), {
+    headers: { name: encodeURIComponent(file.name), ...headers },
+  });
 
 export const api = {
   overview: () => invoke<Overview>("overview"),
   startSession: (scope: Scope) => invoke<Question[]>("start_session", { scope }),
-  answer: (id: string, answer: Answer, confident: boolean) =>
-    invoke<Feedback>("answer", { id, answer, confident }),
+  answer: (id: string, answer: Answer, confident: boolean, exercise: number | null) =>
+    invoke<Feedback>("answer", { id, answer, confident, exercise }),
   settings: () => invoke<Settings>("settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
-  importJobs: (json: string) => invoke<number>("import_jobs", { json }),
-  addJobFromPosting: (posting: string) => invoke<void>("add_job_from_posting", { posting }),
-  removeJob: (company: string, role: string) => invoke<void>("remove_job", { company, role }),
+
+  /** Belgeden (PDF, DOCX, TXT, MD) ya da iş listesinden (JSON) taslak çıkarır; hiçbir şey kaydetmez. */
+  readJobs: (file: File) => upload<ReadJobs>("read_jobs", file),
+  /** Aynı şirket ve rol varsa yenisini açmaz. İşin kimliğini döndürür. */
+  addJob: (job: JobDraft) => invoke<number>("add_job", { job }),
+  updateJob: (id: number, job: JobDraft) => invoke<void>("update_job", { id, job }),
+  removeJob: (id: number) => invoke<void>("remove_job", { id }),
+  /** Belgeyi işe bağlar; metninden işe kaç yeni konu eklendiğini döndürür. */
+  attachDocument: (job: number, file: File) =>
+    upload<number>("attach_document", file, { job: String(job) }),
+  openDocument: (id: number) => invoke<void>("open_document", { id }),
+  removeDocument: (id: number) => invoke<void>("remove_document", { id }),
+
+  /** Mentor işin belgelerinden şartları çıkarır ve kaydeder. */
+  readRequirements: (job: number) => invoke<void>("read_requirements", { job }),
+  updateRequirement: (requirement: Requirement) => invoke<void>("update_requirement", { requirement }),
+  removeRequirement: (id: number) => invoke<void>("remove_requirement", { id }),
+  readiness: () => invoke<JobReadiness[]>("readiness"),
+
+  createExercise: (text: string, count: number, level: Level) =>
+    invoke<NewExercise>("create_exercise", { text, count, level }),
+  removeTopic: (id: string) => invoke<boolean>("remove_topic", { id }),
+  scoreBoard: () => invoke<ScoreBoard>("score_board"),
+
+  /** `job` boşsa hazır vakalar, doluysa önce o iş için yazılanlar. */
+  cases: (job: number | null) => invoke<Case[]>("cases", { job }),
+  createCase: (job: number) => invoke<Case>("create_case", { job }),
+  /** Mentorun takip sorusu; en fazla iki kez çağrılır. `null`: soracak bir şeyi kalmadı. */
+  followUp: (id: string, job: number | null, turns: CaseTurn[]) =>
+    invoke<string | null>("follow_up", { id, job, turns }),
+  gradeCase: (id: string, job: number | null, turns: CaseTurn[]) =>
+    invoke<CaseResult>("grade_case", { id, job, turns }),
+  /** Mentorsuz: kullanıcı ölçütleri kendisi puanlar. */
+  saveCaseResult: (id: string, job: number | null, points: number[]) =>
+    invoke<CaseResult>("save_case_result", { id, job, points }),
+  caseResults: () => invoke<CaseResult[]>("case_results"),
+
+  installInfo: (provider: Provider) => invoke<InstallInfo>("install_info", { provider }),
+  /** Giriş bitene kadar sürer. `install`: kullanıcı kurulumu onayladı. */
+  connect: (provider: Provider, install: boolean) =>
+    invoke<MentorStatus>("connect", { provider, install }),
+  sendConnectCode: (code: string) => invoke<void>("send_connect_code", { code }),
+  openConnectPage: () => invoke<void>("open_connect_page"),
+  cancel: (work: Work) => invoke<void>("cancel", { work }),
+  onConnectStep: (handle: (step: ConnectStep) => void) =>
+    listen<ConnectStep>("connect", (event) => handle(event.payload)),
+  /** Egzersiz yazılırken: hangi aşamada. */
+  onExerciseStep: (handle: (step: "writing" | "checking") => void) =>
+    listen<"writing" | "checking">("exercise", (event) => handle(event.payload)),
+
   removeQuestion: (id: string) => invoke<boolean>("remove_question", { id }),
   mentorStatus: () => invoke<MentorStatus[]>("mentor_status"),
   askMentor: (id: string, text: string) =>
     invoke<{ author: string; answer: string; video: Video | null }>("ask_mentor", { id, text }),
   writeQuestions: () => invoke<void>("write_questions"),
-  mcpProgram: () => invoke<string | null>("mcp_program"),
   onWriting: (handle: (event: Writing) => void) =>
     listen<Writing>("writing", (event) => handle(event.payload)),
 };

@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Failure, type Feedback, type Question, toFailure, type Video } from "../api";
 import { useTexts } from "../i18n";
+import { useMentor } from "../mentor/MentorContext";
 import { ErrorNote, ExternalLink, VideoList } from "../ui";
 
 type Props = {
   question: Question;
   feedback: Feedback;
-  mentorOn: boolean;
   last: boolean;
   onNext: () => void;
   onRemoved: () => void;
 };
 
 /** Yanıttan sonra açılan öğretici bölüm: sonuç, gerekçe, mentorun notu, video ve "Mentora sor". */
-export function Explanation({ question, feedback, mentorOn, last, onNext, onRemoved }: Props) {
+export function Explanation({ question, feedback, last, onNext, onRemoved }: Props) {
   const t = useTexts();
+  const mentor = useMentor();
   const next = useRef<HTMLButtonElement>(null);
   const [removed, setRemoved] = useState(false);
   const [failure, setFailure] = useState<Failure>();
@@ -60,7 +61,19 @@ export function Explanation({ question, feedback, mentorOn, last, onNext, onRemo
         </button>
         {!removed && <span className="muted">{t.quiz.again(feedback.next_in_days)}</span>}
       </div>
-      {mentorOn && !removed && <AskMentor questionId={question.id} />}
+      {!removed &&
+        (mentor.connected ? (
+          <AskMentor questionId={question.id} />
+        ) : (
+          mentor.statuses && (
+            <p className="muted">
+              {t.quiz.askOffline}{" "}
+              <button className="quiet" onClick={() => mentor.open()}>
+                {t.mentor.connectAny}
+              </button>
+            </p>
+          )
+        ))}
       {question.author &&
         (removed ? (
           <p role="status">{t.quiz.removed}</p>
@@ -69,7 +82,7 @@ export function Explanation({ question, feedback, mentorOn, last, onNext, onRemo
             {t.quiz.remove}
           </button>
         ))}
-      {failure && <ErrorNote failure={failure} />}
+      {failure && <ErrorNote failure={failure} onRetry={() => void remove()} />}
     </section>
   );
 }
@@ -83,8 +96,7 @@ function AskMentor({ questionId }: { questionId: string }) {
   const [thinking, setThinking] = useState(false);
   const [failure, setFailure] = useState<Failure>();
 
-  const ask = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const ask = async () => {
     const asked = text.trim();
     if (!asked || thinking) return;
     setThinking(true);
@@ -109,7 +121,13 @@ function AskMentor({ questionId }: { questionId: string }) {
           {turn.video && <VideoList videos={[turn.video]} />}
         </div>
       ))}
-      <form className="row" onSubmit={(event) => void ask(event)}>
+      <form
+        className="joined"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void ask();
+        }}
+      >
         <input
           type="text"
           aria-label={t.quiz.ask}
@@ -121,7 +139,7 @@ function AskMentor({ questionId }: { questionId: string }) {
           {thinking ? t.quiz.asking : t.quiz.ask}
         </button>
       </form>
-      {failure && <ErrorNote failure={failure} />}
+      {failure && <ErrorNote failure={failure} onRetry={() => void ask()} />}
     </div>
   );
 }

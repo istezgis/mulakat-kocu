@@ -1,0 +1,97 @@
+.score-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.6rem 2.5rem;
+}
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.75rem;
+}
+.tally > div {
+  display: flex;
+  gap: 0.5rem;
+}
+.tally dt {
+  color: var(--soft);
+}
+.tally dd {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+th,
+td {
+  padding: 0.4rem 0.7rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+thead th {
+  background: var(--edge);
+  vertical-align: bottom;
+}
+tbody th {
+  font-weight: 400;
+}
+td:last-child {
+  text-align: right;
+}
+.number {
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+thead button {
+  white-space: normal;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: inherit;
+}
+[aria-sort="ascending"] button,
+[aria-sort="descending"] button {
+  text-decoration: underline;
+  text-decoration-color: var(--action-edge);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.3em;
+}
+.sort {
+  width: 8px;
+  height: 6px;
+  margin-left: 0.3rem;
+  fill: currentColor;
+}
+.job-cell {
+  display: grid;
+  text-decoration: none;
+}
+.job-cell:hover {
+  text-decoration: underline;
+}
+.past {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+@media (max-width: 47rem) {
+  .minor {
+    display: none;
+  }
+  th,
+  td {
+    padding: 0.4rem 0.45rem;
+  }
+}

@@ -1,126 +1,239 @@
+/** Ana iskelet: hangi ekran açık, hangi veri yüklü, masada hangi tur duruyor. */
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useCallback, useEffect, useState } from "react";
-import { APP_NAME } from "./app-name";
-import {
-  api,
-  type Failure,
-  type Overview,
-  type Question,
-  type Scope,
-  type Settings,
-  toFailure,
-  type Writing,
-} from "./api";
-import { ErrorNote } from "./ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, type NewExercise, type Provider, type Scope, type Settings, type Writing } from "./api";
+import { ExerciseProvider } from "./exercise/ExerciseContext";
+import { ExerciseNotice } from "./exercise/ExerciseNotice";
 import { TextsProvider, texts } from "./i18n";
-import { Quiz } from "./quiz/Quiz";
-import { Jobs } from "./screens/Jobs";
+import { useLoad } from "./load";
+import { ConnectDialog } from "./mentor/ConnectDialog";
+import { MentorProvider, useMentor } from "./mentor/MentorContext";
+import { Cases } from "./screens/Cases";
+import { type JobChoice, Jobs } from "./screens/Jobs";
+import { Score } from "./screens/Score";
 import { SettingsScreen } from "./screens/Settings";
+import { Setup } from "./screens/Setup";
 import { Today } from "./screens/Today";
 import { Topics } from "./screens/Topics";
-
-const TABS = ["today", "topics", "jobs", "settings"] as const;
-type Tab = (typeof TABS)[number];
-
-/** Devam eden tur. `key` her turda değişir; React böylece eski turun durumunu taşımaz. */
-type Round = { key: number; scope: Scope; questions: Question[] };
+import { Sidebar, type Tab } from "./Sidebar";
+import { useRound } from "./today/useRound";
+import { Busy, ErrorNote } from "./ui";
 
 export function App() {
-  const [tab, setTab] = useState<Tab>("today");
-  const [settings, setSettings] = useState<Settings>();
-  const [overview, setOverview] = useState<Overview>();
-  const [round, setRound] = useState<Round>();
-  const [writing, setWriting] = useState<Writing>();
-  const [failure, setFailure] = useState<Failure>();
+  const settings = useLoad(api.settings);
+  const [saved, setSaved] = useState<Settings>();
+  const now = saved ?? settings.data;
+  const latest = useRef(now);
+  latest.current = now;
 
-  // Hata yakalamayı tek yerde topla: iş başarısızsa ekranda göster.
-  const attempt = useCallback(async (work: () => Promise<void>) => {
-    try {
-      setFailure(undefined);
-      await work();
-    } catch (error) {
-      setFailure(toFailure(error));
-    }
-  }, []);
-
-  const refresh = useCallback(() => attempt(async () => setOverview(await api.overview())), [attempt]);
+  // Tema ve dil, <html> etiketinin özelliklerine yazılır; renkleri styles/tokens.css seçer.
+  useEffect(() => {
+    if (!now) return;
+    document.documentElement.dataset.theme = now.theme;
+    document.documentElement.lang = now.lang;
+    // Pencere çubuğu da aynı temaya geçsin. null: sistemi izle.
+    void getCurrentWindow().setTheme(now.theme === "system" ? null : now.theme);
+  }, [now]);
 
   useEffect(() => {
-    void attempt(async () => setSettings(await api.settings()));
-    void refresh();
+    // Bırakma alanı dışına düşen dosya, pencerenin o dosyayı açıp uygulamayı kapatmasına yol açmasın.
+    const block = (event: DragEvent) => event.preventDefault();
+    window.addEventListener("dragover", block);
+    window.addEventListener("drop", block);
+    return () => {
+      window.removeEventListener("dragover", block);
+      window.removeEventListener("drop", block);
+    };
+  }, []);
+
+  const save = useCallback(async (next: Settings) => {
+    await api.saveSettings(next);
+    latest.current = next;
+    setSaved(next);
+  }, []);
+
+  const connected = useCallback(
+    async (provider: Provider) => {
+      const old = latest.current;
+      if (!old) return;
+      // "Hangisi bağlıysa" seçiliyse dokunma; kapalı ya da ötekisi seçiliyse kullanıcının bağladığına geç.
+      const mentor = old.mentor === "auto" ? "auto" : provider;
+      if (mentor !== old.mentor || !old.setup_done) await save({ ...old, mentor, setup_done: true });
+    },
+    [save],
+  );
+
+  if (!now) {
+    return (
+      <div className="splash">
+        {settings.failure ? (
+          <ErrorNote failure={settings.failure} onRetry={() => void settings.reload()} />
+        ) : (
+          <Busy>{texts.tr.common.loading}</Busy>
+        )}
+      </div>
+    );
+  }
+  return (
+    <TextsProvider value={texts[now.lang]}>
+      <MentorProvider choice={now.mentor} onConnected={connected}>
+        <Main settings={now} onSave={save} />
+      </MentorProvider>
+    </TextsProvider>
+  );
+}
+
+function Main({ settings, onSave }: { settings: Settings; onSave: (settings: Settings) => Promise<void> }) {
+  const mentor = useMentor();
+  if (!settings.setup_done && !mentor.connected) {
+    return <Setup onSkip={() => onSave({ ...settings, setup_done: true })} />;
+  }
+  return <Workspace settings={settings} onSave={onSave} />;
+}
+
+/** Bir kez açılınca gizli kalıp durumunu koruyan ekranlar: yarım tur, okunan ilanlar, yazılan vaka cevabı. */
+const KEPT: readonly Tab[] = ["today", "jobs", "cases"];
+
+function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings: Settings) => Promise<void> }) {
+  const [tab, setTab] = useState<Tab>("today");
+  const [visited, setVisited] = useState<readonly Tab[]>(["today"]);
+  const [writing, setWriting] = useState<Writing>();
+  const [job, setJob] = useState<JobChoice>(null);
+  const [caseJob, setCaseJob] = useState<number | null>(null);
+  const overview = useLoad(api.overview);
+  const readiness = useLoad(api.readiness);
+  const round = useRound();
+  const latestTab = useRef(tab);
+  latestTab.current = tab;
+
+  const reloadOverview = overview.reload;
+  const reloadReadiness = readiness.reload;
+  const refresh = useCallback(async () => {
+    await Promise.all([reloadOverview(), reloadReadiness()]);
+  }, [reloadOverview, reloadReadiness]);
+
+  useEffect(() => {
     const stop = api.onWriting((event) => {
       setWriting(event);
       if (event.state === "done") void refresh();
     });
     return () => void stop.then((unlisten) => unlisten());
-  }, [attempt, refresh]);
+  }, [refresh]);
 
-  // Tema ve dil, <html> etiketinin özelliklerine yazılır; renkleri styles.css seçer.
+  // Sorular, konu adları ve vakalar da çevrilir: dil değişince masa ve gizli ekranlar yenilenir.
+  const lang = useRef(settings.lang);
+  const startRound = round.start;
   useEffect(() => {
-    if (!settings) return;
-    document.documentElement.dataset.theme = settings.theme;
-    document.documentElement.lang = settings.lang;
-    // Pencere çubuğu da aynı temaya geçsin. null: sistemi izle.
-    void getCurrentWindow().setTheme(settings.theme === "system" ? null : settings.theme);
-  }, [settings]);
+    if (lang.current === settings.lang) return;
+    lang.current = settings.lang;
+    setVisited(["today", latestTab.current]);
+    void startRound({ mode: "daily" });
+    void refresh();
+  }, [settings.lang, startRound, refresh]);
 
-  if (!settings || !overview) {
-    return failure ? <ErrorNote failure={failure} /> : null;
-  }
+  const go = (next: Tab) => {
+    setTab(next);
+    setVisited((now) => (now.includes(next) ? now : [...now, next]));
+    window.scrollTo(0, 0);
+  };
+  const start = (scope: Scope, name?: string) => {
+    void round.start(scope, name);
+    go("today");
+  };
+  const openExercise = (made: Pick<NewExercise, "id" | "title">) => start({ mode: "exercise", id: made.id }, made.title);
+  const exerciseReady = (made: NewExercise) => {
+    void refresh();
+    if (latestTab.current !== "today" || round.touched.current) return false;
+    openExercise(made);
+    return true;
+  };
 
-  const t = texts[settings.lang];
-
-  const start = (scope: Scope) =>
-    attempt(async () => setRound({ key: Date.now(), scope, questions: await api.startSession(scope) }));
-
-  const save = (next: Settings) =>
-    attempt(async () => {
-      await api.saveSettings(next);
-      setSettings(next);
-      await refresh();
-    });
-
-  if (round) {
+  if (!overview.data) {
     return (
-      <TextsProvider value={t}>
-        <Quiz
-          key={round.key}
-          questions={round.questions}
-          mentorOn={settings.mentor !== "off"}
-          onAgain={() => void start(round.scope)}
-          onLeave={() => {
-            setRound(undefined);
-            void refresh();
-          }}
-        />
-      </TextsProvider>
+      <div className="splash">
+        {overview.failure ? (
+          <ErrorNote failure={overview.failure} onRetry={() => void overview.reload()} />
+        ) : (
+          <Busy>{texts[settings.lang].common.loading}</Busy>
+        )}
+      </div>
     );
   }
+  const data = { overview: overview.data, readiness };
+
+  const screen = (name: Tab) => {
+    switch (name) {
+      case "today":
+        return (
+          <Today
+            {...data}
+            round={round}
+            writing={writing}
+            active={tab === "today"}
+            onStart={start}
+            onRefresh={() => void refresh()}
+            onOpenJob={(id) => {
+              setJob(id);
+              go("jobs");
+            }}
+          />
+        );
+      case "topics":
+        return <Topics topics={data.overview.topics} onStart={start} onChange={refresh} />;
+      case "jobs":
+        return (
+          <Jobs
+            {...data}
+            selected={job}
+            onSelect={setJob}
+            onStart={start}
+            onChange={refresh}
+            onSolveCase={(id) => {
+              setCaseJob(id);
+              go("cases");
+            }}
+          />
+        );
+      case "cases":
+        return <Cases jobs={data.overview.jobs} job={caseJob} onJob={setCaseJob} onChange={refresh} />;
+      case "score":
+        return (
+          <Score
+            readiness={readiness}
+            onStart={start}
+            onToday={() => go("today")}
+            onOpenJob={(id) => {
+              setJob(id);
+              go("jobs");
+            }}
+          />
+        );
+      case "settings":
+        return <SettingsScreen settings={settings} writing={writing} onSave={onSave} />;
+    }
+  };
+  const kept = KEPT.filter((name) => visited.includes(name));
 
   return (
-    <TextsProvider value={t}>
+    <ExerciseProvider onReady={exerciseReady} onOpen={openExercise}>
       <div className="shell">
-        <nav className="nav" aria-label={APP_NAME}>
-          <p className="brand">{APP_NAME}</p>
-          {TABS.map((name) => (
-            <button
-              key={name}
-              className="tab"
-              aria-current={tab === name ? "page" : undefined}
-              onClick={() => setTab(name)}
-            >
-              {t.nav[name]}
-            </button>
+        <Sidebar tab={tab} onGo={go} />
+        <main className="content">
+          {tab !== "today" && tab !== "topics" && <ExerciseNotice />}
+          {overview.failure && <ErrorNote failure={overview.failure} onRetry={() => void overview.reload()} />}
+          {kept.map((name) => (
+            <div key={name} className="screen" hidden={tab !== name}>
+              {screen(name)}
+            </div>
           ))}
-        </nav>
-        <main className="page">
-          {failure && <ErrorNote failure={failure} />}
-          {tab === "today" && <Today overview={overview} writing={writing} onStart={start} onAddJobs={() => setTab("jobs")} />}
-          {tab === "topics" && <Topics topics={overview.topics} onStart={start} />}
-          {tab === "jobs" && <Jobs jobs={overview.jobs} topics={overview.topics} onStart={start} onChange={refresh} />}
-          {tab === "settings" && <SettingsScreen settings={settings} writing={writing} onSave={save} />}
+          {!KEPT.includes(tab) && (
+            <div key={tab} className="screen">
+              {screen(tab)}
+            </div>
+          )}
         </main>
       </div>
-    </TextsProvider>
+      <ConnectDialog />
+    </ExerciseProvider>
   );
 }

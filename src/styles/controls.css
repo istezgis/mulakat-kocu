@@ -1,0 +1,189 @@
+button,
+select,
+.file {
+  font: inherit;
+  color: inherit;
+}
+button,
+.file {
+  cursor: pointer;
+}
+.primary,
+.secondary {
+  display: inline-block;
+  min-height: 2.25rem;
+  padding: 0.35rem 1rem;
+  border: 1px solid var(--control);
+  border-radius: 4px;
+  background: transparent;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.primary {
+  border-color: var(--action-edge);
+  background: var(--action);
+  color: var(--on-action);
+}
+.secondary:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+.secondary[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--pick);
+}
+.small {
+  min-height: 1.75rem;
+  padding: 0.1rem 0.65rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.danger {
+  color: var(--wrong);
+}
+.quiet {
+  padding: 0.15rem 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--control);
+  text-underline-offset: 0.22em;
+}
+.quiet:hover {
+  text-decoration-color: currentColor;
+}
+button:disabled,
+.file[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+:focus-visible,
+.options label:focus-within,
+.choice input:focus-visible + span,
+.file:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.file {
+  position: relative;
+  white-space: nowrap;
+}
+
+label,
+legend {
+  padding: 0;
+  font-weight: 600;
+}
+textarea,
+select,
+input[type="text"],
+input[type="number"] {
+  display: block;
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--control);
+  border-radius: 4px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+textarea {
+  resize: vertical;
+}
+[aria-invalid="true"] {
+  border-color: var(--wrong);
+}
+::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+/* Yan yana duran alan ve düğmesi. */
+.joined {
+  display: flex;
+  gap: 0.5rem;
+}
+.joined input {
+  flex: 1;
+  min-width: 0;
+}
+.joined button {
+  flex: none;
+}
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.15rem 0;
+  font-weight: 400;
+}
+.check input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0.2rem 0 0;
+  accent-color: var(--action);
+}
+
+/* Bitişik seçenekler */
+.choice legend {
+  margin-bottom: 0.25rem;
+}
+.choice > div,
+.toggle {
+  display: inline-flex;
+  max-width: 100%;
+  border: 1px solid var(--control);
+  border-radius: 4px;
+}
+.choice label {
+  position: relative;
+}
+.choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+}
+.choice span,
+.toggle button {
+  display: block;
+  padding: 0.3rem 0.85rem;
+  border: 0;
+  background: none;
+  font-weight: 400;
+  cursor: pointer;
+}
+.choice label + label span,
+.toggle button + button {
+  border-left: 1px solid var(--control);
+}
+.choice :checked + span,
+.toggle [aria-pressed="true"] {
+  background: var(--pick);
+  font-weight: 700;
+  box-shadow: inset 0 -3px var(--action-edge);
+}
+.choice:disabled {
+  opacity: 0.6;
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border-left: 4px solid var(--action);
+  background: var(--surface);
+}
+.confirm p {
+  flex-basis: 100%;
+}

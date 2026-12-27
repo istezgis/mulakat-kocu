@@ -1,114 +1,112 @@
+/** İşler: solda liste, sağda seçilen işin ayrıntısı ya da ilan ekleme. Dar pencerede ikisi sırayla görünür. */
 import { useState } from "react";
-import { api, type Failure, type Job, type Scope, type Topic, toFailure } from "../api";
+import type { JobReadiness, Overview, Scope } from "../api";
 import { useTexts } from "../i18n";
-import { ErrorNote } from "../ui";
+import { AddJobs } from "../jobs/AddJobs";
+import { JobDetail } from "../jobs/JobDetail";
+import { JobNotches } from "../jobs/JobNotches";
+import { useRequirementReader } from "../jobs/useRequirementReader";
+import type { Loaded } from "../load";
+import { ErrorNote, ScoreText } from "../ui";
+
+/** null: liste; geniş pencerede yanında ilk iş durur. */
+export type JobChoice = number | "new" | null;
 
 type Props = {
-  jobs: Job[];
-  topics: Topic[];
-  onStart: (scope: Scope) => void;
+  overview: Overview;
+  readiness: Loaded<JobReadiness[]>;
+  selected: JobChoice;
+  onSelect: (choice: JobChoice) => void;
+  onStart: (scope: Scope, name?: string) => void;
   onChange: () => Promise<void>;
+  onSolveCase: (job: number) => void;
 };
 
-export function Jobs({ jobs, topics, onStart, onChange }: Props) {
+export function Jobs({ overview, readiness, selected, onSelect, onStart, onChange, onSolveCase }: Props) {
   const t = useTexts();
-  const nameOf = (id: string) => topics.find((topic) => topic.id === id)?.name ?? id;
+  const { jobs, topics } = overview;
+  const reader = useRequirementReader(onChange);
+  const [notes, setNotes] = useState<string[]>([]);
+  const adding = selected === "new" || jobs.length === 0;
+  const job = adding ? undefined : (jobs.find((one) => one.id === selected) ?? jobs[0]);
+  const ready = (id: number) => readiness.data?.find((one) => one.job === id);
+  const select = (choice: JobChoice) => {
+    setNotes([]);
+    onSelect(choice);
+    window.scrollTo(0, 0);
+  };
+
   return (
-    <>
-      <h1>{t.jobs.title}</h1>
-      {jobs.length === 0 && <p className="muted">{t.jobs.empty}</p>}
-      <AddJob open={jobs.length === 0} onChange={onChange} />
-      <ul className="rows">
-        {jobs.map((job, index) => (
-          <li key={index}>
-            <details className="grow">
-              <summary>
-                <span className="job-name">{job.company || job.role}</span>
-                {job.company && <span className="job-role">{job.role}</span>}
-                <span className="muted">
-                  {job.score === null
-                    ? t.jobs.unmeasured(job.topics.length)
-                    : t.jobs.ready(job.score, job.measured, job.topics.length)}
-                </span>
-              </summary>
-              <p>{job.topics.map(nameOf).join(", ")}</p>
-              {!job.from_posting && <p className="muted">{t.jobs.inferred}</p>}
-              <button
-                className="quiet"
-                onClick={() => void api.removeJob(job.company, job.role).then(onChange)}
-              >
-                {t.jobs.remove}
-              </button>
-            </details>
-            <button
-              className="quiet"
-              aria-label={`${job.company} ${job.role}: ${t.jobs.study}`}
-              onClick={() => onStart({ mode: "topics", ids: job.topics })}
-            >
-              {t.jobs.study}
+    <div className={selected !== null || adding ? "split picked" : "split"}>
+      <div className="split-list">
+        <div className="spread">
+          <h1>{t.jobs.title}</h1>
+          {jobs.length > 0 && (
+            <button className="secondary small" aria-pressed={adding} onClick={() => select("new")}>
+              {t.jobs.add}
             </button>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
+          )}
+        </div>
+        {jobs.length === 0 && <p className="muted">{t.jobs.empty}</p>}
+        {readiness.failure && <ErrorNote failure={readiness.failure} onRetry={() => void readiness.reload()} />}
+        <ul className="job-lines">
+          {jobs.map((one) => (
+            <li key={one.id}>
+              <button
+                className="job-line"
+                aria-current={job?.id === one.id ? "true" : undefined}
+                onClick={() => select(one.id)}
+              >
+                <span className="job-who">
+                  <strong>{one.company || one.role}</strong>
+                  {one.company && <span className="muted">{one.role}</span>}
+                </span>
+                <ScoreText score={ready(one.id)?.score ?? null} />
+                <JobNotches rows={ready(one.id)?.rows ?? []} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
 
-function AddJob({ open, onChange }: { open: boolean; onChange: () => Promise<void> }) {
-  const t = useTexts();
-  const [posting, setPosting] = useState("");
-  const [reading, setReading] = useState(false);
-  const [message, setMessage] = useState("");
-  const [failure, setFailure] = useState<Failure>();
-
-  const run = async (work: () => Promise<string>) => {
-    setFailure(undefined);
-    setMessage("");
-    try {
-      setMessage(await work());
-      await onChange();
-    } catch (error) {
-      setFailure(toFailure(error));
-    }
-  };
-
-  const add = async () => {
-    setReading(true);
-    await run(async () => {
-      await api.addJobFromPosting(posting);
-      setPosting("");
-      return "";
-    });
-    setReading(false);
-  };
-
-  return (
-    <details className="adding" open={open}>
-      <summary>{t.jobs.add}</summary>
-      <label htmlFor="posting">{t.jobs.paste}</label>
-      <textarea id="posting" rows={5} value={posting} onChange={(event) => setPosting(event.target.value)} />
-      <p className="muted">{t.jobs.addHint}</p>
-      <div className="row">
-        <button className="secondary" disabled={reading || posting.trim() === ""} onClick={() => void add()}>
-          {reading ? t.jobs.reading : t.jobs.save}
-        </button>
-        <label className="file quiet">
-          {t.jobs.import}
-          <input
-            type="file"
-            accept="application/json,.json"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              // Aynı dosya yeniden seçilebilsin diye alanı boşalt.
-              event.target.value = "";
-              if (file) void run(async () => t.jobs.imported(await api.importJobs(await file.text())));
+      <div className="split-detail">
+        {jobs.length > 0 && (
+          <button className="quiet split-back" onClick={() => select(null)}>
+            {t.jobs.back}
+          </button>
+        )}
+        {notes.length > 0 && (
+          <div className="notice" role="status">
+            {notes.map((note) => (
+              <p key={note}>{note}</p>
+            ))}
+          </div>
+        )}
+        {/* Gizlenir ama kapanmaz: okunan ilanlar başka işe bakınca kaybolmasın. */}
+        <div className="stack" hidden={!adding}>
+          <AddJobs
+            topics={topics}
+            onChange={onChange}
+            onAdded={(id, added) => {
+              onSelect(id);
+              setNotes(added);
             }}
           />
-        </label>
-        <span className="muted">{t.jobs.importHint}</span>
+        </div>
+        {job && (
+          <JobDetail
+            key={job.id}
+            job={job}
+            topics={topics}
+            readiness={ready(job.id)}
+            reader={reader}
+            onStart={onStart}
+            onChange={onChange}
+            onRemoved={() => select(null)}
+            onSolveCase={() => onSolveCase(job.id)}
+          />
+        )}
       </div>
-      {message && <p role="status">{message}</p>}
-      {failure && <ErrorNote failure={failure} />}
-    </details>
+    </div>
   );
 }

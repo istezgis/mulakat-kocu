@@ -464,9 +464,3 @@ pub fn open_connect_page(app: AppHandle, state: State<AppState>) -> CommandResul
 pub fn write_questions(app: AppHandle) {
     std::thread::spawn(move || background::write(&app));
 }
-
-/// Claude ya da Codex'e MCP sunucusu olarak tanıtılacak programın yolu.
-#[tauri::command]
-pub fn mcp_program() -> Option<String> {
-    Some(std::env::current_exe().ok()?.to_string_lossy().into_owned())
-}

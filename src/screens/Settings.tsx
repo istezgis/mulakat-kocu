@@ -1,48 +1,70 @@
-import { useCallback, useEffect, useState } from "react";
-import { api, type MentorChoice, type MentorStatus, type Settings, type Theme, type Writing } from "../api";
+import { useId, useState } from "react";
+import { api, type Failure, type MentorChoice, type Settings, type Theme, toFailure, type Writing } from "../api";
 import { useTexts } from "../i18n";
-import { WritingNote } from "../ui";
+import { Connect } from "../mentor/Connect";
+import { useMentor } from "../mentor/MentorContext";
+import { Choice, ErrorNote, WritingNote } from "../ui";
 
 type Props = { settings: Settings; writing: Writing | undefined; onSave: (settings: Settings) => Promise<void> };
 
-const SIGN_IN = { claude: "claude auth login", chatgpt: "codex login" };
-
 export function SettingsScreen({ settings, writing, onSave }: Props) {
   const t = useTexts();
+  const id = useId();
+  const mentor = useMentor();
   const [profile, setProfile] = useState(settings.profile);
   const [saved, setSaved] = useState(false);
+  const [failure, setFailure] = useState<Failure>();
+
+  const run = async (work: () => Promise<void>) => {
+    setFailure(undefined);
+    try {
+      await work();
+    } catch (error) {
+      setFailure(toFailure(error));
+    }
+  };
+  const save = (part: Partial<Settings>) => void run(() => onSave({ ...settings, ...part }));
 
   return (
-    <>
+    <div className="settings">
       <h1>{t.settings.title}</h1>
-      <Choice
-        label={t.settings.lang}
-        value={settings.lang}
-        options={{ tr: "Türkçe", en: "English" }}
-        onChange={(lang) => void onSave({ ...settings, lang })}
-      />
-      <Choice<Theme>
-        label={t.settings.theme}
-        value={settings.theme}
-        options={t.settings.themes}
-        onChange={(theme) => void onSave({ ...settings, theme })}
-      />
+      {failure && <ErrorNote failure={failure} />}
+      <div className="settings-pair">
+        <Choice
+          label={t.settings.lang}
+          value={settings.lang}
+          options={{ tr: "Türkçe", en: "English" }}
+          onChange={(lang) => save({ lang })}
+        />
+        <Choice<Theme>
+          label={t.settings.theme}
+          value={settings.theme}
+          options={t.settings.themes}
+          onChange={(theme) => save({ theme })}
+        />
+      </div>
 
       <section>
+        <div className="spread">
+          <h2>{t.settings.connection}</h2>
+          <button className="quiet" onClick={() => void mentor.recheck()}>
+            {t.mentor.recheck}
+          </button>
+        </div>
+        <Connect />
         <Choice<MentorChoice>
           label={t.settings.mentor}
           value={settings.mentor}
           options={t.settings.mentors}
-          onChange={(mentor) => void onSave({ ...settings, mentor })}
+          onChange={(choice) => save({ mentor: choice })}
         />
         <p className="muted">{t.settings.mentorHint}</p>
-        <Mentors />
         {settings.mentor !== "off" && (
           <div className="row">
             <button
               className="secondary"
               disabled={writing?.state === "started"}
-              onClick={() => void api.writeQuestions()}
+              onClick={() => mentor.withMentor(() => void run(api.writeQuestions))}
             >
               {t.settings.write}
             </button>
@@ -53,10 +75,12 @@ export function SettingsScreen({ settings, writing, onSave }: Props) {
       </section>
 
       <section>
-        <label htmlFor="profile">{t.settings.profile}</label>
+        <h2>
+          <label htmlFor={id}>{t.settings.profile}</label>
+        </h2>
         <textarea
-          id="profile"
-          rows={6}
+          id={id}
+          rows={5}
           value={profile}
           onChange={(event) => {
             setProfile(event.target.value);
@@ -67,94 +91,18 @@ export function SettingsScreen({ settings, writing, onSave }: Props) {
         <div className="row">
           <button
             className="secondary"
-            onClick={() => void onSave({ ...settings, profile }).then(() => setSaved(true))}
+            onClick={() =>
+              void run(async () => {
+                await onSave({ ...settings, profile });
+                setSaved(true);
+              })
+            }
           >
-            {t.settings.save}
+            {t.common.save}
           </button>
-          {saved && <span role="status">{t.settings.saved}</span>}
+          {saved && <span role="status">{t.common.saved}</span>}
         </div>
       </section>
-
-      <Mcp />
-    </>
-  );
-}
-
-function Mentors() {
-  const t = useTexts();
-  const [statuses, setStatuses] = useState<MentorStatus[]>();
-
-  const check = useCallback(() => {
-    setStatuses(undefined);
-    void api.mentorStatus().then(setStatuses);
-  }, []);
-  useEffect(check, [check]);
-
-  const describe = (status: MentorStatus) => {
-    if (status.signed_in) return t.settings.signedIn(status.method);
-    return status.installed ? t.settings.signedOut(SIGN_IN[status.provider]) : t.settings.missing;
-  };
-
-  if (!statuses) return <p role="status">{t.settings.checking}</p>;
-  return (
-    <>
-      <dl className="statuses">
-        {statuses.map((status) => (
-          <div key={status.provider}>
-            <dt>{t.settings.mentors[status.provider]}</dt>
-            <dd className={status.signed_in ? "good" : "muted"}>{describe(status)}</dd>
-          </div>
-        ))}
-      </dl>
-      <button className="quiet" onClick={check}>
-        {t.settings.recheck}
-      </button>
-    </>
-  );
-}
-
-function Mcp() {
-  const t = useTexts();
-  const [program, setProgram] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => void api.mcpProgram().then(setProgram), []);
-  if (!program) return null;
-  const command = `claude mcp add coach -- "${program}" mcp`;
-  return (
-    <section>
-      <h2>{t.settings.mcp}</h2>
-      <p className="muted">{t.settings.mcpHint}</p>
-      <pre>{command}</pre>
-      <button
-        className="quiet"
-        onClick={() => void navigator.clipboard.writeText(command).then(() => setCopied(true))}
-      >
-        {copied ? t.settings.copied : t.settings.copy}
-      </button>
-    </section>
-  );
-}
-
-type ChoiceProps<T extends string> = {
-  label: string;
-  value: T;
-  options: Record<T, string>;
-  onChange: (value: T) => void;
-};
-
-/** Yan yana seçenekler. Altında gerçek radyo düğmeleri var; klavye ve ekran okuyucu tanır. */
-function Choice<T extends string>({ label, value, options, onChange }: ChoiceProps<T>) {
-  return (
-    <fieldset className="choice">
-      <legend>{label}</legend>
-      <div>
-        {(Object.keys(options) as T[]).map((key) => (
-          <label key={key}>
-            <input type="radio" name={label} checked={value === key} onChange={() => onChange(key)} />
-            <span>{options[key]}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    </div>
   );
 }

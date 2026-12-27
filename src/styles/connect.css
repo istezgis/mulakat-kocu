@@ -1,0 +1,172 @@
+.connect {
+  display: grid;
+  gap: 0.8rem;
+}
+.providers > li {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.providers > li + li {
+  border-top: 0;
+}
+.providers > li.open {
+  box-shadow: inset 4px 0 var(--action);
+}
+.provider {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.9rem;
+  min-height: 3.6rem;
+  padding: 0.6rem 1.1rem;
+}
+.provider h3 {
+  font-size: 1.0625rem;
+}
+.flow {
+  display: grid;
+  justify-items: start;
+  gap: 0.8rem;
+  margin: 0 1.1rem;
+  padding: 0.9rem 0 1.1rem;
+  border-top: 1px solid var(--line);
+}
+.flow > .busy {
+  justify-self: stretch;
+}
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+}
+.facts dt {
+  color: var(--soft);
+}
+.connect-steps {
+  counter-reset: step;
+}
+.connect-steps li {
+  counter-increment: step;
+  position: relative;
+  padding: 0 0 0.7rem 2.1rem;
+  color: var(--soft);
+}
+.connect-steps li:last-child {
+  padding-bottom: 0;
+}
+.connect-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 1px solid var(--control);
+  background: var(--surface);
+  font-size: 0.84rem;
+  line-height: 1.3rem;
+  text-align: center;
+}
+.connect-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 1.4rem;
+  bottom: 0;
+  left: 0.7rem;
+  border-left: 1px solid var(--control);
+}
+.connect-steps .now {
+  color: var(--ink);
+  font-weight: 700;
+}
+.connect-steps .now::before {
+  border-color: var(--action-edge);
+  background: var(--action);
+  color: var(--on-action);
+}
+.connect-steps .done::before {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+}
+.code-form {
+  display: grid;
+  gap: 0.3rem;
+  justify-self: stretch;
+  max-width: 28rem;
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  margin: auto;
+  padding: 1.25rem 1.4rem 1.4rem;
+  overflow-y: auto;
+  border: 1px solid var(--control);
+  background: var(--ground);
+  color: var(--ink);
+}
+.dialog::backdrop {
+  background: rgba(16, 19, 26, 0.6);
+}
+.dialog > p {
+  margin: 0.2rem 0 1rem;
+}
+
+/* Başlık ile seçenekler aynı yükseklikten başlar. */
+.setup {
+  display: grid;
+  grid-template-columns: minmax(16rem, 2fr) minmax(0, 3fr);
+  min-height: 100vh;
+}
+.setup > header {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 22vh 2rem 2rem;
+  background: var(--edge);
+  border-right: 1px solid var(--line);
+}
+.setup .brand {
+  position: absolute;
+  top: 1.4rem;
+  left: 2rem;
+  margin: 0;
+}
+.setup h1 {
+  font-size: 1.7rem;
+}
+.setup > main {
+  align-self: start;
+  display: grid;
+  gap: 2rem;
+  max-width: 40rem;
+  padding: 22vh 2rem 2rem;
+}
+.setup-skip {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+}
+@media (max-width: 47rem) {
+  .setup {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .setup > header {
+    padding: 1.1rem 1.5rem 1.4rem;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .setup .brand {
+    position: static;
+    justify-content: flex-start;
+    margin-bottom: 0.6rem;
+  }
+  .setup > main {
+    padding: 1.5rem;
+  }
+}

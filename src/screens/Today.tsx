@@ -1,100 +1,92 @@
-import type { Overview, Scope, Writing } from "../api";
-import { useTexts } from "../i18n";
-import { WritingNote } from "../ui";
+/** Çalışma masası: soru doğrudan ekranda, yanında konu haritası ve işlere hazırlık. */
+import type { JobReadiness, Overview, Scope, Writing } from "../api";
+import { ExerciseBox } from "../exercise/ExerciseBox";
+import { type Texts, useTexts } from "../i18n";
+import type { Loaded } from "../load";
+import type { JobChoice } from "./Jobs";
+import { Quiz } from "../quiz/Quiz";
+import { JobsReadiness } from "../today/JobsReadiness";
+import { TopicMap } from "../today/TopicMap";
+import { Traps } from "../today/Traps";
+import type { Round, RoundControl } from "../today/useRound";
+import { Week } from "../today/Week";
+import { Busy, ErrorNote, WritingNote } from "../ui";
 
-/** crates/core/src/mastery.rs içindeki WEAK_BELOW ile aynı eşik. */
-export const WEAK_BELOW = 0.6;
+type Props = {
+  overview: Overview;
+  readiness: Loaded<JobReadiness[]>;
+  round: RoundControl;
+  writing: Writing | undefined;
+  active: boolean;
+  onStart: (scope: Scope, name?: string) => void;
+  onRefresh: () => void;
+  onOpenJob: (id: JobChoice) => void;
+};
 
-type Props = { overview: Overview; writing: Writing | undefined; onStart: (scope: Scope) => void; onAddJobs: () => void };
-
-export function Today({ overview, writing, onStart, onAddJobs }: Props) {
+export function Today({ overview, readiness, round: control, writing, active, onStart, onRefresh, onOpenJob }: Props) {
   const t = useTexts();
-  const weak = overview.topics.filter((topic) => topic.score !== null && topic.score < WEAK_BELOW);
-  const measured = overview.topics.some((topic) => topic.score !== null);
-  const title =
-    overview.answered === 0 ? t.today.first : overview.due > 0 ? t.today.due(overview.due) : t.today.clear;
-
+  const { round, start, touched } = control;
+  const daily = round.scope.mode === "daily";
+  const again = () => void start(round.scope, round.name);
   return (
-    <>
-      <header className="hero">
-        <h1>{title}</h1>
-        <div className="row">
-          <button className="primary" onClick={() => onStart({ mode: "daily" })}>
-            {t.today.start}
-          </button>
-          <span className="muted">{t.today.length}</span>
+    <div className="desk">
+      <header className="desk-top">
+        <div>
+          <h1>{titleOf(round, t)}</h1>
+          {daily ? (
+            <p className="muted">
+              {overview.answered === 0 ? t.today.first : overview.due > 0 ? t.today.due(overview.due) : t.today.clear}
+            </p>
+          ) : (
+            <button className="quiet" onClick={() => onStart({ mode: "daily" })}>
+              {t.today.back}
+            </button>
+          )}
         </div>
+        <Week days={overview.recent_days} streak={overview.streak} />
       </header>
 
-      {overview.jobs.length === 0 && (
-        <p>
-          <button className="quiet" onClick={onAddJobs}>
-            {t.today.addJobs}
-          </button>{" "}
-          <span className="muted">{t.today.addJobsHint}</span>
-        </p>
-      )}
-      <WritingNote writing={writing} />
-      {overview.answered > 0 && <Week days={overview.recent_days} streak={overview.streak} />}
-
-      {overview.answered > 0 && (
-        <section>
-          <h2>{t.today.weak}</h2>
-          {weak.length > 0 ? (
-            <>
-              <ul className="plain-list">
-                {weak.slice(0, 3).map((topic) => (
-                  <li key={topic.id} className="spread">
-                    <span>{topic.name}</span>
-                    <span className="bad">{t.topics.score(topic.score ?? 0)}</span>
-                  </li>
-                ))}
-              </ul>
-              <button className="quiet" onClick={() => onStart({ mode: "weak" })}>
-                {t.today.weakStart}
-              </button>
-            </>
+      <div className="desk-main">
+        <section className="sheet" aria-label={titleOf(round, t)}>
+          {round.failure ? (
+            <ErrorNote failure={round.failure} onRetry={again} />
+          ) : round.questions ? (
+            <Quiz
+              key={round.key}
+              questions={round.questions}
+              topics={overview.topics}
+              exercise={round.scope.mode === "exercise" ? round.scope.id : null}
+              active={active}
+              onTouch={() => (touched.current = true)}
+              onAnswered={onRefresh}
+              onAgain={again}
+            />
           ) : (
-            <p className="muted">{measured ? t.today.weakClear : t.today.weakNone}</p>
+            <Busy>{t.common.loading}</Busy>
           )}
         </section>
-      )}
+        <WritingNote writing={writing} />
+        <ExerciseBox />
+        <Traps traps={overview.traps} />
+      </div>
 
-      {overview.traps.length > 0 && (
-        <section>
-          <h2>{t.today.traps}</h2>
-          <p className="muted">{t.today.trapsHint}</p>
-          <ul className="traps">
-            {overview.traps.slice(0, 5).map((trap) => (
-              <li key={trap.question}>
-                <details>
-                  <summary>{trap.question}</summary>
-                  <p className="annotation">{trap.explain}</p>
-                </details>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
+      <aside className="desk-side">
+        <TopicMap topics={overview.topics} onStart={onStart} />
+        <JobsReadiness readiness={readiness} onOpen={onOpenJob} />
+      </aside>
+    </div>
   );
 }
 
-/** Son yedi gün, soldan sağa eskiden bugüne. */
-function Week({ days, streak }: { days: boolean[]; streak: number }) {
-  const t = useTexts();
-  const name = new Intl.DateTimeFormat(t.locale, { weekday: "short" });
-  const ordered = days.map((active, ago) => ({ active, ago })).reverse();
-  return (
-    <section className="week">
-      <p>{t.today.streak(streak)}</p>
-      <ol>
-        {ordered.map(({ active, ago }) => (
-          <li key={ago} className={active ? "active" : undefined}>
-            {name.format(new Date(Date.now() - ago * 86_400_000))}
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
+function titleOf(round: Round, t: Texts): string {
+  switch (round.scope.mode) {
+    case "daily":
+      return t.today.title;
+    case "weak":
+      return t.today.weakTitle;
+    case "topics":
+      return t.today.roundOf(round.name ?? t.nav.topics);
+    case "exercise":
+      return round.name ?? t.exercise.title;
+  }
 }

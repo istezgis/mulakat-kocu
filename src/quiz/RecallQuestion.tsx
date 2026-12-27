@@ -17,7 +17,7 @@ export function RecallQuestion({ question, feedback, onSubmit }: PartProps) {
   return (
     <>
       <p className="muted">{t.quiz.recallHint}</p>
-      <textarea aria-label={t.quiz.recallLabel} rows={5} readOnly={shown} />
+      <textarea aria-label={t.quiz.recallLabel} rows={4} readOnly={shown} />
       {!shown ? (
         <button className="primary" onClick={() => setShown(true)}>
           {t.quiz.recallShow}

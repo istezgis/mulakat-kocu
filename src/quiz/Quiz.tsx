@@ -1,22 +1,32 @@
 /**
- * Bir turu yönetir: soru göster, yanıtı gönder, geri bildirimi aç, sonrakine geç.
- * Turun sonunda özet gelir.
+ * Masadaki turu yönetir: soru göster, yanıtı gönder, geri bildirimi aç, sonrakine geç.
+ * Turun sonunda aynı yerde özet gelir.
  */
 import { useState } from "react";
-import { type Answer, api, type Failure, type Feedback, type Question, toFailure } from "../api";
+import { type Answer, api, type Failure, type Feedback, type Question, toFailure, type Topic } from "../api";
 import { useTexts } from "../i18n";
-import { ErrorNote } from "../ui";
-import { Explanation } from "./Explanation";
+import { ErrorNote, TopicName } from "../ui";
 import { ChoiceQuestion } from "./ChoiceQuestion";
+import { Explanation } from "./Explanation";
 import { OrderQuestion } from "./OrderQuestion";
 import { RecallQuestion } from "./RecallQuestion";
 import { Summary } from "./Summary";
 
 export type Result = { question: Question; feedback: Feedback };
 
-type Props = { questions: Question[]; mentorOn: boolean; onAgain: () => void; onLeave: () => void };
+type Props = {
+  questions: Question[];
+  topics: Topic[];
+  /** Egzersiz turuysa kimliği; yanıtlar o egzersizin sonucuna da yazılır. */
+  exercise: number | null;
+  active: boolean;
+  /** Kullanıcı tura dokundu: üstüne kendiliğinden başka tur açılmamalı. */
+  onTouch: () => void;
+  onAnswered: () => void;
+  onAgain: () => void;
+};
 
-export function Quiz({ questions, mentorOn, onAgain, onLeave }: Props) {
+export function Quiz({ questions, topics, exercise, active, onTouch, onAnswered, onAgain }: Props) {
   const t = useTexts();
   const [index, setIndex] = useState(0);
   const [results, setResults] = useState<Result[]>([]);
@@ -26,26 +36,20 @@ export function Quiz({ questions, mentorOn, onAgain, onLeave }: Props) {
 
   const question = questions[index];
   if (!question) {
-    return questions.length === 0 ? (
-      <div className="quiz">
-        <p>{t.quiz.empty}</p>
-        <button className="secondary" onClick={onLeave}>
-          {t.quiz.leave}
-        </button>
-      </div>
-    ) : (
-      <Summary results={results} onAgain={onAgain} onLeave={onLeave} />
-    );
+    if (questions.length === 0) return <p>{t.quiz.empty}</p>;
+    return <Summary results={results} onAgain={onAgain} />;
   }
 
   const submit = async (answer: Answer, confident: boolean) => {
     if (sending || feedback) return;
+    onTouch();
     setSending(true);
     setFailure(undefined);
     try {
-      const result = await api.answer(question.id, answer, confident);
+      const result = await api.answer(question.id, answer, confident, exercise);
       setFeedback(result);
-      setResults([...results, { question, feedback: result }]);
+      setResults((now) => [...now, { question, feedback: result }]);
+      onAnswered();
     } catch (error) {
       setFailure(toFailure(error));
     } finally {
@@ -59,27 +63,33 @@ export function Quiz({ questions, mentorOn, onAgain, onLeave }: Props) {
     window.scrollTo(0, 0);
   };
 
-  const parts = { question, feedback, onSubmit: submit };
+  const resultOf = (item: Question) => results.find((result) => result.question.id === item.id);
+  // Sorunun `topic` alanı konunun adıdır; rengi bulmak için kimliğine çevrilir.
+  const topicId = topics.find((topic) => topic.name === question.topic)?.id;
+  const parts = { question, feedback, active, onSubmit: submit };
   return (
-    <div className="quiz">
-      <header className="quiz-top">
-        <ol className="progress" aria-label={t.quiz.progress(index + 1, questions.length)}>
-          {questions.map((item, i) => (
-            <li key={item.id} className={mark(results[i], i === index)} />
-          ))}
-        </ol>
-        <button className="quiet" onClick={onLeave}>
-          {t.quiz.leave}
-        </button>
-      </header>
-
-      <main key={question.id}>
-        <p className="muted">
-          {question.topic}. {t.quiz.reason[question.reason]}
-          {question.author && `, ${t.quiz.by(question.author)}`}
+    <div className="quiz" onClickCapture={onTouch} onChangeCapture={onTouch}>
+      <div className="quiz-top">
+        <p className="origin">
+          <TopicName id={topicId} name={question.topic} />
+          <span className="muted">
+            {t.quiz.reason[question.reason]}
+            {question.author && `, ${t.quiz.by(question.author)}`}
+          </span>
         </p>
-        <h1 className="question">{question.q}</h1>
-        {question.code && <pre>{question.code}</pre>}
+        <div className="progress-line">
+          <span className="muted">{t.quiz.progress(index + 1, questions.length)}</span>
+          <ol className="progress" aria-hidden="true">
+            {questions.map((item, i) => (
+              <li key={item.id} className={mark(resultOf(item), i === index)} />
+            ))}
+          </ol>
+        </div>
+      </div>
+
+      <div key={question.id} className="quiz-body">
+        <h2 className="question">{question.q}</h2>
+        {question.code && <pre tabIndex={0}>{question.code}</pre>}
         {question.kind === "choice" && <ChoiceQuestion {...parts} />}
         {question.kind === "order" && <OrderQuestion {...parts} />}
         {question.kind === "recall" && <RecallQuestion {...parts} />}
@@ -88,13 +98,15 @@ export function Quiz({ questions, mentorOn, onAgain, onLeave }: Props) {
           <Explanation
             question={question}
             feedback={feedback}
-            mentorOn={mentorOn}
             last={index === questions.length - 1}
             onNext={next}
-            onRemoved={() => setResults(results.filter((result) => result.question.id !== question.id))}
+            onRemoved={() => {
+              setResults((now) => now.filter((result) => result.question.id !== question.id));
+              onAnswered();
+            }}
           />
         )}
-      </main>
+      </div>
     </div>
   );
 }

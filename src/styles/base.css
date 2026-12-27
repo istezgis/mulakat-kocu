@@ -1,0 +1,281 @@
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 0.9375rem/1.5 "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+}
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+fieldset,
+blockquote,
+pre {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+fieldset {
+  min-width: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+h1 {
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+h2 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+h3,
+h4 {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+p,
+li {
+  overflow-wrap: break-word;
+}
+pre {
+  padding: 0.75rem 0.9rem;
+  overflow-x: auto;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  font: 400 0.84rem/1.6 "JetBrains Mono Variable", monospace;
+  tab-size: 4;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+summary {
+  cursor: pointer;
+}
+
+.muted {
+  color: var(--soft);
+}
+.small-text {
+  font-size: 0.84rem;
+}
+.good {
+  color: var(--right);
+}
+.bad {
+  color: var(--wrong);
+}
+.breakable {
+  overflow-wrap: anywhere;
+}
+.prose {
+  max-width: 44rem;
+  white-space: pre-line;
+}
+/* Görünmez ama ekran okuyucuda okunur. */
+.hidden-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+}
+.spread {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1.5rem;
+}
+section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+section > .spread,
+section > ul,
+section > form,
+section > div,
+section > textarea {
+  align-self: stretch;
+}
+.lines > li {
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--line);
+}
+.lines > li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.fold {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+.fold summary {
+  font-weight: 700;
+}
+.fold > :not(summary) {
+  margin-top: 0.75rem;
+}
+.fold form:not(.job-form) {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+}
+
+/* Hata ve haber: kutu değil, soldan işaretli satır. */
+.error,
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  padding: 0.6rem 0.8rem;
+  border-left: 4px solid var(--wrong);
+  background: var(--wrong-tint);
+}
+.notice {
+  border-left-color: var(--action);
+  background: var(--surface);
+}
+p.notice {
+  display: block;
+}
+.notice .error {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+div.notice:not(.row) > p {
+  flex-basis: 100%;
+}
+
+.busy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.7rem;
+}
+.busy-mark {
+  display: flex;
+  gap: 3px;
+}
+.busy-mark i {
+  width: 4px;
+  height: 14px;
+  background: var(--soft);
+  animation: busy 1.2s infinite;
+}
+.busy-mark i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.busy-mark i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes busy {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+/* Konu işareti ve çentikler */
+.mark {
+  flex: none;
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  background: currentColor;
+}
+.topic-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+.topic-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.1rem;
+}
+.notches {
+  display: flex;
+  gap: 3px;
+  height: 11px;
+}
+.notches i {
+  flex: 0 1 5px;
+  min-width: 2px;
+  border: 1px solid currentColor;
+  opacity: 0.75;
+}
+.notches i.seen {
+  background: currentColor;
+  opacity: 1;
+}
+.notches.solid {
+  border: 1px solid currentColor;
+}
+.notches.solid i {
+  flex: none;
+  border: 0;
+  background: currentColor;
+  opacity: 1;
+}
+.score {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.score.none {
+  color: var(--soft);
+  font-weight: 400;
+}
+
+/* Mentorun sözü: soldan çizgili not. */
+.annotation {
+  padding-left: 0.8rem;
+  border-left: 3px solid currentColor;
+  color: var(--mentor);
+  white-space: pre-line;
+}
+.mentor-text {
+  color: var(--mentor);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy-mark i {
+    animation: none;
+  }
+}

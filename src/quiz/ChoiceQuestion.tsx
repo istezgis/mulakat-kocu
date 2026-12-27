@@ -1,19 +1,26 @@
 import { useState } from "react";
 import type { Answer, Feedback, Question } from "../api";
 import { useTexts } from "../i18n";
-import { letter, Submit, useOptionKeys } from "./Submit";
+import { letter, useQuestionKeys } from "./keys";
+import { Submit } from "./Submit";
 
 export type PartProps = {
   question: Question;
   feedback: Feedback | undefined;
+  /** Soru ekranda mı? Başka sekmedeyken klavye kısayolları çalışmamalı. */
+  active: boolean;
   onSubmit: (answer: Answer, confident: boolean) => Promise<void>;
 };
 
 /** Çoktan seçmeli soru. Yanıttan sonra her yanlış şıkkın altında mentorun gerekçesi açılır. */
-export function ChoiceQuestion({ question, feedback, onSubmit }: PartProps) {
+export function ChoiceQuestion({ question, feedback, active, onSubmit }: PartProps) {
   const t = useTexts();
   const [picked, setPicked] = useState<string>();
-  useOptionKeys(question.options.length, !feedback, (index) => setPicked(question.options[index]));
+  // A-D ya da 1-4 tuşlarıyla seçim.
+  useQuestionKeys(active && !feedback, (key) => {
+    const index = question.options.findIndex((_, i) => key === letter(i) || key === String(i + 1));
+    if (index >= 0) setPicked(question.options[index]);
+  });
 
   return (
     <>
@@ -35,7 +42,7 @@ export function ChoiceQuestion({ question, feedback, onSubmit }: PartProps) {
                 <span className="key" aria-hidden="true">
                   {letter(index)}
                 </span>
-                <span>{option}</span>
+                <span className="option-text">{option}</span>
               </label>
               {/* Kutu hep yerinde durur, yalnızca yüksekliği açılır; böylece geçiş yumuşak olur. */}
               <div className={why ? "reveal open" : "reveal"}>
@@ -47,6 +54,7 @@ export function ChoiceQuestion({ question, feedback, onSubmit }: PartProps) {
       </ol>
       {!feedback && (
         <Submit
+          active={active}
           keys={`${t.quiz.pickKeys(letter(question.options.length - 1))}, ${t.quiz.submitKeys}`}
           ready={picked !== undefined}
           onAnswer={(confident) => picked && void onSubmit({ kind: "choice", text: picked }, confident)}
