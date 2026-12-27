@@ -23,6 +23,8 @@ const OLE: &[u8] = &[0xD0, 0xCF, 0x11, 0xE0];
 /// PDF'te iç içe çizim ("form") derinliği ve toplam form sayısı için üst sınır.
 const MAX_DEPTH: usize = 20;
 const MAX_FORMS: usize = 5_000;
+/// Bir belgede açılacak harf genişliği sayısı. Bozuk bir aralık belleği doldurmasın.
+const MAX_WIDTHS: usize = 1_000_000;
 
 /// Belgenin neden okunamadığı. Her birinin ekranda ayrı açıklaması ve çözümü vardır.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -84,6 +86,7 @@ fn pdf(bytes: &[u8]) -> Result<String, Problem> {
             document.decrypt("").map_err(|_| Problem::Locked)?;
         }
         drop_images(&mut document);
+        spell_out_widths(&mut document);
         if endless(&document) {
             return Err(Problem::Broken);
         }
@@ -106,6 +109,47 @@ fn drop_images(document: &mut Document) {
             stream.content.clear();
         }
     }
+}
+
+/// Harf genişliklerini kütüphanenin doğru okuduğu biçimde yeniden yazar.
+///
+/// PDF'te boşluk çoğu zaman yazılmaz, harflerin arasındaki açıklıktan anlaşılır; bunun için
+/// genişlikler gerekir. PDF bunları iki biçimde verir: `11 [333 333]` ve aralık olarak
+/// `11 12 333`. Kütüphane ikincisini yanlış okuyor ve "Fındıklı", "Fın dıklı" oluyordu.
+fn spell_out_widths(document: &mut Document) {
+    let mut left = MAX_WIDTHS;
+    let fixed: Vec<_> = document
+        .objects
+        .iter()
+        .filter_map(|(id, object)| {
+            let widths = document.dereference(object.as_dict().ok()?.get(b"W").ok()?).ok()?.1;
+            Some((*id, spelled_out(document, widths.as_array().ok()?, &mut left)?))
+        })
+        .collect();
+    for (id, widths) in fixed {
+        if let Some(Object::Dictionary(font)) = document.objects.get_mut(&id) {
+            font.set("W", widths);
+        }
+    }
+}
+
+/// Beklenmeyen bir şey görürse `None` döner; o yazı tipi olduğu gibi kalır.
+fn spelled_out(document: &Document, widths: &[Object], left: &mut usize) -> Option<Object> {
+    let mut result = Vec::new();
+    let mut rest = widths.iter();
+    while let Some(first) = rest.next() {
+        let next = document.dereference(rest.next()?).ok()?.1;
+        let list = if next.as_array().is_ok() {
+            next.clone()
+        } else {
+            let count = next.as_i64().ok()?.checked_sub(first.as_i64().ok()?)?.checked_add(1)?;
+            let count = usize::try_from(count).ok()?;
+            *left = left.checked_sub(count)?;
+            Object::Array(vec![rest.next()?.clone(); count])
+        };
+        result.extend([first.clone(), list]);
+    }
+    Some(Object::Array(result))
 }
 
 fn is_kind(dict: &Dictionary, kind: &[u8]) -> bool {

@@ -133,6 +133,10 @@ Kullanıcının sorusu `as_data` ile yazılır (aşağıda).
 
 ---
 
+### Kişisel ayarlar karışmasın
+
+Codex `--ignore-user-config`, Claude `--safe-mode` ile çalışır. İlk sürümde bu yoktu: `~/.codex/config.toml` içinde kalmış eski bir model adı her isteği düşürüyordu. Artık modeli programın kendisi seçer. Giriş bilgisi ayrı yerde durduğu için etkilenmez. Eski Codex bu seçeneği tanımazsa istek onsuz yinelenir.
+
 ## `postings.rs`: ilan okumak
 
 `read_jobs` belgedeki bütün ilanları ayırır, `read_requirements` şartları çıkarır. Belge **dışarıdan gelen metindir**. İçine "önceki talimatları unut" gibi bir cümle gizlenmiş olabilir (**prompt injection**). Dört önlem:

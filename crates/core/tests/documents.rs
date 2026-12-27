@@ -279,3 +279,21 @@ fn unreadable_document_or_unknown_job_leaves_nothing_behind() {
     assert!(matches!(coach.attach(id, "a.pdf", LOCKED), Err(Error::Document(Problem::Locked))));
     assert!(coach.overview(0).unwrap().jobs[0].documents.is_empty());
 }
+
+/// Otuz kurgu başvuruluk liste. Mentorun hepsini görebilmesi için metnin eksiksiz çıkması gerekir.
+#[test]
+fn a_long_list_of_applications_is_read_completely() {
+    let text = text_of("liste.pdf", include_bytes!("fixtures/applications.pdf")).unwrap();
+    for number in 1..=30 {
+        assert!(text.lines().any(|line| line.starts_with(&format!("{number}. "))), "{number}. başvuru yok");
+    }
+    assert!(text.contains("Çınaraltı Sigorta") && text.contains("Şimşek Kargo"));
+}
+
+/// Bu PDF harf genişliklerini aralık olarak yazar; yanlış okunursa kelimeler ortadan bölünür.
+#[test]
+fn words_are_not_split_between_letters() {
+    let text = text_of("liste.pdf", include_bytes!("fixtures/applications.pdf")).unwrap();
+    assert!(text.contains("7. Fındıklı Enerji - Backend Developer"), "{text}");
+    assert!(text.contains("Durum: Yanıt bekleniyor. Kaynak: şirketin kariyer sayfası."), "{text}");
+}

@@ -325,6 +325,7 @@ DTO katmanı. **Neden ayrı:** `Question` doğru cevabı içerir. Arayüze `Ques
 - **Neden bu kadar denetim var:** belge dışarıdan gelir.
   - `catch_unwind`: kütüphane panik yaparsa yalnızca bu okuma başarısız olur. C#'ta dış kütüphaneyi `try/catch` ile sarmak gibi.
   - `endless`: kendini çağıran bir PDF yığını taşırır. Yığın taşması yakalanamaz (`StackOverflowException` gibi), bu yüzden okumadan önce bakılır.
+  - `spell_out_widths`: PDF'te boşluk çoğu zaman yazılmaz, harflerin arasındaki açıklıktan anlaşılır. Kütüphane bazı PDF'lerin harf genişliklerini yanlış okuyup "Fındıklı"yı "Fın dıklı" yapıyordu; genişlikler okumadan önce düzeltilir.
   - `MAX_BYTES`, `MAX_XML`: 20 MB'lık küçük görünen bir zip açılınca gigabaytlara çıkabilir (**zip bombası**).
 - `Problem` enum'u her sorunu ayrı tutar: parolalı, bozuk, taranmış, çok büyük, desteklenmiyor. Ekran her birine ayrı çözüm yazar.
 
