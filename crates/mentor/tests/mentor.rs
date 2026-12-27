@@ -211,6 +211,37 @@ printf '{"heard":"%s","schema":%s}' "$(cat)" "$(cat "$schema")" > "$reply"
         assert_eq!((&reply["heard"], &reply["schema"]["type"]), (&json!("selam"), &json!("object")));
     }
 
+    /// Kullanıcının config.toml'undaki eski model adını taklit eder: dosya okunursa istek düşer.
+    #[test]
+    fn an_old_model_name_in_the_codex_settings_is_not_used() {
+        let _turn = take_turn();
+        let (_folder, path) = install(
+            "codex",
+            r#"
+cat >/dev/null
+case " $* " in *" --ignore-user-config "*) ;; *) echo "ERROR: The 'old' model is not supported" >&2; exit 1;; esac
+while [ $# -gt 0 ]; do case "$1" in --output-last-message) echo '{"ok":true}' > "$2";; esac; shift; done
+"#,
+        );
+        let cli = Cli::find(Provider::Chatgpt, &path).unwrap();
+        assert_eq!(cli.complete("x", &json!({}), Web::Off).unwrap()["ok"], true);
+    }
+
+    #[test]
+    fn a_codex_that_does_not_know_the_option_still_works() {
+        let _turn = take_turn();
+        let (_folder, path) = install(
+            "codex",
+            r#"
+cat >/dev/null
+case " $* " in *" --ignore-user-config "*) echo "error: unexpected argument '--ignore-user-config' found" >&2; exit 2;; esac
+while [ $# -gt 0 ]; do case "$1" in --output-last-message) echo '{"ok":true}' > "$2";; esac; shift; done
+"#,
+        );
+        let cli = Cli::find(Provider::Chatgpt, &path).unwrap();
+        assert_eq!(cli.complete("x", &json!({}), Web::Off).unwrap()["ok"], true);
+    }
+
     #[test]
     fn signed_out_or_missing_programs_are_reported() {
         let _turn = take_turn();

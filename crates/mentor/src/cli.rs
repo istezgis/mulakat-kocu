@@ -23,6 +23,8 @@ const ANSWER_TIMEOUT: Duration = Duration::from_secs(6 * 60);
 const STATUS_TIMEOUT: Duration = Duration::from_secs(20);
 /// Program kapandıktan sonra borusunda kalan son çıktıyı bekleme süresi.
 const LAST_OUTPUT: Duration = Duration::from_secs(2);
+/// Codex'in son yanıtını yazdığı dosya; geçici klasördedir.
+const CODEX_REPLY: &str = "reply.json";
 /// Süreç bekleyen döngülerin iki bakış arasındaki molası.
 pub(crate) const TICK: Duration = Duration::from_millis(50);
 
@@ -192,27 +194,52 @@ impl Cli {
         }
     }
 
-    fn ask_codex(&self, prompt: &str, schema: &Value, folder: &Path) -> Result<Value> {
+    fn ask_codex(&self, prompt: &str, schema: &Value, web: Web, folder: &Path) -> Result<Value> {
+        let output = self.run_codex(prompt, schema, web, folder, true)?;
+        // Eski Codex sürümleri bu seçeneği tanımaz ve hiçbir şey yapmadan çıkar; onsuz denenir.
+        let too_old = !output.success && output.stderr.contains("unexpected argument '--ignore-user-config'");
+        let output = if too_old { self.run_codex(prompt, schema, web, folder, false)? } else { output };
+        if !output.success {
+            return Err(output.failure());
+        }
+        json_inside(&std::fs::read_to_string(folder.join(CODEX_REPLY))?)
+    }
+
+    fn run_codex(
+        &self,
+        prompt: &str,
+        schema: &Value,
+        web: Web,
+        folder: &Path,
+        own_defaults: bool,
+    ) -> Result<Output> {
         let schema_file = folder.join("schema.json");
-        let reply_file = folder.join("reply.json");
         std::fs::write(&schema_file, schema.to_string())?;
 
+        let web = match web {
+            Web::Search => r#"web_search="live""#,
+            Web::Off => r#"web_search="disabled""#,
+        };
         let mut command = self.command();
         command
             .current_dir(folder)
             // `--ephemeral`: oturum kaydı bırakma. `read-only`: diske yazamasın.
             .args(["exec", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only"])
+            // Mentor yalnızca metin okur ve yazar; komut çalıştırmasına gerek yok.
+            .args(["-c", "features.shell_tool=false"])
+            .args(["-c", web])
             .arg("--output-schema")
             .arg(&schema_file)
             .arg("--output-last-message")
-            .arg(&reply_file)
-            // Tek başına tire: istemi stdin'den oku.
-            .arg("-");
-        let output = run(command, prompt, ANSWER_TIMEOUT, &self.cancel)?;
-        if !output.success {
-            return Err(output.failure());
+            .arg(folder.join(CODEX_REPLY));
+        if own_defaults {
+            // Kullanıcının config.toml'u okunmaz: orada kalmış eski bir model adı her isteği
+            // düşürüyordu. Modeli Codex kendisi seçer; giriş bundan etkilenmez.
+            command.arg("--ignore-user-config");
         }
-        json_inside(&std::fs::read_to_string(&reply_file)?)
+        // Tek başına tire: istemi stdin'den oku.
+        command.arg("-");
+        run(command, prompt, ANSWER_TIMEOUT, &self.cancel)
     }
 }
 
@@ -230,7 +257,7 @@ impl Model for Cli {
         let folder = tempfile::tempdir()?;
         match self.provider {
             Provider::Claude => self.ask_claude(prompt, schema, web, folder.path()),
-            Provider::Chatgpt => self.ask_codex(prompt, schema, folder.path()),
+            Provider::Chatgpt => self.ask_codex(prompt, schema, web, folder.path()),
         }
     }
 }
