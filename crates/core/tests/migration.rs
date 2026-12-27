@@ -130,7 +130,7 @@ fn old_records_survive_the_upgrade_untouched() {
         let mut coach = Coach::open(&path).unwrap();
         check_old_data(&mut coach);
         let overview = coach.overview(NOW).unwrap();
-        assert_eq!((overview.answered, overview.streak, overview.due), (4, 4, 0));
+        assert_eq!((overview.answered, overview.due), (4, 0));
         assert_eq!(coach.overview(NOW + 2 * DAY).unwrap().due, 1, "tekrar tarihi korunmuş olmalı");
         // Eskiden okunmayan yanıt zamanı artık skor tablosunda kullanılıyor.
         let board = coach.score_board(NOW).unwrap();

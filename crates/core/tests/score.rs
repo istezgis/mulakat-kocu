@@ -72,7 +72,7 @@ fn close(actual: Option<f64>, expected: f64) {
 fn nothing_is_claimed_before_the_first_answer() {
     let mut coach = coach();
     let board = coach.score_board(NOW).unwrap();
-    assert_eq!((board.answered, board.accuracy, board.overconfident, board.streak), (0, None, 0, 0));
+    assert_eq!((board.answered, board.accuracy, board.overconfident), (0, None, 0));
     assert_eq!(board.topics.len(), coach.bank().topics.len());
     assert!(board.exercises.is_empty());
     let empty = |row: &ScoreRow| {
@@ -112,7 +112,6 @@ fn accuracy_overconfidence_and_last_study_are_counted_per_topic() {
 
     let board = coach.score_board(NOW).unwrap();
     assert_eq!((board.answered, board.accuracy, board.overconfident), (5, Some(0.6), 1));
-    assert_eq!(board.streak, 3);
 }
 
 #[test]

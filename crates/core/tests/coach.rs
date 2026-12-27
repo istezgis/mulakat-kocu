@@ -13,6 +13,7 @@ use coach_core::model::{Answer, Body, Job, Lang, Origin, Outcome, Question};
 use coach_core::schedule::{self, DAY};
 use coach_core::session::{self, Reason, SESSION_SIZE, Scope};
 use coach_core::store::Store;
+use coach_core::view::LastAnswer;
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 
@@ -182,6 +183,20 @@ fn weak_topic_is_found_prioritised_and_listed_first() {
     assert!(!round.is_empty() && round.iter().all(|q| ids_of(&coach, "kubernetes").contains(&q.id)));
 }
 
+/// "Bu soru geri geldi, çünkü üç gün önce emin olup yanılmıştın" cümlesinin kaynağı.
+#[test]
+fn a_repeated_question_carries_its_last_answer() {
+    let mut coach = coach();
+    let id = ids_of(&coach, "sql").remove(0);
+    give(&mut coach, &id, true, true, NOW - 4 * DAY);
+    give(&mut coach, &id, false, true, NOW - 3 * DAY);
+    let round = coach.start(&Scope::Daily, NOW, &mut rng()).unwrap();
+    let again = round.iter().find(|question| question.id == id).unwrap();
+    assert_eq!(again.last, Some(LastAnswer { at: NOW - 3 * DAY, outcome: Outcome::Overconfident }));
+    // Hiç yanıtlanmamış soruda uydurma bir neden olmaz.
+    assert!(round.iter().filter(|question| question.id != id).all(|question| question.last.is_none()));
+}
+
 #[test]
 fn a_corrected_trap_leaves_the_list() {
     let mut coach = coach();
@@ -286,7 +301,7 @@ fn everything_survives_a_restart() {
     let mut reopened = Coach::open(&path).unwrap();
     assert_eq!(reopened.settings().unwrap(), settings);
     let overview = reopened.overview(NOW).unwrap();
-    assert_eq!((overview.answered, overview.streak), (1, 1));
+    assert_eq!(overview.answered, 1);
 }
 
 #[test]

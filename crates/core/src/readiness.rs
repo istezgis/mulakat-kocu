@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::Serialize;
 
-use crate::mastery::{self, WEAK_BELOW};
+use crate::mastery::{self, State};
 use crate::model::{CaseResult, Need, Outcome, Requirement};
 use crate::store::{Attempt, SavedJob};
 
@@ -31,6 +31,7 @@ pub struct JobReadiness {
     pub role: String,
     /// Ölçülmüş konuların ağırlıklı ortalaması, 0 ile 1 arası. Hiçbiri ölçülmediyse `None`.
     pub score: Option<f64>,
+    pub state: State,
     /// Ağırlığın ölçülmemiş payı, 0 ile 1 arası.
     pub unmeasured: f64,
     pub rows: Vec<RequirementRow>,
@@ -51,14 +52,6 @@ pub struct RequirementRow {
     pub answered: usize,
     pub case_marks: usize,
     pub state: State,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum State {
-    Ready,
-    Study,
-    Unmeasured,
 }
 
 /// En büyük açık ve o konunun kaç işte istendiği.
@@ -92,6 +85,7 @@ pub fn of_jobs(
                 company: saved.job.company.clone(),
                 role: saved.job.role.clone(),
                 score,
+                state: State::of(score),
                 unmeasured,
                 gap: biggest_gap(&rows).map(|row| Gap {
                     text: row.text.clone(),
@@ -141,11 +135,7 @@ impl<'a> Evidence<'a> {
             score,
             answered: quiz.len(),
             case_marks: marks.len(),
-            state: match score {
-                None => State::Unmeasured,
-                Some(score) if score < WEAK_BELOW => State::Study,
-                Some(_) => State::Ready,
-            },
+            state: State::of(score),
         }
     }
 }
@@ -211,10 +201,11 @@ fn weight(need: Need) -> f64 {
     }
 }
 
-/// Önce ölçülmüş zayıflar (zorunlular önde, en düşük skor önce), yoksa ilk ölçülmemiş zorunlu.
+/// Önce ölçülmüş ama henüz hazır olmayanlar (zorunlular önde, en düşük skor önce), yoksa ilk ölçülmemiş zorunlu.
 /// Bilinen bir zayıflık, bilinmeyenden daha kesin bir çalışma nedenidir.
 fn biggest_gap(rows: &[RequirementRow]) -> Option<&RequirementRow> {
-    let weak = rows.iter().filter(|row| row.state == State::Study).min_by(|a, b| {
+    let measured = |row: &&RequirementRow| matches!(row.state, State::Weak | State::Growing);
+    let weakest = rows.iter().filter(measured).min_by(|a, b| {
         let optional = |row: &RequirementRow| row.need == Need::Nice;
         // `false < true`: zorunlular öne gelir. `then_with`, LINQ'teki `ThenBy` gibidir.
         optional(a).cmp(&optional(b)).then_with(|| {
@@ -222,7 +213,7 @@ fn biggest_gap(rows: &[RequirementRow]) -> Option<&RequirementRow> {
             score(a).total_cmp(&score(b))
         })
     });
-    weak.or_else(|| rows.iter().find(|row| row.state == State::Unmeasured && row.need == Need::Must))
+    weakest.or_else(|| rows.iter().find(|row| row.state == State::Unmeasured && row.need == Need::Must))
 }
 
 /// Konu → o konuyu isteyen iş sayısı. Bir iş aynı konuyu iki şartla istese de bir kez sayılır.

@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use serde::Serialize;
 
-use crate::mastery;
+use crate::mastery::{self, State};
 use crate::model::{Outcome, Topic};
 use crate::schedule::DAY;
 use crate::store::Attempt;
@@ -18,7 +18,6 @@ pub struct ScoreBoard {
     /// Doğru yanıtların oranı, 0 ile 1 arası. Hiç yanıt yoksa `None`.
     pub accuracy: Option<f64>,
     pub overconfident: usize,
-    pub streak: usize,
     pub topics: Vec<ScoreRow>,
     pub exercises: Vec<PastExercise>,
 }
@@ -29,6 +28,7 @@ pub struct ScoreRow {
     pub name: String,
     /// `None`: hüküm vermek için yeterli yanıt yok.
     pub score: Option<f64>,
+    pub state: State,
     pub answered: usize,
     /// En az bir kez yanıtlanan farklı soru.
     pub questions: usize,
@@ -63,6 +63,7 @@ pub fn row(topic: &Topic, attempts: &[Attempt], now: i64) -> ScoreRow {
         id: topic.id.clone(),
         name: topic.name.clone(),
         score,
+        state: State::of(score),
         answered: own.len(),
         questions: own.iter().map(|a| a.question_id.as_str()).collect::<HashSet<_>>().len(),
         accuracy: accuracy(own.iter().copied()),

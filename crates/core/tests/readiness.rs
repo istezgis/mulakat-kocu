@@ -1,7 +1,8 @@
 //! İşlere hazırlık kuralları. Beklenen sayılar elle hesaplanmıştır.
 
+use coach_core::mastery::State;
 use coach_core::model::{CaseResult, Job, Mark, Need, Outcome, Requirement};
-use coach_core::readiness::{Gap, JobReadiness, State, of_jobs};
+use coach_core::readiness::{Gap, JobReadiness, of_jobs};
 use coach_core::store::{Attempt, SavedJob};
 
 use Need::{Must, Nice};
@@ -150,16 +151,17 @@ fn row_reports_its_evidence_even_when_it_is_not_enough() {
 }
 
 #[test]
-fn state_follows_the_weak_limit() {
+fn state_follows_the_shared_limits() {
     let state = |points: &[u8]| {
         let marks: Vec<_> = points.iter().map(|points| (Some("sql"), *points)).collect();
         run(&[job(1, &["sql"], vec![])], &[], &[case(&marks)])[0].rows[0].state
     };
     assert_eq!(state(&[]), State::Unmeasured);
-    // 9/16 = 0,5625 sınırın altında; 12/20 = 0,6 tam sınırda ve hazır; 10/16 = 0,625 hazır.
-    assert_eq!(state(&[3, 2, 2, 2]), State::Study);
-    assert_eq!(state(&[3, 3, 2, 2, 2]), State::Ready);
-    assert_eq!(state(&[3, 3, 2, 2]), State::Ready);
+    // 7/16 = %44; 8/16 = %50; 11/16 = %69; 14/20 = %70.
+    assert_eq!(state(&[2, 2, 2, 1]), State::Weak);
+    assert_eq!(state(&[2, 2, 2, 2]), State::Growing);
+    assert_eq!(state(&[3, 3, 3, 2]), State::Growing);
+    assert_eq!(state(&[3, 3, 3, 3, 2]), State::Ready);
 }
 
 #[test]
@@ -262,10 +264,11 @@ fn gap_counts_each_job_that_wants_the_topic_once() {
 fn json_has_the_shape_the_interface_expects() {
     let result = run(&[job(1, &["sql"], vec![])], &quiz("sql", &[Wrong; 4]), &[]);
     let expected = serde_json::json!([{
-        "job": 1, "company": "Şirket 1", "role": "Geliştirici", "score": 0.0, "unmeasured": 0.0,
+        "job": 1, "company": "Şirket 1", "role": "Geliştirici", "score": 0.0, "state": "weak",
+        "unmeasured": 0.0,
         "rows": [{
             "requirement": null, "topic": "sql", "text": "Ad: sql", "need": "must",
-            "score": 0.0, "answered": 4, "case_marks": 0, "state": "study"
+            "score": 0.0, "answered": 4, "case_marks": 0, "state": "weak"
         }],
         "others": [],
         "gap": { "text": "Ad: sql", "topic": "sql", "jobs": 1 }

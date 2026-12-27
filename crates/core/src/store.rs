@@ -186,17 +186,6 @@ impl Store {
             .collect())
     }
 
-    /// Çalışılan günler: bugünden kaç gün önce (0 = bugün), yerel saate göre.
-    pub fn active_days_ago(&self, now: i64) -> Result<Vec<i64>> {
-        let mut statement = self.db.prepare(
-            "SELECT DISTINCT CAST(julianday(date(?1, 'unixepoch', 'localtime'))
-                                - julianday(date(at, 'unixepoch', 'localtime')) AS INTEGER) AS days_ago
-             FROM attempts ORDER BY days_ago",
-        )?;
-        let rows = statement.query_map([now], |row| row.get(0))?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
-    }
-
     pub fn custom_questions(&self) -> Result<Vec<Question>> {
         self.read_json("SELECT json FROM custom_questions ORDER BY rowid")
     }

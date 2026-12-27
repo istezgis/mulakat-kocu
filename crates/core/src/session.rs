@@ -6,7 +6,7 @@ use rand::Rng;
 use rand::seq::SliceRandom;
 use serde::{Deserialize, Serialize};
 
-use crate::mastery::WEAK_BELOW;
+use crate::mastery::State;
 use crate::model::{Body, Question};
 use crate::schedule::Card;
 
@@ -65,8 +65,6 @@ pub fn plan(input: &Input, scope: &Scope, rng: &mut impl Rng) -> Vec<Planned> {
     // Önce karıştır, sonra kararlı sırala: eşit öncelikliler her turda farklı gelir.
     pool.shuffle(rng);
 
-    let is_weak =
-        |question: &Question| input.mastery.get(&question.topic).is_some_and(|score| *score < WEAK_BELOW);
     let card = |question: &Question| input.cards.get(&question.id);
 
     // 1) Vakti gelen tekrarlar, en çok gecikmiş olan önce.
@@ -75,7 +73,7 @@ pub fn plan(input: &Input, scope: &Scope, rng: &mut impl Rng) -> Vec<Planned> {
     due.sort_by_key(|q| card(q).map(|c| c.due));
 
     // 2) Zayıf konular, en zayıf önce; o konuda henüz görülmemiş sorular öncelikli.
-    let mut weak: Vec<_> = pool.iter().copied().filter(|q| is_weak(q)).collect();
+    let mut weak: Vec<_> = pool.iter().copied().filter(|q| is_weak(q, input.mastery)).collect();
     weak.sort_by(|a, b| {
         let key = |q: &Question| (input.mastery[&q.topic], card(q).is_some());
         key(a).partial_cmp(&key(b)).unwrap_or(std::cmp::Ordering::Equal)
@@ -106,11 +104,15 @@ pub fn plan(input: &Input, scope: &Scope, rng: &mut impl Rng) -> Vec<Planned> {
 fn in_scope(question: &Question, scope: &Scope, mastery: &HashMap<String, f64>) -> bool {
     match scope {
         Scope::Daily => true,
-        Scope::Weak => mastery.get(&question.topic).is_some_and(|score| *score < WEAK_BELOW),
+        Scope::Weak => is_weak(question, mastery),
         Scope::Topics { ids } => ids.contains(&question.topic),
         // Egzersizin soruları kayıtlıdır; `Coach::start` onları doğrudan okur.
         Scope::Exercise { .. } => false,
     }
+}
+
+fn is_weak(question: &Question, mastery: &HashMap<String, f64>) -> bool {
+    State::of(mastery.get(&question.topic).copied()) == State::Weak
 }
 
 /// Yeni soruları konulara yayar: her konudan bir soru, sonra ikinciler...

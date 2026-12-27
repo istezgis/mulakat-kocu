@@ -6,6 +6,7 @@ use rand::Rng;
 use rand::seq::SliceRandom;
 use serde::{Deserialize, Serialize};
 
+use crate::mastery::State;
 use crate::model::{Body, Document, Job, Lang, Outcome, Question, Video, WrongOption};
 use crate::session::Reason;
 
@@ -22,6 +23,15 @@ pub struct QuestionView {
     pub options: Vec<String>,
     /// Soruyu yapay zekâ ürettiyse adı.
     pub author: Option<String>,
+    /// Bu soruya verilen son yanıt. Ekran "neden bu soru?" cümlesini buradan kurar; yoksa yazmaz.
+    pub last: Option<LastAnswer>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct LastAnswer {
+    /// Unix saniyesi.
+    pub at: i64,
+    pub outcome: Outcome,
 }
 
 impl QuestionView {
@@ -52,6 +62,7 @@ impl QuestionView {
             kind,
             options,
             author: question.origin.as_ref().map(|origin| origin.author.clone()),
+            last: None,
         }
     }
 }
@@ -110,6 +121,7 @@ pub struct TopicView {
     pub name: String,
     /// `None`: hüküm vermek için yeterli yanıt yok.
     pub score: Option<f64>,
+    pub state: State,
     pub seen: usize,
     pub total: usize,
     pub jobs: usize,
@@ -120,10 +132,10 @@ pub struct TopicView {
 impl TopicView {
     /// Küçük değer = daha riskli.
     pub(crate) fn risk_order(&self) -> (u8, f64) {
-        match self.score {
-            Some(score) if score < crate::mastery::WEAK_BELOW => (0, score),
-            None => (1, -(self.jobs as f64)),
-            Some(score) => (2, score),
+        match (self.state, self.score) {
+            (_, None) => (1, -(self.jobs as f64)),
+            (State::Weak, Some(score)) => (0, score),
+            (_, Some(score)) => (2, score),
         }
     }
 }
@@ -164,9 +176,6 @@ impl JobView {
 pub struct Overview {
     pub due: usize,
     pub answered: usize,
-    pub streak: usize,
-    /// Son 7 gün, 0 = bugün.
-    pub recent_days: Vec<bool>,
     pub topics: Vec<TopicView>,
     pub traps: Vec<Trap>,
     pub jobs: Vec<JobView>,

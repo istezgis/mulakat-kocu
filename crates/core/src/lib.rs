@@ -33,12 +33,14 @@ use rand::Rng;
 
 use content::Bank;
 use error::{Error, Result};
+use mastery::State;
 use model::{Answer, Job, Lang, Outcome, Question, Requirement, Topic};
 use score::ScoreBoard;
 use session::{Reason, Scope};
 use store::{Attempt, SavedJob, Store, StoredFile};
 use view::{
-    Brief, BriefDocument, BriefTopic, Feedback, JobView, Overview, QuestionView, Settings, TopicView, Trap,
+    Brief, BriefDocument, BriefTopic, Feedback, JobView, LastAnswer, Overview, QuestionView, Settings,
+    TopicView, Trap,
 };
 
 /// Uygulamanın beyni: soru bankası ile kayıtları bir araya getirir.
@@ -93,8 +95,9 @@ impl Coach {
         if let Scope::Exercise { id } = scope {
             return self.exercise(*id, rng);
         }
+        let attempts = self.store.attempts()?;
         let cards = self.store.cards()?;
-        let mastery = mastery_by_topic(&self.store.attempts()?);
+        let mastery = mastery_by_topic(&attempts);
         let demand = demand(&self.store.jobs()?);
         let input = session::Input {
             questions: &self.bank.questions,
@@ -108,7 +111,14 @@ impl Coach {
             .iter()
             .filter_map(|item| {
                 let question = self.bank.question(&item.question_id)?;
-                Some(QuestionView::new(question, self.bank.topic_name(&question.topic), item.reason, rng))
+                let mut view =
+                    QuestionView::new(question, self.bank.topic_name(&question.topic), item.reason, rng);
+                // Yanıtlar en yeniden eskiye sıralı: ilk eşleşen, son yanıttır.
+                view.last = attempts
+                    .iter()
+                    .find(|attempt| attempt.question_id == question.id)
+                    .map(|attempt| LastAnswer { at: attempt.at, outcome: attempt.outcome });
+                Some(view)
             })
             .collect())
     }
@@ -164,6 +174,7 @@ impl Coach {
                     id: topic.id.clone(),
                     name: topic.name.clone(),
                     score: mastery.get(&topic.id).copied(),
+                    state: State::of(mastery.get(&topic.id).copied()),
                     seen: ids().filter(|q| cards.contains_key(&q.id)).count(),
                     total: ids().count(),
                     jobs: demand.get(&topic.id).copied().unwrap_or(0),
@@ -179,15 +190,12 @@ impl Coach {
             .into_iter()
             .map(|SavedJob { id, job }| Ok(JobView::new(id, job, self.store.documents(id)?, &mastery)))
             .collect::<Result<_>>()?;
-        let active_days = self.store.active_days_ago(now)?;
         Ok(Overview {
             due: cards
                 .iter()
                 .filter(|(id, card)| card.due <= now && self.bank.question(id).is_some())
                 .count(),
             answered: attempts.len(),
-            streak: streak(&active_days),
-            recent_days: (0..7).map(|day| active_days.contains(&day)).collect(),
             traps: self.traps(&attempts),
             jobs,
             topics,
@@ -202,7 +210,6 @@ impl Coach {
             answered: attempts.len(),
             accuracy: score::accuracy(attempts.iter()),
             overconfident: score::overconfident(attempts.iter()),
-            streak: streak(&self.store.active_days_ago(now)?),
             topics: self.bank.topics.iter().map(|topic| score::row(topic, &attempts, now)).collect(),
             exercises: self.store.exercises()?,
         })
@@ -571,10 +578,4 @@ fn demand(jobs: &[SavedJob]) -> HashMap<String, usize> {
         *demand.entry(topic.clone()).or_default() += 1;
     }
     demand
-}
-
-/// Arka arkaya çalışılan gün sayısı. Bugün henüz çalışılmadıysa dünden sayar.
-fn streak(days_ago: &[i64]) -> usize {
-    let start = i64::from(!days_ago.contains(&0));
-    (start..).take_while(|day| days_ago.contains(day)).count()
 }
