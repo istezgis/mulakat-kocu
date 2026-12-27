@@ -170,6 +170,24 @@ Mülakatta "LLM uygulamasını nasıl güvenli yaparsınız?" sorusunun somut ce
 
 Testler sahte programlarla koşar; gerçek hesap, tarayıcı ve internet kullanılmaz.
 
+Çıkış da (`sign_out`) programın kendi komutudur: `claude auth logout`, `codex logout`. Oturum programa ait olduğu için terminalde kullanılan Claude Code ya da Codex de çıkmış olur; ekran bunu önceden söyler. Sonuca çıkış kodundan değil, yeniden sorulan durumdan karar verilir.
+
+## `account.rs`: hangi hesap, ne kadar kaldı
+
+| | Claude Code | Codex |
+|---|---|---|
+| E-posta ve plan | `claude auth status --json` | `codex app-server`, `account/read` |
+| Kalan sınır | `claude -p` içine `/usage` yazılır | `codex app-server`, `account/rateLimits/read` |
+
+- **Hak harcamaz.** `/usage` yanıtını Claude Code kendisi yazar, model çalışmaz. Bu 2.1.319 sürümünde denendi; daha eskisine sorulmaz, ekran "bildirmiyor" der. Yanıtta `local_command: "usage"` yoksa sayılara güvenilmez.
+- **`app-server`:** satır satır JSON konuşan yerel bir sunucu. Üç ileti yazılır, iki yanıt beklenir, süreç kapatılır. C#'ta `Process` + `StandardInput.WriteLine` ile yapılanın aynısı.
+- **Kalan token sayısı yoktur.** İki program da yalnızca yüzde ve yenilenme zamanı verir. Yüzde, hesabın bütün kullanımını kapsar.
+- **E-posta kaydedilmez.** `Account` tipinde `Debug` bilerek yok; yanlışlıkla bir kayda yazdırmak derlenmez.
+
+## Token sayımı
+
+`Cli::with_meter` bir fonksiyon alır (`Action<Tokens?, bool>`) ve biten her istekten sonra çağırır. Yinelenen deneme ayrı istektir, başarısız olan da sayılır. Sayı yanıttan okunur: Claude'da `modelUsage`, Codex'te `--json` olaylarındaki `turn.completed`. Yoksa `None` kalır; ekran "bildirilmedi" der, sıfır yazmaz. Kayıt `mentor_requests` tablosundadır (`crates/core/src/usage.rs`).
+
 ---
 
 ## `links.rs`: bağlantı doğrulama

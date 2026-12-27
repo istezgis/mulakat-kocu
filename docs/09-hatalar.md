@@ -19,6 +19,7 @@ Bir şey ters gittiğinde ekranda üç şey yazar: ne oldu, verin ne durumda, ş
 | `timeout` | Süre doldu | Programı durdurur | Yeniden dene | `CancellationTokenSource(timeout)` |
 | `bad_output` | Yanıt istenen biçimde değil | Bir kez daha sorar | Yeniden dene | `JsonException` |
 | `not_installed`, `no_mentor` | Program yok ya da giriş yapılmamış | Hiçbir şey | Mentor bağla | `Win32Exception` (program yok) |
+| `sign_out_failed` | Program çıkış yapamadı | Çıkıştan sonra durum yeniden sorulur | Yeniden dene, hesap bağlı kalır | `Process.ExitCode != 0` |
 | `failed` | Tanınmayan hata | Hiçbir şey | Yeniden dene | `catch (Exception)` |
 
 Öteki mentora **kendiliğinden geçilmez**: metin başka bir şirkete gider. Düğmenin üstünde bu yazar, kararı kullanıcı verir.
