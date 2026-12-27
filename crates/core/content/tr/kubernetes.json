@@ -125,7 +125,7 @@
     "Sorunda önceki imaja geri dönülür; veritabanı değişikliği geriye uyumludur"
    ],
    "explain": "\"Bir kez derle, her yere aynısını taşı\" ana fikirdir. Her ortam için yeniden derlersen test ettiğin şey ile yayınladığın şey aynı olmaz.",
-   "mentor": "Elinde hazır bir örnek var: bu uygulamanın deposundaki .github/workflows klasörü testleri çalıştırıp Mac sürümünü üretiyor. Açıp satır satır okursan bu soruya kendi projenden cevap verirsin."
+   "mentor": "Elinde hazır bir örnek var: bu uygulamanın deposundaki .github/workflows klasörü testleri çalıştırıp Mac ve Windows sürümlerini üretiyor. Açıp satır satır okursan bu soruya kendi projenden cevap verirsin."
   }
  ]
 }

@@ -1,0 +1,53 @@
+# Her push'ta kodun sağlam olduğunu denetler.
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Aynı dala yeni push gelirse eskisini durdur; dakika boşa gitmesin.
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      # Tauri, Linux'ta sistemin web görünümünü (WebKitGTK) kullanır.
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev
+      - run: rustup update stable --no-self-update
+      - uses: Swatinem/rust-cache@v2
+      # Kabuk, derlenirken arayüzün dist klasörünü arar; test için boş olması yeter.
+      - run: mkdir -p dist
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+
+  licenses:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check licenses

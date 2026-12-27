@@ -1,0 +1,648 @@
+/*
+ * Görünüm fikri: sınav kâğıdı lacivert, mentorun kalemi pembe.
+ * Pembe yalnızca mentorun sözünde kullanılır; başka hiçbir yerde kullanılmaz ki göz onu tanısın.
+ *
+ * Renkler değişken olarak tanımlıdır. Koyu tema yalnızca bu değişkenleri değiştirir.
+ */
+:root {
+  color-scheme: light;
+  --paper: #ecedf4;
+  --sheet: #f9f9fd;
+  --ink: #1f2148;
+  --ink-soft: #565a7e;
+  --line: #c9cce0;
+  --mentor: #a81f62;
+  --right: #17694c;
+  --right-tint: #d9ede4;
+  --wrong: #b3261e;
+  --wrong-tint: #f6dedd;
+  --guess: #e0a100;
+  --on-ink: #f9f9fd;
+}
+
+/* Koyu renkler iki durumda geçerli: kullanıcı seçtiyse ya da sistemi izliyor ve sistem koyuysa. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #191b33;
+  --sheet: #23264a;
+  --ink: #e7e8f6;
+  --ink-soft: #a9adcf;
+  --line: #3d416e;
+  --mentor: #ff93c0;
+  --right: #74d6ac;
+  --right-tint: #1f4144;
+  --wrong: #ff8f66;
+  --wrong-tint: #4b2d33;
+  --guess: #f0bd45;
+  --on-ink: #191b33;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --paper: #191b33;
+    --sheet: #23264a;
+    --ink: #e7e8f6;
+    --ink-soft: #a9adcf;
+    --line: #3d416e;
+    --mentor: #ff93c0;
+    --right: #74d6ac;
+    --right-tint: #1f4144;
+    --wrong: #ff8f66;
+    --wrong-tint: #4b2d33;
+    --guess: #f0bd45;
+    --on-ink: #191b33;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1.0625rem/1.55 "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+fieldset,
+pre {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+h1,
+h2,
+.brand {
+  font-family: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  text-wrap: balance;
+}
+h1 {
+  font-size: 2rem;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+h3 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+pre {
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
+  background: var(--sheet);
+  border-left: 3px solid var(--line);
+  font: 400 0.9rem/1.6 "JetBrains Mono Variable", monospace;
+  tab-size: 4;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+.muted {
+  color: var(--ink-soft);
+}
+.good {
+  color: var(--right);
+}
+.bad,
+.error {
+  color: var(--wrong);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+.spread {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Düğmeler: dolu olan ekranda tektir ve ana işi yapar. */
+button,
+.file {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.primary,
+.secondary,
+.guess {
+  min-height: 2.75rem;
+  padding: 0.4rem 1.35rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.5rem;
+  background: transparent;
+  font-weight: 650;
+}
+.primary {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.guess {
+  border-color: var(--guess);
+}
+.quiet {
+  padding: 0.35rem 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+.quiet:hover {
+  text-decoration-color: currentColor;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+:focus-visible,
+.options label:has(:focus-visible),
+.choice label:has(:focus-visible) span,
+.file:focus-within {
+  outline: 3px solid var(--guess);
+  outline-offset: 2px;
+}
+textarea,
+input[type="text"] {
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--sheet);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+.file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* Ana ekranların iskeleti */
+.shell {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  min-height: 100vh;
+}
+.nav {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 2.25rem 0 0 2rem;
+}
+.brand {
+  margin-bottom: 1.5rem;
+  font-size: 1.2rem;
+  font-weight: 750;
+}
+.tab {
+  padding: 0.35rem 0 0.35rem 0.8rem;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: none;
+  text-align: left;
+  color: var(--ink-soft);
+}
+.tab:hover {
+  color: var(--ink);
+}
+.tab[aria-current] {
+  border-left-color: var(--ink);
+  color: var(--ink);
+  font-weight: 650;
+}
+.page,
+.quiz {
+  max-width: 44rem;
+  padding: 2.25rem 2.5rem 5rem;
+}
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.page section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-top: 1.75rem;
+}
+.page section > ul {
+  width: 100%;
+}
+
+/* Bugün */
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+}
+.hero h1 {
+  max-width: 17em;
+  font-size: 2.5rem;
+  line-height: 1.1;
+}
+.plain-list li {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.week ol {
+  display: flex;
+  gap: 0.4rem;
+}
+.week li {
+  width: 3.2rem;
+  padding-top: 0.35rem;
+  border-top: 6px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+.week li.active {
+  border-top-color: var(--right);
+  color: var(--ink);
+}
+.traps li,
+.learned li {
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--line);
+}
+summary {
+  cursor: pointer;
+}
+
+/* Konular ve işler */
+.rows > li {
+  display: flex;
+  align-items: baseline;
+  gap: 1.5rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.rows h2 {
+  font-size: 1.1rem;
+}
+.score {
+  width: 9rem;
+}
+.score.good,
+.score.bad {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 650;
+}
+.bar {
+  height: 6px;
+  background: var(--line);
+}
+.bar span {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+.adding[open] {
+  width: 100%;
+}
+.adding > :not(summary) {
+  margin-top: 0.75rem;
+}
+.adding label[for] {
+  display: block;
+}
+.rows details p {
+  margin-top: 0.4rem;
+}
+.rows summary span {
+  display: block;
+}
+.rows summary .job-name {
+  display: inline;
+  font-weight: 650;
+}
+
+/* Ayarlar */
+.choice legend,
+.page label[for] {
+  padding: 0;
+  margin-bottom: 0.4rem;
+  font-weight: 650;
+}
+.choice > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.choice input {
+  position: absolute;
+  opacity: 0;
+}
+.choice span {
+  display: block;
+  padding: 0.4rem 1rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.choice :checked + span {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.statuses > div {
+  display: flex;
+  gap: 1rem;
+}
+.statuses dt {
+  width: 6rem;
+}
+.page pre {
+  max-width: 100%;
+}
+
+/* Quiz */
+.quiz {
+  margin: 0 auto;
+}
+.quiz main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.1rem;
+}
+main.quiz {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+.quiz main > pre {
+  align-self: stretch;
+}
+.quiz-top {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  margin-bottom: 2.25rem;
+}
+.progress {
+  display: flex;
+  flex: 1;
+  gap: 0.35rem;
+}
+.progress li {
+  flex: 1;
+  height: 6px;
+  background: var(--line);
+}
+.progress .current {
+  background: var(--ink);
+}
+.progress .right {
+  background: var(--right);
+}
+.progress .wrong {
+  background: var(--wrong);
+}
+.question {
+  font-size: 1.6rem;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+.options {
+  align-self: stretch;
+  display: grid;
+  gap: 0.5rem;
+}
+.options label,
+.options button {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--sheet);
+  text-align: left;
+  cursor: pointer;
+}
+.options input {
+  position: absolute;
+  opacity: 0;
+}
+.options .key {
+  flex: none;
+  width: 1.1em;
+  color: var(--ink-soft);
+  font-weight: 650;
+}
+.options label:has(:not(:disabled)):hover,
+.options button:hover {
+  border-color: var(--ink-soft);
+}
+.options label:has(:checked),
+.options button[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.options label:has(:disabled) {
+  cursor: default;
+}
+.options .right label {
+  border-color: var(--right);
+  background: var(--right-tint);
+  box-shadow: none;
+}
+.options .wrong label {
+  border-color: var(--wrong);
+  background: var(--wrong-tint);
+  box-shadow: none;
+}
+
+/* Mentorun kalemi: soruya sonradan eklenmiş, soldan çizgili not. */
+.annotation,
+.mentor-line {
+  color: var(--mentor);
+}
+.annotation {
+  padding-left: 0.9rem;
+  border-left: 2px solid currentColor;
+  white-space: pre-line;
+}
+.traps .annotation,
+.learned .annotation {
+  margin-top: 0.5rem;
+}
+.reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 0.35s ease-out;
+}
+.reveal > * {
+  overflow: hidden;
+  margin-left: 1.05rem;
+}
+.reveal.open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  padding: 0.45rem 0 0.35rem;
+}
+
+.steps {
+  align-self: stretch;
+  counter-reset: step;
+}
+.steps li {
+  counter-increment: step;
+  display: flex;
+  gap: 0.9rem;
+  padding: 0.55rem 0 0.55rem 0.8rem;
+  border-left: 4px solid var(--right);
+}
+.steps li.wrong {
+  border-left-color: var(--wrong);
+}
+.steps li::before {
+  content: counter(step);
+  flex: none;
+  width: 0.8em;
+  font-weight: 650;
+}
+.points {
+  display: grid;
+  gap: 0.5rem;
+}
+.points legend {
+  margin-bottom: 0.6rem;
+  font-weight: 650;
+}
+.points label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+}
+.points input {
+  accent-color: var(--right);
+}
+
+.explanation {
+  align-self: stretch;
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+  margin-top: 0.75rem;
+}
+.explanation h2 {
+  margin-bottom: 0.3rem;
+}
+.mentor-note {
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--mentor);
+  color: var(--mentor);
+}
+/* Açıklama uzunsa "Sonraki" ekranın altında kalsın, aramak gerekmesin. */
+.next {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  padding: 0.75rem 0;
+  background: var(--paper);
+}
+.videos h3 {
+  margin-bottom: 0.2rem;
+}
+.ask {
+  width: 100%;
+  display: grid;
+  gap: 1rem;
+}
+.ask form {
+  flex-wrap: nowrap;
+}
+.ask form button {
+  flex: none;
+}
+.asked {
+  margin-bottom: 0.4rem;
+  font-weight: 650;
+}
+
+@media (max-width: 47rem) {
+  .shell {
+    display: block;
+  }
+  .nav {
+    position: static;
+    flex-flow: row wrap;
+    gap: 0.25rem 1rem;
+    padding: 1.25rem 1.5rem 0;
+  }
+  .brand {
+    width: 100%;
+    margin-bottom: 0.25rem;
+  }
+  .tab {
+    padding: 0.25rem 0;
+    border-left: 0;
+    border-bottom: 3px solid transparent;
+  }
+  .tab[aria-current] {
+    border-bottom-color: var(--ink);
+  }
+  .page,
+  .quiz {
+    padding: 1.5rem 1.5rem 4rem;
+  }
+  .hero h1 {
+    font-size: 2rem;
+  }
+  .rows > li {
+    flex-wrap: wrap;
+    gap: 0.4rem 1.5rem;
+  }
+  .rows .grow {
+    flex-basis: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    transition: none;
+  }
+}

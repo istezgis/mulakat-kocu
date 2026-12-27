@@ -5,6 +5,10 @@
 //!
 //! Okuma sırası: `model` → `grading` → `schedule` → `mastery` → `session` → `store` → bu dosya.
 
+/// Uygulamanın değişmeyen kimliği. Görünen ad değişse de kayıtların yeri değişmesin diye ayrı.
+/// `src-tauri/tauri.conf.json` içindeki `identifier` ile aynı olmalıdır; bunu bir test denetler.
+pub const APP_ID: &str = "com.istezgis.interviewcoach";
+
 pub mod content;
 pub mod error;
 pub mod grading;
@@ -161,6 +165,12 @@ impl Coach {
         self.store.add_job(job)
     }
 
+    pub fn remove_job(&mut self, company: &str, role: &str) -> Result<()> {
+        let mut jobs = self.store.jobs()?;
+        jobs.retain(|job| job.company != company || job.role != role);
+        self.store.replace_jobs(&jobs)
+    }
+
     fn check_job(&self, job: &Job) -> Result<()> {
         match job.topics.iter().find(|topic| !self.bank.has_topic(topic)) {
             None => Ok(()),
@@ -194,6 +204,14 @@ impl Coach {
             self.bank.questions.retain(|question| question.id != id);
         }
         Ok(removed)
+    }
+
+    /// İlk açılışta bilgisayarın dilini kullanır; kullanıcı dil seçtiyse ona dokunmaz.
+    pub fn use_system_lang(&mut self, lang: Lang) -> Result<()> {
+        if self.store.setting("lang")?.is_none() {
+            self.save_settings(&Settings { lang, ..self.settings()? })?;
+        }
+        Ok(())
     }
 
     pub fn settings(&self) -> Result<Settings> {

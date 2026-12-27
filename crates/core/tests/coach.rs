@@ -221,6 +221,10 @@ fn jobs_are_imported_all_or_nothing() {
         Job { company: "C".into(), role: "Lead".into(), from_posting: false, topics: vec!["agents".into()] };
     coach.add_job(&job).unwrap();
     assert_eq!(coach.overview(NOW).unwrap().jobs.len(), 2);
+
+    coach.remove_job("A", "Dev").unwrap();
+    let left = coach.overview(NOW).unwrap().jobs;
+    assert_eq!((left.len(), left[0].job.company.as_str()), (1, "C"));
 }
 
 #[test]
@@ -279,4 +283,13 @@ fn everything_survives_a_restart() {
     assert_eq!(reopened.settings().unwrap(), settings);
     let overview = reopened.overview(NOW).unwrap();
     assert_eq!((overview.answered, overview.streak), (1, 1));
+}
+
+#[test]
+fn system_language_is_used_only_until_the_user_chooses() {
+    let mut coach = coach();
+    coach.use_system_lang(Lang::En).unwrap();
+    assert_eq!(coach.settings().unwrap().lang, Lang::En);
+    coach.use_system_lang(Lang::Tr).unwrap();
+    assert_eq!(coach.settings().unwrap().lang, Lang::En);
 }
