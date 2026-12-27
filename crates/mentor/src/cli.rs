@@ -7,21 +7,26 @@ use std::env;
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::OnceLock;
+use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Error, Model, Result, Web};
+use crate::{Cancel, Error, Model, Result, Web};
 
 /// Soru üretmek dakikalar sürebilir: model arama yapıyor ve düşünüyor.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(6 * 60);
 const STATUS_TIMEOUT: Duration = Duration::from_secs(20);
+/// Program kapandıktan sonra borusunda kalan son çıktıyı bekleme süresi.
+const LAST_OUTPUT: Duration = Duration::from_secs(2);
+/// Süreç bekleyen döngülerin iki bakış arasındaki molası.
+pub(crate) const TICK: Duration = Duration::from_millis(50);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Provider {
     Claude,
@@ -65,13 +70,14 @@ pub struct Cli {
     program: PathBuf,
     /// Programa verilecek PATH. npm ile kurulan sürümler `node`u buradan bulur.
     path: OsString,
+    cancel: Cancel,
 }
 
 /// Bütün mentorların durumunu sorar.
 pub fn statuses() -> Vec<Status> {
     Provider::ALL
         .into_iter()
-        .map(|provider| match Cli::find(provider, search_path()) {
+        .map(|provider| match Cli::find(provider, &search_path()) {
             Some(cli) => cli.status(),
             None => Status { provider, installed: false, signed_in: false, method: None },
         })
@@ -83,7 +89,7 @@ pub fn choose(preference: &str) -> Result<Cli> {
     Provider::ALL
         .into_iter()
         .filter(|provider| preference == "auto" || preference == provider.id())
-        .filter_map(|provider| Cli::find(provider, search_path()))
+        .filter_map(|provider| Cli::find(provider, &search_path()))
         .find(|cli| cli.status().signed_in)
         .ok_or(Error::NoMentor)
 }
@@ -98,7 +104,18 @@ impl Cli {
                 endings.iter().map(move |end| folder.join(format!("{}{end}", provider.program())))
             })
             .find(|file| file.is_file())
-            .map(|program| Self { provider, program, path: path.clone() })
+            .map(|program| {
+                // Programın kendi klasörü öne alınır: nvm ile kurulan sürüm, yanındaki `node`u bulsun.
+                let own = program.parent().map(Path::to_path_buf);
+                let folders = own.into_iter().chain(env::split_paths(path));
+                let path = env::join_paths(folders).unwrap_or_else(|_| path.clone());
+                Self { provider, program, path, cancel: Cancel::default() }
+            })
+    }
+
+    /// İşaret `true` olunca çalışan süreç durdurulur ve [`Error::Cancelled`] döner.
+    pub fn with_cancel(self, cancel: Cancel) -> Self {
+        Self { cancel, ..self }
     }
 
     pub fn status(&self) -> Status {
@@ -108,7 +125,7 @@ impl Cli {
         };
         let mut command = self.command();
         command.args(args);
-        let (signed_in, method) = match run(command, "", STATUS_TIMEOUT) {
+        let (signed_in, method) = match run(command, "", STATUS_TIMEOUT, &self.cancel) {
             Ok(output) => match self.provider {
                 Provider::Claude => claude_status(&output.stdout),
                 Provider::Chatgpt => {
@@ -120,6 +137,17 @@ impl Cli {
             Err(_) => (false, None),
         };
         Status { provider: self.provider, installed: true, signed_in, method }
+    }
+
+    /// Programın kendi giriş komutu. Tarayıcıyı da o açar, oturumu da o saklar.
+    pub(crate) fn login(&self) -> Command {
+        let args: &[&str] = match self.provider {
+            Provider::Claude => &["auth", "login"],
+            Provider::Chatgpt => &["login"],
+        };
+        let mut command = self.command();
+        command.args(args);
+        command
     }
 
     fn command(&self) -> Command {
@@ -153,7 +181,7 @@ impl Cli {
             command.arg("--json-schema").arg(schema.to_string());
         }
 
-        let output = run(command, &prompt, ANSWER_TIMEOUT)?;
+        let output = run(command, &prompt, ANSWER_TIMEOUT, &self.cancel)?;
         let reply: Value = serde_json::from_str(&output.stdout).map_err(|_| output.failure())?;
         if reply["is_error"] == true || !output.success {
             return Err(Error::Failed(reply["result"].as_str().unwrap_or("bilinmeyen hata").to_string()));
@@ -180,7 +208,7 @@ impl Cli {
             .arg(&reply_file)
             // Tek başına tire: istemi stdin'den oku.
             .arg("-");
-        let output = run(command, prompt, ANSWER_TIMEOUT)?;
+        let output = run(command, prompt, ANSWER_TIMEOUT, &self.cancel)?;
         if !output.success {
             return Err(output.failure());
         }
@@ -225,10 +253,10 @@ fn last_line(text: &str) -> String {
     text.lines().rev().map(str::trim).find(|line| !line.is_empty()).unwrap_or_default().to_string()
 }
 
-struct Output {
-    success: bool,
-    stdout: String,
-    stderr: String,
+pub(crate) struct Output {
+    pub success: bool,
+    pub stdout: String,
+    pub stderr: String,
 }
 
 impl Output {
@@ -238,50 +266,136 @@ impl Output {
     }
 }
 
-/// Programı çalıştırır, `input`u stdin'e yazar ve süre dolarsa durdurur.
-fn run(mut command: Command, input: &str, timeout: Duration) -> Result<Output> {
-    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    hide_console(&mut command);
-    let mut child = command.spawn()?;
+/// Programı çalıştırır, `input`u stdin'e yazar; süre dolarsa ya da iş iptal edilirse durdurur.
+pub(crate) fn run(command: Command, input: &str, timeout: Duration, cancel: &Cancel) -> Result<Output> {
+    let mut command = command;
+    own_group(&mut command);
+    finish(Running::start(command)?, input, timeout, cancel)
+}
 
-    // stdout ve stderr ayrı iş parçacıklarında okunur. Okumasaydık boru dolduğunda program
-    // bizi, biz de programı bekler, ikisi de kilitlenirdi.
-    let stdout = read_all(child.stdout.take());
-    let stderr = read_all(child.stderr.take());
-    if let Some(mut stdin) = child.stdin.take() {
-        // Program girdiyi okumadan kapandıysa hata buradan değil, çıkış kodundan anlaşılır.
-        let _ = stdin.write_all(input.as_bytes());
+fn finish(mut running: Running, input: &str, timeout: Duration, cancel: &Cancel) -> Result<Output> {
+    if let Some(mut stdin) = running.stdin.take() {
+        // Ayrı iş parçacığında: program girdiyi okumazsa yazma işi takılır, iptal ve süre işlemezdi.
+        // Program erken kapandıysa hata buradan değil, çıkış kodundan anlaşılır.
+        let input = input.as_bytes().to_vec();
+        thread::spawn(move || stdin.write_all(&input));
     }
-
     let started = Instant::now();
     let status = loop {
-        if let Some(status) = child.try_wait()? {
+        if let Some(status) = running.exited()? {
             break status;
         }
+        // `?` ile çıkınca `running` düşer ve süreci durdurur (C#'taki `using` + `Dispose`).
+        if cancel.load(Ordering::Relaxed) {
+            return Err(Error::Cancelled);
+        }
         if started.elapsed() > timeout {
-            stop(&mut child);
             return Err(Error::Timeout(timeout.as_secs()));
         }
-        thread::sleep(Duration::from_millis(50));
+        thread::sleep(TICK);
     };
-    Ok(Output {
-        success: status.success(),
-        stdout: stdout.join().unwrap_or_default(),
-        stderr: stderr.join().unwrap_or_default(),
-    })
+    running.wait_for_output();
+    Ok(Output { success: status.success(), stdout: running.stdout.text(), stderr: running.stderr.text() })
 }
 
-fn read_all(source: Option<impl Read + Send + 'static>) -> thread::JoinHandle<String> {
-    thread::spawn(move || {
-        let mut bytes = Vec::new();
-        if let Some(mut source) = source {
-            let _ = source.read_to_end(&mut bytes);
+/// Çalışan süreç. Bitmeden düşürülürse alt süreçleriyle birlikte durdurulur; hiçbir hata yolu
+/// arkada açık bir program bırakmaz.
+pub(crate) struct Running {
+    child: Child,
+    exited: bool,
+    /// Açık tutulduğu sürece program girdinin bittiğini sanmaz.
+    pub stdin: Option<ChildStdin>,
+    pub stdout: Pipe,
+    pub stderr: Pipe,
+}
+
+impl Running {
+    pub fn start(mut command: Command) -> Result<Self> {
+        command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        hide_console(&mut command);
+        let mut child = command.spawn()?;
+        // stdout ve stderr ayrı iş parçacıklarında okunur. Okumasaydık boru dolduğunda program
+        // bizi, biz de programı bekler, ikisi de kilitlenirdi.
+        let stdout = Pipe::read(child.stdout.take());
+        let stderr = Pipe::read(child.stderr.take());
+        Ok(Self { stdin: child.stdin.take(), child, exited: false, stdout, stderr })
+    }
+
+    pub fn exited(&mut self) -> Result<Option<ExitStatus>> {
+        let status = self.child.try_wait()?;
+        self.exited = status.is_some();
+        Ok(status)
+    }
+
+    /// Borular kapanana kadar bekler, ama sınırlı: programın açtığı başka bir süreç boruyu
+    /// devralıp açık tutabilir.
+    pub fn wait_for_output(&self) {
+        let started = Instant::now();
+        while !(self.stdout.closed() && self.stderr.closed()) && started.elapsed() < LAST_OUTPUT {
+            thread::sleep(Duration::from_millis(5));
         }
-        String::from_utf8_lossy(&bytes).into_owned()
-    })
+    }
 }
 
-fn stop(child: &mut std::process::Child) {
+impl Drop for Running {
+    fn drop(&mut self) {
+        if !self.exited {
+            stop(&mut self.child);
+        }
+    }
+}
+
+/// Bir borudan o ana kadar okunanlar. Satır sonu beklemez: giriş programı kod isterken satırı
+/// bitirmeden durur.
+pub(crate) struct Pipe {
+    bytes: Arc<Mutex<Vec<u8>>>,
+    reader: thread::JoinHandle<()>,
+}
+
+impl Pipe {
+    fn read(source: Option<impl Read + Send + 'static>) -> Self {
+        let bytes = Arc::new(Mutex::new(Vec::new()));
+        let shared = bytes.clone();
+        let reader = thread::spawn(move || {
+            let Some(mut source) = source else { return };
+            let mut chunk = [0; 4096];
+            while let Ok(count @ 1..) = source.read(&mut chunk) {
+                shared.lock().unwrap_or_else(PoisonError::into_inner).extend_from_slice(&chunk[..count]);
+            }
+        });
+        Self { bytes, reader }
+    }
+
+    pub fn text(&self) -> String {
+        let bytes = self.bytes.lock().unwrap_or_else(PoisonError::into_inner);
+        String::from_utf8_lossy(&bytes).into_owned()
+    }
+
+    fn closed(&self) -> bool {
+        self.reader.is_finished()
+    }
+}
+
+/// Süreci kendi grubuna koyar; `stop` böylece onun açtığı süreçleri de kapatabilir.
+pub(crate) fn own_group(command: &mut Command) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    #[cfg(not(unix))]
+    let _ = command;
+}
+
+fn stop(child: &mut Child) {
+    // npm sürümü bir kabuk ya da node başlatır; yalnızca ilkini kapatmak ötekileri açık bırakır.
+    // Eksi işareti "bu numaralı grubun tamamı" demektir. Grup yoksa komut zararsızca başarısız olur.
+    #[cfg(unix)]
+    {
+        let mut kill = Command::new("/bin/kill");
+        kill.args(["-KILL", "--", &format!("-{}", child.id())]).stdout(Stdio::null()).stderr(Stdio::null());
+        let _ = kill.status();
+    }
     // Windows'ta `.cmd` aslında cmd.exe'dir; yalnızca onu kapatmak altındaki node'u açık bırakır.
     #[cfg(windows)]
     {
@@ -305,25 +419,49 @@ fn hide_console(command: &mut Command) {
 #[cfg(not(windows))]
 fn hide_console(_: &mut Command) {}
 
-/// Programların aranacağı klasörler. Bir kez hesaplanır, sonra hatırlanır (C#'taki `Lazy<T>`).
-fn search_path() -> &'static OsString {
-    static PATH: OnceLock<OsString> = OnceLock::new();
-    PATH.get_or_init(|| {
-        let own = env::var_os("PATH").unwrap_or_default();
-        let mut folders: Vec<PathBuf> = env::split_paths(&own).collect();
-        // Mac'te Finder'dan açılan uygulama terminaldeki PATH'i görmez; kabuğa sorarız.
-        if let Some(shell_path) = login_shell_path() {
-            folders.extend(env::split_paths(&shell_path));
-        }
-        if let Some(home) = env::home_dir() {
-            folders
-                .extend([".local/bin", ".claude/local", ".npm-global/bin", ".bun/bin"].map(|f| home.join(f)));
-        }
+/// Programların aranacağı klasörler.
+///
+/// Kabuğa sormak yavaştır, o yüzden yalnızca o kısım bir kez yapılıp hatırlanır (C#'taki `Lazy<T>`).
+/// Geri kalanı her seferinde hesaplanır: uygulama açıkken kurulan program da bulunsun.
+pub(crate) fn search_path() -> OsString {
+    static SHELL_PATH: OnceLock<Option<String>> = OnceLock::new();
+    let own = env::var_os("PATH").unwrap_or_default();
+    let mut folders: Vec<PathBuf> = env::split_paths(&own).collect();
+    // Mac'te Finder'dan açılan uygulama terminaldeki PATH'i görmez; kabuğa sorarız.
+    if let Some(shell_path) = SHELL_PATH.get_or_init(login_shell_path) {
+        folders.extend(env::split_paths(shell_path));
+    }
+    if let Some(home) = env::home_dir() {
+        // Resmî kurulumlar Mac'te ikisini de `.local/bin` içine bırakır.
+        folders.extend([".local/bin", ".claude/local", ".npm-global/bin", ".bun/bin"].map(|f| home.join(f)));
         if cfg!(unix) {
             folders.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
+            folders.extend(nvm_folders(&home.join(".nvm/versions/node")));
         }
-        env::join_paths(folders).unwrap_or(own)
-    })
+    }
+    // Windows'ta Codex'in resmî kurulum yeri. Açık uygulama, kurulumun PATH'e eklediğini görmez.
+    if cfg!(windows)
+        && let Some(local) = env::var_os("LOCALAPPDATA")
+    {
+        folders.push(PathBuf::from(local).join(r"Programs\OpenAI\Codex\bin"));
+    }
+    env::join_paths(folders).unwrap_or(own)
+}
+
+/// nvm her Node sürümünü ayrı klasöre kurar (`v22.3.0/bin`). Yeni sürüm önce denenir.
+fn nvm_folders(root: &Path) -> Vec<PathBuf> {
+    // Sayı olarak karşılaştırılır; metin olarak "v9", "v22"den büyük çıkardı.
+    let version = |name: &str| -> Option<Vec<u32>> {
+        name.strip_prefix('v')?.split('.').map(|part| part.parse().ok()).collect()
+    };
+    let mut found: Vec<_> = std::fs::read_dir(root)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| Some((version(entry.file_name().to_str()?)?, entry.path().join("bin"))))
+        .collect();
+    found.sort_by(|a, b| b.cmp(a));
+    found.into_iter().map(|(_, folder)| folder).collect()
 }
 
 #[cfg(unix)]
@@ -331,7 +469,9 @@ fn login_shell_path() -> Option<String> {
     let mut command = Command::new(env::var_os("SHELL")?);
     // İşaretler, kabuk açılırken ekrana yazılan başka metinleri ayıklamak için.
     command.args(["-ilc", r#"printf '<<<%s>>>' "$PATH""#]);
-    let output = run(command, "", Duration::from_secs(8)).ok()?;
+    // Kendi grubuna konmaz: etkileşimli kabuk, arka plan grubunda terminali bekleyip durabilir.
+    let running = Running::start(command).ok()?;
+    let output = finish(running, "", Duration::from_secs(8), &Cancel::default()).ok()?;
     let (_, rest) = output.stdout.split_once("<<<")?;
     Some(rest.split_once(">>>")?.0.to_string())
 }
@@ -361,12 +501,40 @@ mod tests {
     }
 
     #[test]
+    fn newer_node_versions_come_first() {
+        let root = tempfile::tempdir().unwrap();
+        for name in ["v9.11.2", "v22.3.0", "v22.12.1", "system"] {
+            std::fs::create_dir(root.path().join(name)).unwrap();
+        }
+        let expected = ["v22.12.1", "v22.3.0", "v9.11.2"].map(|name| root.path().join(name).join("bin"));
+        assert_eq!(nvm_folders(root.path()), expected);
+        assert!(nvm_folders(&root.path().join("yok")).is_empty());
+    }
+
+    #[test]
     #[cfg(unix)]
     fn a_stuck_program_is_stopped() {
         let mut command = Command::new("sleep");
         command.arg("30");
         let started = Instant::now();
-        assert!(matches!(run(command, "", Duration::from_millis(200)), Err(Error::Timeout(_))));
+        let result = run(command, "", Duration::from_millis(200), &Cancel::default());
+        assert!(matches!(result, Err(Error::Timeout(_))));
         assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn cancelling_works_even_while_the_program_ignores_its_input() {
+        let mut command = Command::new("sleep");
+        command.arg("30");
+        let cancel = Cancel::default();
+        let other = cancel.clone();
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(200));
+            other.store(true, Ordering::Relaxed);
+        });
+        // Borunun alabileceğinden uzun girdi: yazma işi takılır.
+        let result = run(command, &"x".repeat(1_000_000), Duration::from_secs(20), &cancel);
+        assert!(matches!(result, Err(Error::Cancelled)));
     }
 }

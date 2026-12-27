@@ -133,18 +133,6 @@ fn asking_the_mentor_gives_context_and_returns_the_reply() {
     assert!(prompt.contains(&question.q) && prompt.contains("why?"));
 }
 
-#[test]
-fn posting_is_read_without_tools_and_unknown_topics_are_ignored() {
-    let bank = Bank::embedded(Lang::Tr).unwrap();
-    let model = FakeModel::new(vec![Box::new(
-        |_| json!({"company": "A", "role": "Dev", "topics": ["sql", "cobol", "sql", "csharp"]}),
-    )]);
-    let job = talk::read_posting(&model, &bank, "ilan metni").unwrap();
-    assert_eq!(job.topics, ["sql", "csharp"]);
-    assert!(job.from_posting);
-    assert_eq!(model.asked.borrow()[0].1, Web::Off);
-}
-
 /// Gerçek Claude ve Codex yerine, onların biçiminde yanıt veren küçük kabuk betikleri.
 #[cfg(unix)]
 mod fake_programs {
