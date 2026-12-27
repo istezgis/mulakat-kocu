@@ -70,5 +70,7 @@ jobs:
       - name: Yayınla
         run: |
           tag="v$(jq -r .version package.json)"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "TUTOD $tag" --target "$GITHUB_SHA" --notes "Mac: .dmg, Windows: .exe"
-          find files -type f -print0 | xargs -0 gh release upload "$tag" --clobber
+          # Aynı sürüm yeniden üretildiyse eskisini, etiketiyle birlikte yenisiyle değiştir.
+          gh release delete "$tag" --cleanup-tag --yes || true
+          gh release create "$tag" --title "TUTOD $tag" --target "$GITHUB_SHA" --notes "Mac: .dmg, Windows: .exe"
+          find files -type f -print0 | xargs -0 gh release upload "$tag"
