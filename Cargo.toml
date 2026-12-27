@@ -23,3 +23,8 @@ thiserror = "2"
 [profile.release]
 lto = "thin"
 strip = true
+
+# Derlemede çalışan makro kütüphaneleri kırpılmasın: macOS 27 kırpılmış olanı yüklemiyor
+# ("mis-aligned LINKEDIT string pool") ve derleme "can't find crate" ile düşüyor.
+[profile.release.build-override]
+strip = false
