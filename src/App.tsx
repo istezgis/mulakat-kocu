@@ -1,7 +1,7 @@
 /** Ana iskelet: hangi ekran açık, hangi veri yüklü, masada hangi tur duruyor. */
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type NewExercise, type Provider, type Scope, type Settings, type Writing } from "./api";
+import { api, type LevelChoice, type NewExercise, type Provider, type Scope, type Settings, type Writing } from "./api";
 import { ErrorNote } from "./ErrorNote";
 import { Boundary } from "./Boundary";
 import { ExerciseProvider } from "./exercise/ExerciseContext";
@@ -147,6 +147,11 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
     void round.start(scope, name);
     go("today");
   };
+  const setLevel = async (level: LevelChoice, topic?: string) => {
+    if (topic) await api.setTopicLevel(topic, level);
+    else await onSave({ ...settings, level });
+    void refresh();
+  };
   const openExercise = (made: Pick<NewExercise, "id" | "title">) => start({ mode: "exercise", id: made.id }, made.title);
   const exerciseReady = (made: NewExercise) => {
     void refresh();
@@ -177,6 +182,8 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
             round={round}
             writing={writing}
             active={tab === "today"}
+            level={settings.level}
+            onLevel={setLevel}
             onStart={start}
             onRefresh={() => void refresh()}
             onTopics={() => go("topics")}
@@ -199,7 +206,7 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
           />
         );
       case "cases":
-        return <Cases jobs={data.overview.jobs} job={caseJob} onJob={setCaseJob} onChange={refresh} />;
+        return <Cases jobs={data.overview.jobs} job={caseJob} level={settings.level} onJob={setCaseJob} onChange={refresh} />;
       case "score":
         return (
           <Score
@@ -220,7 +227,7 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
   const kept = KEPT.filter((name) => visited.includes(name));
 
   return (
-    <ExerciseProvider onReady={exerciseReady} onOpen={openExercise}>
+    <ExerciseProvider level={settings.level} onReady={exerciseReady} onOpen={openExercise}>
       <div className="shell">
         <TopBar tab={tab} onGo={go} />
         <main className="content">

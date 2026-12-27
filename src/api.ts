@@ -11,6 +11,10 @@ export type Lang = "tr" | "en";
 export type Theme = "system" | "light" | "dark";
 export type MentorChoice = "auto" | "claude" | "chatgpt" | "off";
 export type Outcome = "solid" | "lucky" | "wrong" | "overconfident";
+/** Seviyelerin tanımı crates/core/src/level.rs içinde. */
+export type Level = "easy" | "medium" | "hard";
+/** "auto": seviyeyi konunun durumu belirler. */
+export type LevelChoice = "auto" | Level;
 export type Reason = "due" | "weak" | "new" | "past" | "exercise";
 
 export type Scope = { mode: "daily" } | { mode: "weak" } | { mode: "topics"; ids: string[] }
@@ -30,6 +34,10 @@ export type Question = {
   author: string | null;
   /** Bu soruya verilen son yanıt; `at` Unix saniyesi. */
   last: { at: number; outcome: Outcome } | null;
+  /** null: seviyesi bilinmiyor (eski mentor sorusu). */
+  level: Level | null;
+  /** İstenen seviyede yeni soru kalmadığı için en yakını geldiyse, istenen seviye. */
+  wanted: Level | null;
 };
 
 export type Answer =
@@ -60,6 +68,10 @@ export type Topic = {
   seen: number;
   total: number;
   jobs: number;
+  /** Bu konuda sorulan seviye. */
+  level: Level;
+  /** Konuya özel seçim; null genel seçimi izler. */
+  own_level: LevelChoice | null;
   /** Kullanıcının açtığı konu; yalnızca bunlar silinebilir. */
   own: boolean;
 };
@@ -88,7 +100,14 @@ export type Overview = {
   jobs: Job[];
 };
 
-export type Settings = { lang: Lang; theme: Theme; mentor: MentorChoice; profile: string; setup_done: boolean };
+export type Settings = {
+  lang: Lang;
+  theme: Theme;
+  mentor: MentorChoice;
+  profile: string;
+  setup_done: boolean;
+  level: LevelChoice;
+};
 
 export type MentorStatus = {
   provider: "claude" | "chatgpt";
@@ -105,7 +124,6 @@ export type Writing =
 /** `found_by`: konuları kim buldu. "words" yalnızca kelime eşleşmesidir, ekranda öyle yazılır. */
 export type ReadJobs = { jobs: JobDraft[]; found_by: "mentor" | "words" | "list" };
 
-export type Level = "easy" | "medium" | "hard";
 export type NewExercise = {
   id: number;
   title: string;
@@ -114,6 +132,8 @@ export type NewExercise = {
   passed: number;
   /** "ready": mentor bağlı değildi, hazır sorulardan kuruldu. */
   source: "mentor" | "ready";
+  /** Hazır sorulardan kurulduysa: istenen seviyede olmayan soru sayısı. */
+  other_level: number;
 };
 
 export type ScoreRow = {
@@ -121,6 +141,8 @@ export type ScoreRow = {
   name: string;
   score: number | null;
   state: State;
+  /** Bu konuda şu an sorulan seviye. */
+  level: Level;
   answered: number;
   questions: number;
   accuracy: number | null;
@@ -193,6 +215,8 @@ export type Case = {
   rubric: Criterion[];
   strong_answer: string;
   author: string | null;
+  /** null: hazır ya da eski vaka. */
+  level: Level | null;
 };
 export type CaseTurn = { asked: string; answer: string };
 export type Mark = { name: string; topic: string | null; points: number; quote: string; missing: string };
@@ -306,14 +330,16 @@ export const api = {
   removeRequirement: (id: number) => invoke<void>("remove_requirement", { id }),
   readiness: () => invoke<JobReadiness[]>("readiness"),
 
-  createExercise: (text: string, count: number, level: Level) =>
+  createExercise: (text: string, count: number, level: LevelChoice) =>
     invoke<NewExercise>("create_exercise", { text, count, level }),
   removeTopic: (id: string) => invoke<boolean>("remove_topic", { id }),
   scoreBoard: () => invoke<ScoreBoard>("score_board"),
 
   /** `job` boşsa hazır vakalar, doluysa önce o iş için yazılanlar. */
   cases: (job: number | null) => invoke<Case[]>("cases", { job }),
-  createCase: (job: number) => invoke<Case>("create_case", { job }),
+  createCase: (job: number, level: LevelChoice) => invoke<Case>("create_case", { job, level }),
+  /** null: konu genel seviyeyi izler. */
+  setTopicLevel: (topic: string, level: LevelChoice | null) => invoke<void>("set_topic_level", { topic, level }),
   /** Mentorun takip sorusu; en fazla iki kez çağrılır. `null`: soracak bir şeyi kalmadı. */
   followUp: (id: string, job: number | null, turns: CaseTurn[]) =>
     invoke<string | null>("follow_up", { id, job, turns }),

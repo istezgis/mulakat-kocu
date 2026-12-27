@@ -10,7 +10,9 @@ export function whyThisQuestion(question: Question, topics: Topic[], t: Texts): 
   if (last) {
     // `numeric: "auto"` 1 gün için "dün", 0 gün için "bugün" yazar.
     const when = new Intl.RelativeTimeFormat(t.locale, { numeric: "auto" }).format(-daysSince(last.at), "day");
-    return t.quiz.back[last.outcome](when);
+    const wanted = topics.find((topic) => topic.name === question.topic)?.level;
+    const other = reason !== "exercise" && wanted !== undefined && question.level !== wanted;
+    return [t.quiz.back[last.outcome](when), other && t.level.repeats].filter(Boolean).join(" ");
   }
   // Sorunun `topic` alanı konunun adıdır.
   const score = topics.find((topic) => topic.name === question.topic)?.score;

@@ -24,7 +24,7 @@ import { App } from "./App";
 import { systemTexts, texts } from "./i18n";
 import { readReset } from "./mentor/resets";
 
-const settings: Settings = { lang: "tr", theme: "dark", mentor: "auto", profile: "", setup_done: true };
+const settings: Settings = { lang: "tr", theme: "dark", mentor: "auto", profile: "", setup_done: true, level: "auto" };
 const topic = (id: string, name: string, score: number | null): Topic => ({
   id,
   name,
@@ -33,6 +33,8 @@ const topic = (id: string, name: string, score: number | null): Topic => ({
   seen: 4,
   total: 6,
   jobs: 0,
+  level: score === null ? "medium" : score < 0.5 ? "easy" : "hard",
+  own_level: null,
   own: false,
 });
 const overview: Overview = {
@@ -42,7 +44,7 @@ const overview: Overview = {
   traps: [],
   jobs: [],
 };
-const base = { topic: "SQL", reason: "due", code: null, author: null, last: null } as const;
+const base = { topic: "SQL", reason: "due", code: null, author: null, last: null, level: "easy", wanted: null } as const;
 const choice: Question = { ...base, id: "q1", q: "Hangisi?", kind: "choice", options: ["elma", "armut"] };
 const order: Question = { ...base, id: "q2", q: "Sırala", kind: "order", options: ["iki", "bir"] };
 const recall: Question = {
@@ -84,6 +86,7 @@ const vaka: Case = {
   ],
   strong_answer: "Güçlü cevap metni",
   author: null,
+  level: null,
 };
 const result: CaseResult = {
   case: "case-1",
@@ -397,7 +400,8 @@ test("egzersiz kurulur, tur ekrana gelir ve yanıtlar egzersizin kimliğiyle gid
   await click("Egzersiz oluştur");
   fireEvent.change(screen.getByLabelText("Ne çalışmak istiyorsun?"), { target: { value: " EF Core N+1 " } });
   fireEvent.click(screen.getByLabelText("10"));
-  fireEvent.click(screen.getByLabelText("Zor"));
+  const [, level] = screen.getAllByRole("combobox", { name: "Seviye" });
+  fireEvent.change(level!, { target: { value: "hard" } });
   await click("Oluştur");
   expect(called("create_exercise")).toEqual([{ text: "EF Core N+1", count: 10, level: "hard" }]);
   await screen.findByText("10 soru istendi, 7 tanesi denetimden geçti.");
@@ -414,6 +418,7 @@ test("skor tablosu zayıftan başlar, başlıkla sıralanır, ölçülmeyen hep 
     name,
     score,
     state: "growing",
+    level: "medium",
     answered,
     questions: answered,
     accuracy: null,
@@ -652,4 +657,62 @@ test("Claude'un yazıyla verdiği yenilenme zamanı okunur", () => {
   expect(read("Jan 1 at 12am")).toBe(new Date(2027, 0, 1).getTime());
   expect(read("Jan 1, 2027 at 7am")).toBe(new Date(2027, 0, 1, 7).getTime());
   expect(readReset("soon", now)).toBeNull();
+});
+
+test("seviye Bugün'de seçilir, kaydedilir ve tur yeniden gelir", async () => {
+  render(<App />);
+  const pick = await screen.findByRole("combobox", { name: "Seviye" });
+  expect(pick).toHaveProperty("value", "auto");
+  await screen.findByText(/SQL, soru 1 \/ 3, kolay seviye/);
+  const before = called("start_session").length;
+  fireEvent.change(pick, { target: { value: "hard" } });
+  await waitFor(() => expect(called("start_session")).toHaveLength(before + 1));
+  expect(called("save_settings")).toEqual([{ settings: { ...settings, level: "hard" } }]);
+  // Egzersiz kutusu da aynı seviyeyle açılır.
+  await click("Egzersiz oluştur");
+  const [, exercise] = screen.getAllByRole("combobox", { name: "Seviye" });
+  expect(exercise).toHaveProperty("value", "hard");
+});
+
+test("seviyede soru kalmadıysa söylenir ve mentora yazdırma önerilir", async () => {
+  answers.mentor_status = () => [claude];
+  answers.start_session = () => [{ ...choice, reason: "new", wanted: "hard" }];
+  render(<App />);
+  await screen.findByText(/yeni zor soru kalmadı/);
+  await click("Mentora zor soru yazdır");
+  expect(screen.getByRole("textbox", { name: /Ne çalışmak istiyorsun/ })).toHaveProperty("value", "SQL");
+  await click("Oluştur");
+  expect(called("create_exercise")).toEqual([{ text: "SQL", count: 5, level: "hard" }]);
+});
+
+test("mentor yoksa yazdırma düğmesi çıkmaz; tekrar, seviyeden bağımsız geldiğini söyler", async () => {
+  answers.start_session = () => [
+    { ...choice, level: "hard", wanted: null, last: { at: Date.now() / 1000 - 86_400, outcome: "wrong" } },
+    { ...order, reason: "new", level: null, wanted: "easy" },
+  ];
+  render(<App />);
+  await screen.findByText(/dün yanlış yanıtlamıştın. Tekrarlar seçtiğin seviyeye bakmaz/);
+  await pick("A", /elma/);
+  press("Enter");
+  await click("Sonraki");
+  await screen.findByText(/seviyesi belirsiz/);
+  screen.getByText(/yeni kolay soru kalmadı/);
+  expect(screen.queryByRole("button", { name: /Mentora kolay/ })).toBeNull();
+});
+
+test("konuya özel seviye Konular'da seçilir, o konunun turunda da görünür", async () => {
+  render(<App />);
+  await goTo("Konular");
+  const pick = await screen.findByRole("combobox", { name: "SQL: Seviye" });
+  expect(pick).toHaveProperty("value", "");
+  answers.overview = () => ({ ...overview, topics: [{ ...overview.topics[0]!, own_level: "medium" }] });
+  fireEvent.change(pick, { target: { value: "medium" } });
+  await waitFor(() => expect(called("set_topic_level")).toEqual([{ topic: "sql", level: "medium" }]));
+  await waitFor(() => expect(pick).toHaveProperty("value", "medium"));
+  await click("SQL: Çalış");
+  const own = await screen.findByRole("combobox", { name: "Seviye" });
+  expect(own).toHaveProperty("value", "medium");
+  fireEvent.change(own, { target: { value: "easy" } });
+  await waitFor(() => expect(called("set_topic_level")).toContainEqual({ topic: "sql", level: "easy" }));
+  expect(called("save_settings")).toHaveLength(0);
 });

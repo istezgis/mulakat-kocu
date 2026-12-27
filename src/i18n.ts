@@ -6,7 +6,7 @@
  */
 import { createContext, useContext } from "react";
 import type { Area } from "./areas";
-import type { ErrorCode, Lang, Level, MentorChoice, Need, Outcome, Provider, Spender, State } from "./api";
+import type { ErrorCode, Lang, Level, LevelChoice, MentorChoice, Need, Outcome, Provider, Spender, State } from "./api";
 
 const percent = (score: number) => Math.round(score * 100);
 /** İngilizcede tekil ve çoğul. */
@@ -147,13 +147,32 @@ const tr = {
     done: (n: number) => (n > 0 ? `Mentor ${n} yeni soru ekledi.` : "Yazılan sorular denetimi geçemedi, eklenmedi."),
   },
 
+  level: {
+    label: "Seviye",
+    names: { auto: "Otomatik", easy: "Kolay", medium: "Orta", hard: "Zor" } satisfies Record<LevelChoice, string>,
+    general: "Genel seviye",
+    of: { easy: "kolay seviye", medium: "orta seviye", hard: "zor seviye" } satisfies Record<Level, string>,
+    unknown: "seviyesi belirsiz",
+    ranOut: {
+      easy: "Bu konuda yeni kolay soru kalmadı, en yakın seviyeden bu geldi.",
+      medium: "Bu konuda yeni orta soru kalmadı, en yakın seviyeden bu geldi.",
+      hard: "Bu konuda yeni zor soru kalmadı, en yakın seviyeden bu geldi.",
+    } satisfies Record<Level, string>,
+    askMentor: {
+      easy: "Mentora kolay soru yazdır",
+      medium: "Mentora orta soru yazdır",
+      hard: "Mentora zor soru yazdır",
+    } satisfies Record<Level, string>,
+    repeats: "Tekrarlar seçtiğin seviyeye bakmaz.",
+    exercise: (n: number) => `${n} soru başka seviyeden, çünkü bu seviyede yeterli hazır soru yok.`,
+    topicHint: "Otomatik, zayıf konuda kolay, hazır olduğun konuda zor soru getirir.",
+  },
+
   exercise: {
     title: "Egzersiz oluştur",
     label: "Ne çalışmak istiyorsun?",
     placeholder: "Örneğin: EF Core'da N+1 sorunu ve çözümleri",
     count: "Soru sayısı",
-    level: "Zorluk",
-    levels: { easy: "Kolay", medium: "Orta", hard: "Zor" } satisfies Record<Level, string>,
     create: "Oluştur",
     ready: "Mentor bağlı değil. Egzersiz, uygulamadaki hazır sorulardan kurulur.",
     phase: { starting: "Egzersiz hazırlanıyor", writing: "Sorular yazılıyor", checking: "Sorular denetleniyor" },
@@ -386,6 +405,7 @@ const tr = {
     columns: {
       topic: "Konu",
       state: "Durum",
+      level: "Seviye",
       score: "Skor",
       answered: "Yanıt",
       accuracy: "Doğruluk",
@@ -605,13 +625,32 @@ const en: Texts = {
       n > 0 ? `Your mentor added ${count(n, "new question")}.` : "The new questions failed the check, so none were added.",
   },
 
+  level: {
+    label: "Level",
+    names: { auto: "Automatic", easy: "Easy", medium: "Medium", hard: "Hard" },
+    general: "General level",
+    of: { easy: "easy level", medium: "medium level", hard: "hard level" },
+    unknown: "level unknown",
+    ranOut: {
+      easy: "There are no new easy questions left in this topic, so this is the closest one.",
+      medium: "There are no new medium questions left in this topic, so this is the closest one.",
+      hard: "There are no new hard questions left in this topic, so this is the closest one.",
+    },
+    askMentor: {
+      easy: "Have your mentor write easy ones",
+      medium: "Have your mentor write medium ones",
+      hard: "Have your mentor write hard ones",
+    },
+    repeats: "Reviews ignore the level you picked.",
+    exercise: (n) => `${count(n, "question")} ${n === 1 ? "is" : "are"} from another level because there aren't enough built-in ones at this level.`,
+    topicHint: "Automatic gives easy questions in weak topics and hard ones where you are ready.",
+  },
+
   exercise: {
     title: "Create exercise",
     label: "What do you want to practise?",
     placeholder: "For example: the N+1 problem in EF Core and how to fix it",
     count: "Questions",
-    level: "Difficulty",
-    levels: { easy: "Easy", medium: "Medium", hard: "Hard" },
     create: "Create",
     ready: "No mentor is connected. The exercise will use the app's built-in questions.",
     phase: { starting: "Preparing the exercise", writing: "Writing questions", checking: "Checking questions" },
@@ -845,6 +884,7 @@ const en: Texts = {
     columns: {
       topic: "Topic",
       state: "Status",
+      level: "Level",
       score: "Score",
       answered: "Answers",
       accuracy: "Accuracy",

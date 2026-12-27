@@ -3,9 +3,11 @@
  * Turun sonunda aynı yerde özet gelir.
  */
 import { useState } from "react";
-import { type Answer, api, type Failure, type Feedback, type Question, toFailure, type Topic } from "../api";
+import { type Answer, api, type Failure, type Feedback, type Level, type Question, toFailure, type Topic } from "../api";
 import { ErrorNote } from "../ErrorNote";
+import { useExercise } from "../exercise/ExerciseContext";
 import { useTexts } from "../i18n";
+import { useMentor } from "../mentor/MentorContext";
 import { ChoiceQuestion } from "./ChoiceQuestion";
 import { Explanation } from "./Explanation";
 import { OrderQuestion } from "./OrderQuestion";
@@ -71,9 +73,11 @@ export function Quiz({ questions, topics, exercise, active, onTouch, onAnswered,
         <div className="question-head">
           <p className="muted">
             {t.quiz.progress(question.topic, index + 1, questions.length)}
+            {`, ${question.level ? t.level.of[question.level] : t.level.unknown}`}
             {question.author && `, ${t.quiz.by(question.author)}`}
           </p>
           <h2 className="question">{question.q}</h2>
+          {question.wanted && <RanOut topic={question.topic} wanted={question.wanted} />}
         </div>
         {question.code && <pre tabIndex={0}>{question.code}</pre>}
         {question.kind === "choice" && <ChoiceQuestion {...parts} />}
@@ -94,5 +98,29 @@ export function Quiz({ questions, topics, exercise, active, onTouch, onAnswered,
         )}
       </div>
     </div>
+  );
+}
+
+/** İstenen seviyede yeni soru kalmadı. Mentor bağlıysa egzersiz kutusu bu konu ve seviyeyle açılır. */
+function RanOut({ topic, wanted }: { topic: string; wanted: Level }) {
+  const t = useTexts();
+  const { connected } = useMentor();
+  const { ask, change } = useExercise();
+  return (
+    <p className="muted">
+      {t.level.ranOut[wanted]}{" "}
+      {connected && (
+        <button
+          className="quiet"
+          onClick={() => {
+            change({ text: topic, level: wanted });
+            ask(true);
+            window.scrollTo(0, 0);
+          }}
+        >
+          {t.level.askMentor[wanted]}
+        </button>
+      )}
+    </p>
   );
 }

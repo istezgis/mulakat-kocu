@@ -1,8 +1,10 @@
 /** Bugün: ortada tek soru, en altta konuların durumu. Egzersiz kutusu istenince açılır. */
-import type { Overview, Scope, Writing } from "../api";
+import { useState } from "react";
+import { type Failure, type LevelChoice, type Overview, type Scope, toFailure, type Writing } from "../api";
 import { ErrorNote } from "../ErrorNote";
 import { ExerciseBox, ExerciseToggle } from "../exercise/ExerciseBox";
 import { ExerciseNotice } from "../exercise/ExerciseNotice";
+import { LevelPick } from "../LevelPick";
 import { type Texts, useTexts } from "../i18n";
 import { Quiz } from "../quiz/Quiz";
 import { Band } from "../today/Band";
@@ -14,14 +16,31 @@ type Props = {
   round: RoundControl;
   writing: Writing | undefined;
   active: boolean;
+  /** Genel seviye. */
+  level: LevelChoice;
+  /** `topic` verilirse yalnızca o konunun seviyesi değişir. */
+  onLevel: (level: LevelChoice, topic?: string) => Promise<void>;
   onStart: (scope: Scope, name?: string) => void;
   onRefresh: () => void;
   onTopics: () => void;
 };
 
-export function Today({ overview, round: control, writing, active, onStart, onRefresh, onTopics }: Props) {
+export function Today({ overview, round: control, writing, active, level, onLevel, onStart, onRefresh, onTopics }: Props) {
   const t = useTexts();
   const { round, start, touched } = control;
+  const [failure, setFailure] = useState<Failure>();
+  // Tek konuluk turda, konunun kendi seviyesi varsa seçici onu gösterir ve onu değiştirir.
+  const ids = round.scope.mode === "topics" ? round.scope.ids : [];
+  const own = ids.length === 1 ? overview.topics.find((topic) => topic.id === ids[0] && topic.own_level) : undefined;
+  const pick = async (next: LevelChoice) => {
+    setFailure(undefined);
+    try {
+      await onLevel(next, own?.id);
+      again();
+    } catch (error) {
+      setFailure(toFailure(error));
+    }
+  };
   const again = () => void start(round.scope, round.name);
   return (
     <>
@@ -35,8 +54,14 @@ export function Today({ overview, round: control, writing, active, onStart, onRe
               </button>
             )}
           </div>
-          <ExerciseToggle />
+          <div className="round-tools">
+            {round.scope.mode !== "exercise" && (
+              <LevelPick value={own?.own_level ?? level} onChange={(next) => void pick(next)} />
+            )}
+            <ExerciseToggle />
+          </div>
         </div>
+        {failure && <ErrorNote failure={failure} />}
         <ExerciseBox />
         <ExerciseNotice />
         <WritingNote writing={writing} />

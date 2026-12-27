@@ -10,6 +10,13 @@ export function TopicTable({ rows, onStart }: { rows: ScoreRow[]; onStart: (scop
   const columns: Column<ScoreRow>[] = [
     { key: "topic", label: names.topic, value: (row) => row.name, show: (row) => row.name, text: true },
     { key: "state", label: names.state, value: (row) => row.score, show: (row) => <StateTag state={row.state} />, text: true },
+    {
+      key: "level",
+      label: names.level,
+      value: (row) => ["easy", "medium", "hard"].indexOf(row.level),
+      show: (row) => t.level.names[row.level],
+      text: true,
+    },
     { key: "score", label: names.score, value: (row) => row.score, show: (row) => (row.score === null ? "" : t.common.percent(row.score)) },
     { key: "answered", label: names.answered, value: (row) => row.answered, show: (row) => row.answered, minor: true },
     {

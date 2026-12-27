@@ -34,7 +34,7 @@ export function ExerciseNotice() {
     case "done":
       return (
         <div className="notice row">
-          <p role="status">{describe(making.made, t.exercise)}</p>
+          <p role="status">{describe(making.made, t)}</p>
           {making.made.passed > 0 && !making.opened && (
             <button className="primary" onClick={open}>
               {t.exercise.open}
@@ -48,8 +48,11 @@ export function ExerciseNotice() {
   }
 }
 
-function describe({ asked, passed, source }: NewExercise, t: Texts["exercise"]) {
+function describe({ asked, passed, source, other_level }: NewExercise, all: Texts) {
+  const t = all.exercise;
   if (passed === 0) return t.none;
-  if (source === "ready") return t.resultReady(asked, passed);
+  if (source === "ready") {
+    return [t.resultReady(asked, passed), other_level > 0 && all.level.exercise(other_level)].filter(Boolean).join(" ");
+  }
   return passed === asked ? t.allPassed(asked) : t.result(asked, passed);
 }

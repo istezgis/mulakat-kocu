@@ -1,6 +1,6 @@
 import { useId } from "react";
-import type { Level } from "../api";
 import { useTexts } from "../i18n";
+import { LevelPick } from "../LevelPick";
 import { useMentor } from "../mentor/MentorContext";
 import { Choice } from "../ui";
 import { useExercise } from "./ExerciseContext";
@@ -52,13 +52,7 @@ export function ExerciseBox() {
             disabled={busy}
             onChange={(count) => change({ count: count === "5" ? 5 : 10 })}
           />
-          <Choice<Level>
-            label={t.exercise.level}
-            value={request.level}
-            options={t.exercise.levels}
-            disabled={busy}
-            onChange={(level) => change({ level })}
-          />
+          <LevelPick value={request.level} disabled={busy} onChange={(level) => change({ level })} />
           <button className="secondary" disabled={busy || request.text.trim() === ""}>
             {t.exercise.create}
           </button>

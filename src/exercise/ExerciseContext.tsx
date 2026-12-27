@@ -3,9 +3,9 @@
  * kullanıcı başka ekrana geçince iş ve yazdığı istek kaybolmasın.
  */
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { api, type Failure, type Level, type NewExercise, toFailure } from "../api";
+import { api, type Failure, type LevelChoice, type NewExercise, toFailure } from "../api";
 
-export type Request = { text: string; count: 5 | 10; level: Level };
+export type Request = { text: string; count: 5 | 10; level: LevelChoice };
 export type Making =
   | { at: "idle" }
   | { at: "making"; phase: "starting" | "writing" | "checking" }
@@ -33,15 +33,18 @@ export function useExercise(): Exercise {
 }
 
 type Props = {
+  /** Genel seviye. İstekte başka bir seviye seçilene kadar kutu bunu gösterir. */
+  level: LevelChoice;
   /** Masa boşsa egzersizi hemen açar ve `true` döner; yarım kalan bir turun üstüne açılmaz. */
   onReady: (made: NewExercise) => boolean;
   onOpen: (made: NewExercise) => void;
   children: React.ReactNode;
 };
 
-export function ExerciseProvider({ onReady, onOpen, children }: Props) {
+export function ExerciseProvider({ level, onReady, onOpen, children }: Props) {
   const [asking, ask] = useState(false);
-  const [request, setRequest] = useState<Request>({ text: "", count: 5, level: "medium" });
+  const [draft, setRequest] = useState<Omit<Request, "level"> & { level?: LevelChoice }>({ text: "", count: 5 });
+  const request: Request = { ...draft, level: draft.level ?? level };
   const [making, setMaking] = useState<Making>({ at: "idle" });
   const busy = useRef(false);
   // Bağlanma sonrası sürdürme eski bir çizimden çağrılabilir; ref her zaman son hâli verir.
