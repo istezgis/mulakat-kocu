@@ -215,7 +215,7 @@ fn docx(bytes: &[u8]) -> Result<String, Problem> {
 /// UTF-8, UTF-16 ya da eski Türkçe Windows (1254) metni.
 fn plain(bytes: &[u8]) -> Result<String, Problem> {
     let wide = |rest: &[u8], join: fn([u8; 2]) -> u16| {
-        let units: Vec<u16> = rest.chunks_exact(2).map(|pair| join([pair[0], pair[1]])).collect();
+        let units: Vec<u16> = rest.as_chunks::<2>().0.iter().map(|pair| join(*pair)).collect();
         String::from_utf16_lossy(&units)
     };
     Ok(match bytes {
