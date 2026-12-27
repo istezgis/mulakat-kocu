@@ -113,6 +113,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .invoke_handler(tauri::generate_handler![
             commands::overview,
             commands::start_session,
+            commands::question_shown,
             commands::answer,
             commands::settings,
             commands::save_settings,
@@ -151,9 +152,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::mentor_status,
             commands::ask_mentor,
             commands::write_questions,
+            commands::refill,
         ])
         .setup(|app| {
-            background::start_daily(app.handle().clone());
+            background::start_refill(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())?;

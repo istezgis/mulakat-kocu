@@ -7,7 +7,7 @@ use coach_core::Coach;
 use coach_core::level::Level;
 use coach_core::model::{Lang, Topic, Video};
 use coach_core::store::Store;
-use coach_core::view::{Brief, BriefDocument, BriefTopic};
+use coach_core::view::{Brief, BriefDocument, BriefTopic, Known};
 use coach_mentor::links::Links;
 use coach_mentor::questions::{self, Phase, Wish, write_exercise};
 use coach_mentor::{Error, Model, Result, Web};
@@ -63,7 +63,7 @@ fn writes(names: &'static [&'static str]) -> Reply {
             .iter()
             .map(|q| {
                 json!({
-                    "topic": "own-bank", "q": q, "code": "", "answer": "RIGHT",
+                    "topic": "own-bank", "concept": format!("Idea {q}"), "q": q, "code": "", "answer": "RIGHT",
                     "wrong": [{"t": "w1", "why": "y"}, {"t": "w2", "why": "y"}, {"t": "w3", "why": "y"}],
                     "explain": "e", "mentor": "m", "source_url": "", "video_url": ""
                 })
@@ -84,7 +84,7 @@ fn checks() -> Reply {
                 let line = block.lines().find(|line| line.ends_with(") RIGHT")).unwrap();
                 let option: usize = line.split(')').next().unwrap().parse().unwrap();
                 let sound = !block.lines().next().unwrap().contains("bad");
-                json!({ "question": index + 1, "option": option, "sound": sound, "level": "medium" })
+                json!({ "question": index + 1, "option": option, "sound": sound, "copy": false, "level": "medium" })
             })
             .collect();
         Ok(json!({ "answers": answers }))
@@ -106,7 +106,8 @@ fn brief() -> Brief {
             name: "bankacılık".into(),
             score: None,
             level: Level::Hard,
-            existing: vec!["old".into()],
+            existing: vec![Known { concept: Some("old-idea".into()), q: "old".into() }],
+            vary: vec![],
         }],
     }
 }
@@ -137,7 +138,10 @@ fn ten_questions_are_written_in_two_batches_that_know_each_other() {
     assert!(!model.prompt(0).contains("a2-bad"));
     // Elenen soru da ikinci partiye bildirilir.
     let second = model.prompt(2);
-    assert!(second.contains(r#""existing":["old","a1","a2-bad","a3","a4","a5"]"#), "{second}");
+    let known = |concept: &str, q: &str| format!(r#"{{"concept":"{concept}","q":"{q}"}}"#);
+    for question in [known("old-idea", "old"), known("idea-a1", "a1"), known("idea-a2-bad", "a2-bad")] {
+        assert!(second.contains(&question), "{second}");
+    }
 }
 
 #[test]

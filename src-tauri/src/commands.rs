@@ -17,7 +17,7 @@ use coach_core::readiness::JobReadiness;
 use coach_core::score::ScoreBoard;
 use coach_core::session::Scope;
 use coach_core::usage::Usage;
-use coach_core::view::{Feedback, Overview, QuestionView, Settings};
+use coach_core::view::{Feedback, Overview, QuestionView, Refill, Settings};
 use coach_mentor::account::{self, Account};
 use coach_mentor::cases::{self as mentor_cases, Turn};
 use coach_mentor::cli::{self, Cli, Provider};
@@ -74,6 +74,15 @@ pub fn overview(state: State<AppState>) -> CommandResult<Overview> {
 #[tauri::command(async)]
 pub fn start_session(state: State<AppState>, scope: Scope) -> CommandResult<Vec<QuestionView>> {
     safely(|| Ok(state.coach().start(&scope, now(), &mut rand::rng())?))
+}
+
+/// Soru ekrana geldi; yanıtlanmadan bırakılırsa sonraki turda öne geçmez.
+#[tauri::command(async)]
+pub fn question_shown(state: State<AppState>, id: String) -> CommandResult<()> {
+    safely(|| {
+        state.coach().mark_shown(&id);
+        Ok(())
+    })
 }
 
 #[tauri::command(async)]
@@ -291,8 +300,9 @@ pub fn create_exercise(
                 let mut coach = state.coach();
                 let (picked, other_level) =
                     coach.pick_ready(&known, count, level, now(), &mut rand::rng())?;
-                let id = coach.add_exercise(&title, &picked, now())?;
                 let passed = picked.len();
+                // Hepsi bugün çözülmüşse boş egzersiz kaydedilmez.
+                let id = if passed == 0 { 0 } else { coach.add_exercise(&title, &picked, now())? };
                 return Ok(NewExercise { id, title, asked: count, passed, source: "ready", other_level });
             }
             Err(failure) => return Err(failure),
@@ -331,7 +341,7 @@ pub fn create_exercise(
         let mut ids = Vec::new();
         for question in written {
             let id = question.id.clone();
-            if coach.add_question(question).is_ok() {
+            if !coach.has_copy_of(&question) && coach.add_question(question).is_ok() {
                 ids.push(id);
             }
         }
@@ -567,10 +577,16 @@ pub fn open_usage_page(app: AppHandle, provider: Provider) -> CommandResult<()> 
     })
 }
 
-/// Üretimi başlatır ve hemen döner; sonuç "writing" olayıyla gelir.
+/// Üretimi başlatır ve hemen döner; sonuç "writing" olayıyla gelir. `topics` boşsa konuları çekirdek seçer.
 #[tauri::command]
-pub fn write_questions(app: AppHandle) {
-    std::thread::spawn(move || background::write(&app));
+pub fn write_questions(app: AppHandle, topics: Vec<String>) {
+    std::thread::spawn(move || background::write(&app, false, &topics));
+}
+
+/// Arka planda soru yazmanın bugünkü durumu.
+#[tauri::command(async)]
+pub fn refill(state: State<AppState>) -> CommandResult<Refill> {
+    safely(|| Ok(state.coach().refill(now())?))
 }
 
 #[cfg(test)]

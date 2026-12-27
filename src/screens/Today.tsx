@@ -1,5 +1,5 @@
 /** Bugün: ortada tek soru, en altta konuların durumu. Egzersiz kutusu istenince açılır. */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { type Failure, type LevelChoice, type Overview, type Scope, toFailure, type Writing } from "../api";
 import { ErrorNote } from "../ErrorNote";
 import { ExerciseBox, ExerciseToggle } from "../exercise/ExerciseBox";
@@ -8,6 +8,7 @@ import { LevelPick } from "../LevelPick";
 import { type Texts, useTexts } from "../i18n";
 import { Quiz } from "../quiz/Quiz";
 import { Band } from "../today/Band";
+import { RoundEnd } from "../today/RoundEnd";
 import type { Round, RoundControl } from "../today/useRound";
 import { Busy, WritingNote } from "../ui";
 
@@ -15,6 +16,8 @@ type Props = {
   overview: Overview;
   round: RoundControl;
   writing: Writing | undefined;
+  /** Mentora yeni soru yazdırır. */
+  onWrite: (topics?: string[]) => void;
   active: boolean;
   /** Genel seviye. */
   level: LevelChoice;
@@ -25,7 +28,7 @@ type Props = {
   onTopics: () => void;
 };
 
-export function Today({ overview, round: control, writing, active, level, onLevel, onStart, onRefresh, onTopics }: Props) {
+export function Today({ overview, round: control, writing, onWrite, active, level, onLevel, onStart, onRefresh, onTopics }: Props) {
   const t = useTexts();
   const { round, start, touched } = control;
   const [failure, setFailure] = useState<Failure>();
@@ -41,6 +44,10 @@ export function Today({ overview, round: control, writing, active, level, onLeve
       setFailure(toFailure(error));
     }
   };
+  // Tur açıldığındaki haber. Sonradan soru eklendiyse tur sonunda "kalmadı" denmez.
+  const before = useRef({ key: round.key, writing });
+  if (before.current.key !== round.key) before.current = { key: round.key, writing };
+  const added = writing?.state === "done" && writing.count > 0 && writing !== before.current.writing;
   const again = () => void start(round.scope, round.name);
   return (
     <>
@@ -64,7 +71,7 @@ export function Today({ overview, round: control, writing, active, level, onLeve
         {failure && <ErrorNote failure={failure} />}
         <ExerciseBox />
         <ExerciseNotice />
-        <WritingNote writing={writing} />
+        <WritingNote writing={writing} onRetry={onWrite} />
         {round.failure ? (
           <ErrorNote failure={round.failure} onRetry={again} />
         ) : round.questions ? (
@@ -76,7 +83,16 @@ export function Today({ overview, round: control, writing, active, level, onLeve
             active={active}
             onTouch={() => (touched.current = true)}
             onAnswered={onRefresh}
-            onAgain={again}
+            end={
+              <RoundEnd
+                round={round}
+                overview={overview}
+                writing={writing?.state === "started"}
+                added={added}
+                onWrite={onWrite}
+                onStart={onStart}
+              />
+            }
           />
         ) : (
           <Busy>{t.common.loading}</Busy>
@@ -95,6 +111,10 @@ function titleOf(round: Round, t: Texts): string {
       return t.today.weakTitle;
     case "topics":
       return t.today.roundOf(round.name ?? t.nav.topics);
+    case "due":
+      return t.today.dueTitle;
+    case "mistakes":
+      return t.today.mistakesTitle;
     case "exercise":
       return round.name ?? t.exercise.title;
   }

@@ -165,8 +165,12 @@ fn deleting_a_topic_forgets_its_level() {
 #[test]
 fn a_question_without_a_level_is_kept_and_comes_last() {
     let mut coach = coach(LevelChoice::Medium);
-    let old =
-        Question { id: "gen-1".into(), level: None, ..coach.bank().question("sql-window").unwrap().clone() };
+    let old = Question {
+        id: "gen-1".into(),
+        level: None,
+        concept: None,
+        ..coach.bank().question("sql-window").unwrap().clone()
+    };
     assert!(!serde_json::to_string(&old).unwrap().contains("level"), "eski kayıtla aynı biçim");
     coach.add_question(old).unwrap();
     let round = round(&mut coach, &only("sql"), NOW);

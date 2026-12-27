@@ -37,6 +37,17 @@ pub struct SavedJob {
     pub job: Job,
 }
 
+/// Mentora yazdırılmış bir parti soru.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Writing {
+    pub at: i64,
+    /// Uygulama mı başlattı, kullanıcı mı?
+    pub auto: bool,
+    pub added: u32,
+    /// Hata olduysa kodu.
+    pub error: Option<String>,
+}
+
 /// Bir belgenin özgün hâli.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoredFile {
@@ -137,7 +148,14 @@ impl Store {
                  output   INTEGER,
                  failed   INTEGER NOT NULL
              );
-             CREATE INDEX IF NOT EXISTS ix_mentor_requests_at ON mentor_requests (at);",
+             CREATE INDEX IF NOT EXISTS ix_mentor_requests_at ON mentor_requests (at);
+             CREATE TABLE IF NOT EXISTS writings (
+                 id    INTEGER PRIMARY KEY,
+                 at    INTEGER NOT NULL,
+                 auto  INTEGER NOT NULL,
+                 added INTEGER NOT NULL DEFAULT 0,
+                 error TEXT
+             );",
         )?;
         Ok(Self { db })
     }
@@ -512,6 +530,39 @@ impl Store {
                 cached: row.get(6)?,
                 output: row.get(7)?,
             })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Bilgisayarın saatine göre o günün başlangıcı. Yaz saatini SQLite hesaba katar.
+    pub fn day_start(&self, now: i64) -> Result<i64> {
+        Ok(self.db.query_row(
+            "SELECT CAST(strftime('%s', ?1, 'unixepoch', 'localtime', 'start of day', 'utc') AS INTEGER)",
+            [now],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// Yazılmaya başlanan parti. Önce kaydedilir ki yarıda kapanan uygulama hakkı yeniden kullanmasın.
+    pub fn add_writing(&self, auto: bool, now: i64) -> Result<i64> {
+        self.db.execute("INSERT INTO writings (at, auto) VALUES (?1, ?2)", params![now, auto])?;
+        Ok(self.db.last_insert_rowid())
+    }
+
+    pub fn finish_writing(&self, id: i64, added: usize, error: Option<&str>) -> Result<()> {
+        self.db.execute(
+            "UPDATE writings SET added = ?2, error = ?3 WHERE id = ?1",
+            params![id, added as i64, error],
+        )?;
+        Ok(())
+    }
+
+    /// `since` ve sonrasındaki partiler, en yeni önce.
+    pub fn writings(&self, since: i64) -> Result<Vec<Writing>> {
+        let mut statement =
+            self.db.prepare("SELECT at, auto, added, error FROM writings WHERE at >= ?1 ORDER BY id DESC")?;
+        let rows = statement.query_map([since], |row| {
+            Ok(Writing { at: row.get(0)?, auto: row.get(1)?, added: row.get(2)?, error: row.get(3)? })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }

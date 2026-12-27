@@ -95,7 +95,8 @@ fn brief() -> Brief {
             name: "SQL".into(),
             score: Some(0.4),
             level: Level::Hard,
-            existing: vec!["var olan soru".into()],
+            existing: vec![],
+            vary: vec![],
         }],
     }
 }

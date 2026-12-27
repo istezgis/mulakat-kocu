@@ -215,7 +215,8 @@ fn new_features_work_on_an_old_database() {
     let past = &board.exercises[0];
     assert_eq!((past.id, past.total, past.answered, past.correct), (exercise, 2, 1, 1));
     assert!(board.topics.iter().any(|row| row.id == topic.id && row.name == "Kafka"));
-    let round = coach.start(&Scope::Exercise { id: exercise }, NOW, &mut StdRng::seed_from_u64(7)).unwrap();
+    let round =
+        coach.start(&Scope::Exercise { id: exercise }, NOW + DAY, &mut StdRng::seed_from_u64(7)).unwrap();
     assert_eq!(round.len(), 2);
     let overview = coach.overview(NOW).unwrap();
     assert_eq!(overview.jobs[1].documents[0].name, "ilan.txt");

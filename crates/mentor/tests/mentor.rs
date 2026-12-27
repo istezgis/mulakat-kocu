@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 /// "tek seferde tek değiştiren" kuralını derlemede değil çalışırken denetler.
 struct FakeModel {
     replies: RefCell<VecDeque<Reply>>,
-    asked: RefCell<Vec<(String, Web)>>,
+    asked: RefCell<Vec<(String, Web, Value)>>,
 }
 
 type Reply = Box<dyn Fn(&str) -> Value>;
@@ -36,8 +36,8 @@ impl Model for FakeModel {
         "Claude"
     }
 
-    fn complete(&self, prompt: &str, _: &Value, web: Web) -> Result<Value> {
-        self.asked.borrow_mut().push((prompt.to_string(), web));
+    fn complete(&self, prompt: &str, schema: &Value, web: Web) -> Result<Value> {
+        self.asked.borrow_mut().push((prompt.to_string(), web, schema.clone()));
         let reply = self.replies.borrow_mut().pop_front().ok_or(Error::NoMentor)?;
         Ok(reply(prompt))
     }
@@ -57,7 +57,7 @@ impl Links for FakeLinks {
 
 fn draft(q: &str, link: &str) -> Value {
     json!({
-        "topic": "sql", "q": q, "code": "", "answer": "RIGHT",
+        "topic": "sql", "concept": "Join Order", "q": q, "code": "", "answer": "RIGHT",
         "wrong": [{"t": "w1", "why": "y"}, {"t": "w2", "why": "y"}, {"t": "w3", "why": "y"}],
         "explain": "e", "mentor": "m", "source_url": link, "video_url": link
     })
@@ -83,17 +83,17 @@ fn only_questions_that_survive_the_blind_review_are_kept() {
         Box::new(|prompt| {
             let wrong = right_option(prompt, 2) % 4 + 1;
             json!({"answers": [
-                {"question": 1, "option": right_option(prompt, 1), "sound": true, "level": "medium"},
-                {"question": 2, "option": wrong, "sound": true, "level": "medium"},
-                {"question": 3, "option": right_option(prompt, 3), "sound": false, "level": "medium"},
-                {"question": 9, "option": 0, "sound": true, "level": "medium"}
+                {"question": 1, "option": right_option(prompt, 1), "sound": true, "copy": false, "level": "medium"},
+                {"question": 2, "option": wrong, "sound": true, "copy": false, "level": "medium"},
+                {"question": 3, "option": right_option(prompt, 3), "sound": false, "copy": false, "level": "medium"},
+                {"question": 9, "option": 0, "sound": true, "copy": false, "level": "medium"}
             ]})
         }),
     ]);
     let kept = questions::write(&model, &FakeLinks, &brief(), 42, &mut StdRng::seed_from_u64(1)).unwrap();
 
     assert_eq!(kept.iter().map(|q| q.q.as_str()).collect::<Vec<_>>(), ["ok"]);
-    assert_eq!(kept[0].id, "gen-42-1");
+    assert_eq!((kept[0].id.as_str(), kept[0].concept()), ("gen-42-1", "join-order"));
     let origin = kept[0].origin.as_ref().unwrap();
     assert!(origin.author == "Claude" && origin.video.is_some() && origin.source.is_some());
 
@@ -118,7 +118,7 @@ fn a_question_far_from_its_level_is_dropped() {
                 .enumerate()
                 .map(|(index, level)| {
                     let option = right_option(prompt, index + 1);
-                    json!({"question": index + 1, "option": option, "sound": true, "level": level})
+                    json!({"question": index + 1, "option": option, "sound": true, "copy": false, "level": level})
                 })
                 .collect();
             json!({ "answers": answers })
@@ -131,12 +131,55 @@ fn a_question_far_from_its_level_is_dropped() {
     assert!(asked[0].0.contains(r#""level":"easy""#) && !asked[1].0.contains(r#""level":"easy""#));
 }
 
+/// Denetçi var olan soruları görür; onların aynısı olan soru, doğru çözülse de elenir.
+#[test]
+fn a_copy_of_an_existing_question_is_dropped() {
+    let mut brief = brief();
+    brief.topics.retain(|topic| topic.id == "sql" || topic.id == "rust");
+    brief.topics.iter_mut().find(|topic| topic.id == "sql").unwrap().vary = vec!["lock-ordering".into()];
+    let model = FakeModel::new(vec![
+        Box::new(
+            |_| json!({"review": {"lock-ordering": draft("new", "")}, "questions": [draft("same again", "")]}),
+        ),
+        Box::new(|prompt| {
+            let answers: Vec<Value> = [false, true]
+                .iter()
+                .enumerate()
+                .map(|(index, copy)| {
+                    let option = right_option(prompt, index + 1);
+                    json!({"question": index + 1, "option": option, "sound": true, "copy": copy, "level": "medium"})
+                })
+                .collect();
+            json!({ "answers": answers })
+        }),
+    ]);
+    let kept = questions::write(&model, &FakeLinks, &brief, 1, &mut StdRng::seed_from_u64(1)).unwrap();
+    // Model "Join Order" yazdı; tekrarı istenen kavramın etiketi yine de bizimkidir.
+    assert_eq!(
+        kept.iter().map(|q| (q.q.as_str(), q.concept())).collect::<Vec<_>>(),
+        [("new", "lock-ordering")]
+    );
+
+    let asked = model.asked.borrow();
+    assert!(
+        asked[0].0.contains(r#""vary":["lock-ordering"]"#)
+            && asked[0].0.contains(r#""concept":"composite-index-order""#)
+    );
+    let required = &asked[0].2["properties"]["review"]["required"];
+    assert_eq!(required, &json!(["lock-ordering"]));
+    let of = |id: &str| &brief.topics.iter().find(|topic| topic.id == id).unwrap().existing[0].q;
+    // Yalnızca yazılan soruların konusu gönderilir.
+    assert!(
+        asked[1].0.contains(&serde_json::to_string(of("sql")).unwrap()) && !asked[1].0.contains(of("rust"))
+    );
+}
+
 #[test]
 fn unverified_links_are_dropped() {
     let model = FakeModel::new(vec![
         Box::new(|_| json!({"questions": [draft("ok", "invented")]})),
         Box::new(
-            |p| json!({"answers": [{"question": 1, "option": right_option(p, 1), "sound": true, "level": "medium"}]}),
+            |p| json!({"answers": [{"question": 1, "option": right_option(p, 1), "sound": true, "copy": false, "level": "medium"}]}),
         ),
     ]);
     let kept = questions::write(&model, &FakeLinks, &brief(), 1, &mut StdRng::seed_from_u64(1)).unwrap();

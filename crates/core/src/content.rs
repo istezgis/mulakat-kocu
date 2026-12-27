@@ -43,6 +43,9 @@ const FILES: &[(&str, &str)] = topic_files![
     "rust",
 ];
 
+/// Kavram → onu ölçen hazır sorular. İki dil aynı dosyayı kullanır.
+const CONCEPTS: &str = include_str!("../content/concepts.json");
+
 /// Konu başına elle seçilmiş ve YouTube'dan doğrulanmış videolar.
 const VIDEOS: &str = include_str!("../content/videos.json");
 
@@ -64,6 +67,7 @@ impl Bank {
     pub fn embedded(lang: Lang) -> Result<Self> {
         let mut bank = Bank { videos: serde_json::from_str(VIDEOS)?, ..Bank::default() };
         let levels = level::built_in()?;
+        let concepts = concepts()?;
         for (tr, en) in FILES {
             let text = match lang {
                 Lang::Tr => tr,
@@ -73,6 +77,7 @@ impl Bank {
             bank.topics.push(file.topic);
             for mut question in file.questions {
                 question.level = levels.get(&question.id).copied();
+                question.concept = concepts.get(&question.id).cloned();
                 bank.add(question)?;
             }
         }
@@ -155,4 +160,13 @@ impl Bank {
         }
         Ok(())
     }
+}
+
+/// Hazır sorunun kimliği → kavramı.
+fn concepts() -> Result<HashMap<String, String>> {
+    let groups: HashMap<String, Vec<String>> = serde_json::from_str(CONCEPTS)?;
+    Ok(groups
+        .into_iter()
+        .flat_map(|(concept, ids)| ids.into_iter().map(move |id| (id, concept.clone())))
+        .collect())
 }

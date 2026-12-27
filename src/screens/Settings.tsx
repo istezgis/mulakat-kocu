@@ -1,15 +1,16 @@
 import { useId, useState } from "react";
-import { api, type Failure, type MentorChoice, type Settings, type Theme, toFailure, type Writing } from "../api";
+import { api, type Failure, type MentorChoice, type Refill, type Settings, type Theme, toFailure, type Writing } from "../api";
 import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
+import { useLoad } from "../load";
 import { AccountPanel } from "../mentor/AccountPanel";
 import { Connect } from "../mentor/Connect";
 import { useMentor } from "../mentor/MentorContext";
 import { Choice, WritingNote } from "../ui";
 
-type Props = { settings: Settings; writing: Writing | undefined; onSave: (settings: Settings) => Promise<void> };
+type Props = { settings: Settings; writing: Writing | undefined; onWrite: (topics?: string[]) => void; onSave: (settings: Settings) => Promise<void> };
 
-export function SettingsScreen({ settings, writing, onSave }: Props) {
+export function SettingsScreen({ settings, writing, onWrite, onSave }: Props) {
   const t = useTexts();
   const id = useId();
   const mentor = useMentor();
@@ -27,6 +28,8 @@ export function SettingsScreen({ settings, writing, onSave }: Props) {
   };
   const save = (part: Partial<Settings>) => void run(() => onSave({ ...settings, ...part }));
 
+  // Yazma başlayınca ve bitince sayılar değişir.
+  const refill = useLoad(api.refill, writing);
   const signedIn = (mentor.statuses ?? []).filter((status) => status.signed_in);
 
   return (
@@ -64,18 +67,30 @@ export function SettingsScreen({ settings, writing, onSave }: Props) {
         />
         <p className="muted">{t.settings.mentorHint}</p>
         {settings.mentor !== "off" && (
+          <>
+            <Choice
+              label={t.settings.refill}
+              value={settings.refill ? "on" : "off"}
+              options={t.settings.refillChoices}
+              onChange={(choice) => save({ refill: choice === "on" })}
+            />
+            <p className="muted">{t.settings.refillHint}</p>
+            {refill.data && <RefillState refill={refill.data} on={settings.refill} />}
+          </>
+        )}
+        {settings.mentor !== "off" && (
           <div className="row">
             <button
               className="secondary"
               disabled={writing?.state === "started"}
-              onClick={() => mentor.withMentor(() => void run(api.writeQuestions))}
+              onClick={() => mentor.withMentor(() => onWrite([]))}
             >
               {t.settings.write}
             </button>
             <span className="muted">{t.settings.writeHint}</span>
           </div>
         )}
-        <WritingNote writing={writing} />
+        <WritingNote writing={writing} onRetry={onWrite} />
       </section>
 
       {signedIn.length > 0 && (
@@ -116,6 +131,18 @@ export function SettingsScreen({ settings, writing, onSave }: Props) {
           {saved && <span role="status">{t.common.saved}</span>}
         </div>
       </section>
+    </div>
+  );
+}
+
+/** Bugün ne yazıldı ve arka plan yazımı bekliyorsa neden. */
+function RefillState({ refill, on }: { refill: Refill; on: boolean }) {
+  const t = useTexts();
+  return (
+    <div>
+      <p>{t.settings.refillToday(refill.added, refill.batches, refill.max)}</p>
+      {on && refill.hold && <p>{t.settings.refillHold[refill.hold]}</p>}
+      {refill.error && <p>{t.settings.refillError(t.errors[refill.error] ?? t.errors.core)}</p>}
     </div>
   );
 }

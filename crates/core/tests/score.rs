@@ -181,7 +181,7 @@ fn removed_question_leaves_the_exercise_and_the_score() {
     let past = exercise(&mut coach);
     assert_eq!((past.total, past.answered, past.correct), (2, 1, 1));
     assert_eq!(row(&mut coach, &topic.id, NOW).answered, 1);
-    let round = coach.start(&Scope::Exercise { id }, NOW, &mut StdRng::seed_from_u64(7)).unwrap();
+    let round = coach.start(&Scope::Exercise { id }, NOW + 2 * DAY, &mut StdRng::seed_from_u64(7)).unwrap();
     assert_eq!(round.iter().map(|q| q.id.as_str()).collect::<Vec<_>>(), ["gen-2"]);
 }
 

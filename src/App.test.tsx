@@ -24,7 +24,7 @@ import { App } from "./App";
 import { systemTexts, texts } from "./i18n";
 import { readReset } from "./mentor/resets";
 
-const settings: Settings = { lang: "tr", theme: "dark", mentor: "auto", profile: "", setup_done: true, level: "auto" };
+const settings: Settings = { lang: "tr", theme: "dark", mentor: "auto", profile: "", setup_done: true, level: "auto", refill: true };
 const topic = (id: string, name: string, score: number | null): Topic => ({
   id,
   name,
@@ -39,12 +39,13 @@ const topic = (id: string, name: string, score: number | null): Topic => ({
 });
 const overview: Overview = {
   due: 2,
+  mistakes: 0,
   answered: 9,
   topics: [topic("sql", "SQL", 0.3), topic("csharp", "C#", 0.8)],
   traps: [],
   jobs: [],
 };
-const base = { topic: "SQL", reason: "due", code: null, author: null, last: null, level: "easy", wanted: null } as const;
+const base = { topic: "SQL", reason: "due", code: null, author: null, last: null, related: null, level: "easy", wanted: null } as const;
 const choice: Question = { ...base, id: "q1", q: "Hangisi?", kind: "choice", options: ["elma", "armut"] };
 const order: Question = { ...base, id: "q2", q: "Sırala", kind: "order", options: ["iki", "bir"] };
 const recall: Question = {
@@ -118,6 +119,7 @@ beforeEach(() => {
     cases: () => [vaka],
     case_results: () => [],
     remove_question: () => true,
+    refill: () => ({ added: 0, batches: 0, max: 2, hold: null, error: null }),
   };
   window.scrollTo = vi.fn() as typeof window.scrollTo;
   mockWindows("main");
@@ -172,7 +174,7 @@ test("ilk soru doğrudan ekrandadır, tur baştan sona yürür ve yanıtlar doğ
   screen.getByText("Çünkü elma değil.");
   screen.getByText("Doğru cevap");
   screen.getByText("Senin seçimin, yanlış");
-  screen.getByText("Yarım gün sonra yeniden sorulacak.");
+  screen.getByText("En erken yarın yeniden sorulacak.");
   await click("Sonraki");
 
   // Sıralama, tıklayarak; T: tahmin.
@@ -757,4 +759,67 @@ test("mentorun yanıtı paragraf, madde ve kod olarak görünür, HTML çalışm
   expect(within(reply).getByText("await").tagName).toBe("CODE");
   within(reply).getByText("<img src=x onerror=alert(1)>");
   expect(reply.querySelector("img")).toBeNull();
+});
+
+test("yeni soru kalmadıysa tur sonunda söylenir; yazdırma o konu için istenir, soru gelince tur açılır", async () => {
+  answers.mentor_status = () => [claude];
+  answers.overview = () => ({ ...overview, due: 3, mistakes: 4 });
+  render(<App />);
+  await screen.findByText("Claude bağlı");
+  answers.start_session = () => [];
+  await goTo("Konular");
+  await click("SQL: Çalış");
+  await screen.findByRole("heading", { name: "Bu konuda yeni soru kalmadı" });
+  expect(screen.queryByRole("button", { name: "Bir tur daha" })).toBeNull();
+  await click("Mentora yeni soru yazdır");
+  expect(called("write_questions")).toEqual([{ topics: ["sql"] }]);
+  await act(async () => void (await emit("writing", { state: "started" })));
+  expect(button("Mentora yeni soru yazdır")).toHaveProperty("disabled", true);
+  // Hata olursa "Yeniden dene" de aynı konuyu ister.
+  await act(async () => void (await emit("writing", { state: "failed", code: "offline", message: "" })));
+  await click("Yeniden dene");
+  expect(called("write_questions")).toEqual([{ topics: ["sql"] }, { topics: ["sql"] }]);
+  await act(async () => void (await emit("writing", { state: "done", count: 5 })));
+  await click("Bir tur daha");
+  expect(called("start_session").at(-1)).toEqual({ scope: { mode: "topics", ids: ["sql"] } });
+  // O haber eskidi: yine boş gelirse yine söylenir.
+  await screen.findByRole("heading", { name: "Bu konuda yeni soru kalmadı" });
+
+  await click("Yanlışlarımı yeniden çöz (4)");
+  expect(called("start_session").at(-1)).toEqual({ scope: { mode: "mistakes" } });
+  await screen.findByRole("heading", { name: "Yanlışların" });
+  await click("Zamanı gelen tekrarları çöz (3)");
+  expect(called("start_session").at(-1)).toEqual({ scope: { mode: "due" } });
+});
+
+test("dolu turun sonunda bir tur daha açılır, gösterilen soru bildirilir", async () => {
+  const seven = Array.from({ length: 7 }, (_, index) => ({ ...recall, id: `r${index}` }));
+  answers.start_session = () => seven;
+  render(<App />);
+  for (const [index] of seven.entries()) {
+    await click("Beklenen noktaları göster");
+    await click("Kaydet");
+    await click(index === 6 ? "Turu bitir" : "Sonraki");
+  }
+  await screen.findByRole("button", { name: "Bir tur daha" });
+  expect(screen.queryByText(/yeni soru kalmadı/)).toBeNull();
+  expect(called("question_shown")).toEqual(seven.map(({ id }) => ({ id })));
+});
+
+test("tekrar zamanı gelen fikir başka soruyla gelince bunu söyler", async () => {
+  answers.start_session = () => [{ ...choice, related: { at: Date.now() / 1000 - 86_400, outcome: "wrong" } }];
+  render(<App />);
+  await screen.findByText("Aynı fikri ölçen bir soruyu dün yanlış yanıtlamıştın, bu kez farklı bir soruyla geldi.");
+});
+
+test("arka planda yazma Ayarlar'da kapatılır; bugünkü sayı ve bekleme nedeni görünür", async () => {
+  answers.refill = () => ({ added: 7, batches: 1, max: 2, hold: "limit", error: null });
+  render(<App />);
+  await goTo("Ayarlar");
+  await screen.findByText("Bugün 7 yeni soru eklendi. Arka planda 1 / 2 parti kullanıldı.");
+  screen.getByText(/hakkın azaldığı için şimdilik beklemede/);
+  const group = screen.getByRole("group", { name: /arka planda yazılsın/ });
+  fireEvent.click(within(group).getByLabelText("Kapalı"));
+  await waitFor(() => expect(called("save_settings")).toEqual([{ settings: { ...settings, refill: false } }]));
+  await waitFor(() => expect(screen.queryByText(/şimdilik beklemede/)).toBeNull());
 });

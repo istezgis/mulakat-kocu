@@ -17,7 +17,10 @@ Mülakatta "neden bunu seçtiniz?" sorusunun cevapları. Her birinde bedelini de
 | **Rubrik cevaptan önce** | Puan cevaba göre uydurulamaz | Beklenmedik iyi bir çözüm eksik puan alabilir |
 | **Kör sınama** | Modelin kendinden emin hatasını yakalar | İki kat kullanım |
 | **"Eminim / Tahmin"** | Tutturmak ile bilmeyi ayırır | Her soruda bir karar daha |
-| **Turda en çok 3 tekrar** | Biriken tekrar insanı bıktırır | Bazı sorular biraz geç gelir |
+| **Turda en çok 2 birebir tekrar**, aynı gün hiç | Aynı soruyu görmek bıktırır, cevabı değil soruyu ezberletir | Bazı tekrarlar birkaç gün gecikir; kullanıcı isterse hepsini kendisi açar |
+| **Tekrar kavrama bağlı**, soruya değil | Fikri yeni bir durumda hatırlamak ezberden güçlüdür | Her soruya etiket gerekir |
+| **Yeni soru bitince tur kısa kalır** | Sessizce tekrar etmek, uygulama bozukmuş gibi görünür | Bazı turlar 7 sorudan az |
+| **Arka planda günde en çok 2 parti** | Kullanım hakkı habersiz tükenmez | Çok çalışan, düğmeyle ek parti ister |
 | **Kapalı lisans** | Satışı düşünülüyor | Dışarıdan katkı gelmez |
 
 ## Bir cümlelik proje tanımı

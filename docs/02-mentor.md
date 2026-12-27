@@ -97,9 +97,9 @@ Bu dosyanın en öğretici kısmı. Üç klasik tuzak var:
 Akış dört adımdır:
 
 1. **Yaz.** Zayıf üç konu, var olan sorular, roller ve özgeçmiş gönderilir; 5 soru istenir.
-2. **Kör sınama.** Şıklar karıştırılır, doğru cevap **gösterilmeden** aynı modele çözdürülür. Seçtiği şık yazarken doğru dediği değilse ya da "bu soru tartışmalı" diyorsa soru atılır. Denetçi seviyeyi de kendisi biçer, istenen seviyeyi görmez. Kolay istenip zor çıkan ya da tersi atılır; bir adımlık fark görüş farkı sayılır.
+2. **Kör sınama.** Şıklar karıştırılır, doğru cevap **gösterilmeden** aynı modele çözdürülür. Seçtiği şık yazarken doğru dediği değilse ya da "bu soru tartışmalı" diyorsa soru atılır. Denetçiye konunun var olan soruları da verilir; birinin aynısını başka kelimelerle soran soru `copy` işaretlenir ve atılır. Denetçi seviyeyi de kendisi biçer, istenen seviyeyi görmez. Kolay istenip zor çıkan ya da tersi atılır; bir adımlık fark görüş farkı sayılır.
 3. **Bağlantıları doğrula.** Aşağıda, `links.rs`.
-4. **Kaydet.** Çekirdeğin `validate` kapısından geçerse.
+4. **Kaydet.** Metni var olan bir soruya çok benzemiyorsa (`Coach::has_copy_of`) ve çekirdeğin `validate` kapısından geçerse.
 
 **Neden 2. adım:** Dil modelleri kendinden emin biçimde yanlış yazabilir. Yanlış bir "doğru cevap" ezberlemek hiç çalışmamaktan kötüdür. Bu yöntem hatayı azaltır, sıfırlamaz; o yüzden mentor sorularında "Soru hatalı, kaldır" düğmesi var.
 
@@ -116,6 +116,10 @@ let picked = answer.option.checked_sub(1).and_then(|i| sheets[index].get(i));
 - **Olumlu tarif**: "iş yerinde karşılaşılan bir karar sor". Yalnızca yasak listesi vermekten iyi çalışır.
 - **Bilinen kusurlar açıkça yasak**: doğru şık en uzunu olmasın. Modeller doğru şıkkı uzun yazmaya eğilimlidir; bunu fark eden kullanıcı bilmeden doğru bulur.
 - İstem İngilizce, çıktı senin dilinde.
+
+### Kavram
+
+Özet, var olan soruları kavramı ve metniyle verir (`existing`), farklı durumla yeniden sorulacak kavramları ayrıca listeler (`vary`). Bu kavramlar şemada adıyla zorunlu alandır: yalnızca istemde istendiğinde gerçek mentor birini atladı, ötekine başka ad verdi. Mentor öteki sorulara bir kavram etiketi yazar; `label` onu tek biçime getirir ("Lock Ordering" → `lock-ordering`), yoksa aynı kavram iki ayrı kavram sayılırdı.
 
 ### Seviye
 

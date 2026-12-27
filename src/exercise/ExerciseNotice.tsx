@@ -50,7 +50,7 @@ export function ExerciseNotice() {
 
 function describe({ asked, passed, source, other_level }: NewExercise, all: Texts) {
   const t = all.exercise;
-  if (passed === 0) return t.none;
+  if (passed === 0) return source === "ready" ? t.noneReady : t.none;
   if (source === "ready") {
     return [t.resultReady(asked, passed), other_level > 0 && all.level.exercise(other_level)].filter(Boolean).join(" ");
   }

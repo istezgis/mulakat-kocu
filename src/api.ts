@@ -18,10 +18,16 @@ export type LevelChoice = "auto" | Level;
 export type Reason = "due" | "weak" | "new" | "past" | "exercise";
 
 export type Scope = { mode: "daily" } | { mode: "weak" } | { mode: "topics"; ids: string[] }
-  | { mode: "exercise"; id: number };
+  | { mode: "exercise"; id: number }
+  /** Yalnızca zamanı gelen tekrarlar. */
+  | { mode: "due" }
+  /** Son yanıtı yanlış olanlar; aynı gün de çözülebilir. */
+  | { mode: "mistakes" };
 
 /** Konunun ya da şartın durumu. Sınırları yalnızca Rust bilir: crates/core/src/mastery.rs. */
 export type State = "weak" | "growing" | "ready" | "unmeasured";
+
+export type LastAnswer = { at: number; outcome: Outcome };
 
 export type Question = {
   id: string;
@@ -33,7 +39,9 @@ export type Question = {
   options: string[];
   author: string | null;
   /** Bu soruya verilen son yanıt; `at` Unix saniyesi. */
-  last: { at: number; outcome: Outcome } | null;
+  last: LastAnswer | null;
+  /** Soru yeni, ama tekrar zamanı gelen bir fikri ölçüyor: o fikre verilen son yanıt. */
+  related: LastAnswer | null;
   /** null: seviyesi bilinmiyor (eski mentor sorusu). */
   level: Level | null;
   /** İstenen seviyede yeni soru kalmadığı için en yakını geldiyse, istenen seviye. */
@@ -93,7 +101,10 @@ export type Job = {
 };
 
 export type Overview = {
+  /** Bugün çözülebilecek, zamanı gelmiş tekrarlar. */
   due: number;
+  /** Son yanıtı yanlış olan sorular. */
+  mistakes: number;
   answered: number;
   topics: Topic[];
   traps: { topic: string; question: string; explain: string }[];
@@ -107,6 +118,8 @@ export type Settings = {
   profile: string;
   setup_done: boolean;
   level: LevelChoice;
+  /** Yeni soru azalınca mentor arka planda yazsın mı? */
+  refill: boolean;
 };
 
 export type MentorStatus = {
@@ -119,7 +132,19 @@ export type MentorStatus = {
 export type Writing =
   | { state: "started" }
   | { state: "done"; count: number }
-  | { state: "failed"; code: ErrorCode; message: string };
+  | { state: "failed"; code: ErrorCode; message: string }
+  /** Kendiliğinden başlayan yazım soru ekleyemedi; nedeni Ayarlar'da. */
+  | { state: "stopped" };
+
+/** Arka planda soru yazmanın bugünkü durumu. */
+export type Refill = {
+  added: number;
+  batches: number;
+  max: number;
+  /** Neden bekliyor: haftalık hak azaldı ya da okunamadı. */
+  hold: "limit" | "unknown" | null;
+  error: ErrorCode | null;
+};
 
 /** `found_by`: konuları kim buldu. "words" yalnızca kelime eşleşmesidir, ekranda öyle yazılır. */
 export type ReadJobs = { jobs: JobDraft[]; found_by: "mentor" | "words" | "list" };
@@ -307,6 +332,8 @@ const upload = async <T>(command: string, file: File, headers: Record<string, st
 export const api = {
   overview: () => invoke<Overview>("overview"),
   startSession: (scope: Scope) => invoke<Question[]>("start_session", { scope }),
+  /** Soru ekrana geldi. Yanıtlanmazsa sonraki turda öne geçmez. */
+  questionShown: (id: string) => invoke<void>("question_shown", { id }),
   answer: (id: string, answer: Answer, confident: boolean, exercise: number | null) =>
     invoke<Feedback>("answer", { id, answer, confident, exercise }),
   settings: () => invoke<Settings>("settings"),
@@ -373,7 +400,9 @@ export const api = {
   mentorStatus: () => invoke<MentorStatus[]>("mentor_status"),
   askMentor: (id: string, text: string) =>
     invoke<{ author: string; answer: string; video: Video | null }>("ask_mentor", { id, text }),
-  writeQuestions: () => invoke<void>("write_questions"),
+  /** `topics` boşsa yeni sorusu azalan konular seçilir. */
+  writeQuestions: (topics: string[]) => invoke<void>("write_questions", { topics }),
+  refill: () => invoke<Refill>("refill"),
   onWriting: (handle: (event: Writing) => void) =>
     listen<Writing>("writing", (event) => handle(event.payload)),
 };

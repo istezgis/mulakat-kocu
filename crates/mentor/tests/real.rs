@@ -5,10 +5,13 @@
 
 use std::time::Instant;
 
+use coach_core::Coach;
 use coach_core::content::Bank;
 use coach_core::documents;
-use coach_core::model::Lang;
-use coach_mentor::{cli, postings};
+use coach_core::model::{Answer, Body, Lang};
+use coach_core::store::Store;
+use coach_mentor::links::Online;
+use coach_mentor::{cli, postings, questions};
 
 const POSTING: &str = "Örnek Ödeme A.Ş. Kıdemli Backend Developer arıyor.\n\
     Aranan nitelikler:\n- En az 5 yıl C# ve .NET deneyimi\n- MSSQL üzerinde sorgu iyileştirme\n\
@@ -82,4 +85,49 @@ fn the_real_programs_report_their_tokens() {
         println!("{choice}: {:?}", seen.lock().unwrap());
         assert!(matches!(seen.lock().unwrap()[..], [(Some(_), false)]));
     }
+}
+
+/// Tek konuya bir parti (en çok 5 soru). Uydurma bir kullanıcının bellekteki kaydına yazılır.
+/// Mentoru `MENTOR` seçer: claude, chatgpt ya da auto.
+#[test]
+#[ignore = "gerçek hesap gerekir, bir parti soru yazdırır"]
+fn one_small_batch_brings_new_ideas_and_no_copies() {
+    let now = 1_800_000_000;
+    let mut coach = Coach::new(Store::in_memory().unwrap()).unwrap();
+    // İki kavram çözüldü: biri yanlış, biri doğru. Mentordan bunları başka durumla sorması istenir.
+    for (id, correct) in [("sql-deadlock", false), ("sql-window", true)] {
+        let answer = match coach.bank().question(id).unwrap().body.clone() {
+            Body::Choice { answer, wrong } => {
+                Answer::Choice { text: if correct { answer } else { wrong[0].t.clone() } }
+            }
+            other => panic!("çoktan seçmeli bekleniyordu: {other:?}"),
+        };
+        coach.answer(id, &answer, true, None, now).unwrap();
+    }
+    let brief = coach.topic_brief(&["sql".into()], now).unwrap();
+    let vary = brief.topics[0].vary.clone();
+    println!("farklı durumla istenen kavramlar: {vary:?}");
+
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = seen.clone();
+    let choice = std::env::var("MENTOR").unwrap_or("auto".into());
+    let mentor = cli::choose(&choice)
+        .unwrap()
+        .with_meter(std::sync::Arc::new(move |tokens, failed| sink.lock().unwrap().push((tokens, failed))));
+    let started = Instant::now();
+    let written = questions::write(&mentor, &Online::default(), &brief, now, &mut rand::rng()).unwrap();
+    println!("{} soru, {:?}, istekler {:?}", written.len(), started.elapsed(), seen.lock().unwrap());
+    for question in &written {
+        println!(
+            "\n[{:?}] {:?} kopya {}\n{}",
+            question.concept,
+            question.level,
+            coach.has_copy_of(question),
+            question.q
+        );
+        println!("  {:?}\n  açıklama: {}", question.body, question.explain);
+    }
+    assert!(!written.is_empty() && written.len() <= 5);
+    assert!(written.iter().all(|question| question.concept.is_some() && !coach.has_copy_of(question)));
+    assert!(written.iter().any(|question| vary.iter().any(|concept| concept == question.concept())));
 }

@@ -5,6 +5,15 @@
   align-items: flex-start;
   gap: 22px;
 }
+.round-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.round-end > div {
+  flex-basis: 100%;
+}
 .quiz-body > pre,
 .quiz-body > textarea {
   align-self: stretch;

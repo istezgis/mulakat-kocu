@@ -1,22 +1,24 @@
 /** Konular: ölçülenler durumuna göre üç grupta, ölçülmeyenler alan başlıkları altında. */
 import { useState } from "react";
-import { api, type Failure, type LevelChoice, type Scope, type Topic, toFailure } from "../api";
+import { api, type Failure, type LevelChoice, type Overview, type Scope, type Topic, toFailure } from "../api";
 import { byArea } from "../areas";
 import { ErrorNote } from "../ErrorNote";
 import { ExerciseBox, ExerciseToggle } from "../exercise/ExerciseBox";
 import { ExerciseNotice } from "../exercise/ExerciseNotice";
 import { useTexts } from "../i18n";
 import { TopicLevelPick } from "../LevelPick";
+import { RoundLinks } from "../today/RoundEnd";
 import { Confirm, GROUPS } from "../ui";
 
 type Props = {
-  topics: Topic[];
+  overview: Overview;
   onStart: (scope: Scope, name?: string) => void;
   onChange: () => Promise<void>;
 };
 
-export function Topics({ topics, onStart, onChange }: Props) {
+export function Topics({ overview, onStart, onChange }: Props) {
   const t = useTexts();
+  const { topics } = overview;
   const [failed, setFailed] = useState<{ failure: Failure; retry: () => void }>();
 
   const run = async (work: () => Promise<unknown>) => {
@@ -68,7 +70,10 @@ export function Topics({ topics, onStart, onChange }: Props) {
           <h1>{t.topics.title}</h1>
           <p className="muted">{t.topics.hint} {t.level.topicHint}</p>
         </div>
-        <ExerciseToggle />
+        <div className="row">
+          <RoundLinks overview={overview} onStart={onStart} />
+          <ExerciseToggle />
+        </div>
       </header>
       <ExerciseBox />
       <ExerciseNotice />

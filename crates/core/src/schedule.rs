@@ -9,6 +9,8 @@ pub const DAY: i64 = 86_400;
 const FIRST_INTERVAL: f64 = 3.0;
 const MAX_INTERVAL: f64 = 120.0;
 const START_EASE: f64 = 2.3;
+/// Yanıtın üstünden bu kadar geçmeden doğru bilmek hatırlamak sayılmaz: açıklama daha akılda.
+pub const REST: i64 = 8 * 3600;
 
 /// Bir sorunun tekrar durumu.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -24,8 +26,13 @@ pub struct Card {
 }
 
 /// Önceki duruma ve yeni sonuca bakıp sorunun bir sonraki durumunu hesaplar.
-/// `previous` ilk karşılaşmada `None` olur.
-pub fn next(previous: Option<Card>, outcome: Outcome, now: i64) -> Card {
+/// `previous` ilk karşılaşmada `None` olur; `last` o durumun yazıldığı yanıtın zamanıdır.
+pub fn next(previous: Option<Card>, last: Option<i64>, outcome: Outcome, now: i64) -> Card {
+    let elapsed = last.map_or(i64::MAX, |last| now - last);
+    // Az önce açıklamasını okuduğun soruyu doğru bilmen yarınki tekrarı ertelemez.
+    if let Some(card) = previous.filter(|_| outcome.is_correct() && elapsed < REST) {
+        return card;
+    }
     let (interval, ease, streak) = match previous {
         Some(card) => (card.interval, card.ease, card.streak),
         None => (0.0, START_EASE, 0),
@@ -33,11 +40,15 @@ pub fn next(previous: Option<Card>, outcome: Outcome, now: i64) -> Card {
 
     let (interval, ease, streak) = match outcome {
         Outcome::Solid if streak == 0 => (FIRST_INTERVAL, ease, 1),
-        Outcome::Solid => (interval * ease, ease + 0.05, streak + 1),
+        // Zamanından önce gelen doğru yanıt daha zayıf bir kanıttır: aralık, geçen süre kadar uzar.
+        Outcome::Solid => {
+            let waited = (elapsed as f64 / (interval * DAY as f64)).min(1.0);
+            (interval * (1.0 + (ease - 1.0) * waited), ease + 0.05, streak + 1)
+        }
         // Tahminle doğru: ceza yok ama ilerleme de yok, yarın tekrar.
         Outcome::Lucky => (1.0, ease, 0),
         Outcome::Wrong => (1.0, ease - 0.15, 0),
-        // Emin olunan yanlış en tehlikelisi: en erken bu geri gelir.
+        // Emin olunan yanlış en tehlikelisi: en erken bu geri gelir, ama aynı gün değil (bkz. `session`).
         Outcome::Overconfident => (0.5, ease - 0.25, 0),
     };
 

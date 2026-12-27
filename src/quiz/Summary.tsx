@@ -1,10 +1,10 @@
 import { useTexts } from "../i18n";
 import type { Result } from "./Quiz";
 
-type Props = { results: Result[]; onAgain: () => void };
+type Props = { results: Result[]; children: React.ReactNode };
 
 /** Tur sonu. Puanı kutlamak yerine, zorlanılan sorulardan akılda kalması gerekeni yineler. */
-export function Summary({ results, onAgain }: Props) {
+export function Summary({ results, children }: Props) {
   const t = useTexts();
   const right = results.filter((result) => result.feedback.correct).length;
   const learn = results.filter((result) => result.feedback.outcome !== "solid");
@@ -26,9 +26,7 @@ export function Summary({ results, onAgain }: Props) {
           </ul>
         </section>
       )}
-      <button className="primary" autoFocus onClick={onAgain}>
-        {t.summary.more}
-      </button>
+      {children}
     </div>
   );
 }

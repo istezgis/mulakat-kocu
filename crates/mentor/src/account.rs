@@ -19,7 +19,7 @@ const TIMEOUT: Duration = Duration::from_secs(20);
 /// sıradan bir istem sanabilir; hak harcamamak için sorulmaz.
 const CLAUDE_TELLS_USAGE: [u32; 3] = [2, 1, 319];
 const FIVE_HOURS: i64 = 300;
-const WEEK: i64 = 7 * 24 * 60;
+pub const WEEK: i64 = 7 * 24 * 60;
 
 /// `Debug` bilerek yok: e-posta yanlışlıkla bir kayda yazılmasın.
 #[derive(Serialize)]
@@ -51,7 +51,6 @@ pub fn account(provider: Provider) -> Result<Account> {
 }
 
 impl Cli {
-    #[doc(hidden)]
     pub fn account(&self) -> Result<Account> {
         match self.provider() {
             Provider::Claude => self.claude_account(),

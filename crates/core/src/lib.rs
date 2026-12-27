@@ -25,6 +25,7 @@ pub mod requirements;
 pub mod schedule;
 pub mod score;
 pub mod session;
+pub mod similarity;
 pub mod store;
 pub mod usage;
 pub mod view;
@@ -39,13 +40,14 @@ use error::{Error, Result};
 use level::{Level, LevelChoice};
 use mastery::State;
 use model::{Answer, Job, Lang, Outcome, Question, Requirement, Topic};
+use schedule::{Card, DAY, REST};
 use score::ScoreBoard;
-use session::{Reason, Scope};
+use session::{Reason, SESSION_SIZE, Scope};
 use store::{Attempt, SavedJob, Store, StoredFile};
 use usage::{MentorRequest, Usage};
 use view::{
-    Brief, BriefDocument, BriefTopic, Feedback, JobView, LastAnswer, Overview, QuestionView, Settings,
-    TopicView, Trap,
+    Brief, BriefDocument, BriefTopic, Feedback, JobView, Known, LastAnswer, Overview, QuestionView, Refill,
+    Settings, TopicView, Trap,
 };
 
 /// Uygulamanın beyni: soru bankası ile kayıtları bir araya getirir.
@@ -56,10 +58,22 @@ pub struct Coach {
     bank: Bank,
     store: Store,
     lang: Lang,
+    /// Uygulama açıkken gösterilmiş sorular.
+    shown: HashSet<String>,
 }
 
-/// Arka planda günde bir kez soru üretilir. 20 saat, saat kaymasına pay bırakır.
-const AUTO_BATCH_EVERY: i64 = 20 * 3600;
+/// Bir konuda, sorulan seviyede bundan az görülmemiş soru kaldıysa yenisi yazılır.
+const FEW_LEFT: usize = 5;
+/// Uygulamanın kendiliğinden başlattığı parti sayısı, günde.
+const MAX_REFILLS: usize = 2;
+/// İki parti arasında en az bu kadar beklenir; hata verince de hemen yeniden denenmez.
+const REFILL_EVERY: i64 = 3600;
+/// Mentor hiç çalışmadan dönen hatalar. Hak harcanmadığı için partiden sayılmaz.
+const FREE_ERRORS: [&str; 4] = ["offline", "signed_out", "limit", "no_mentor"];
+/// "Sık çalışılan konu" bu kadar günün yanıtlarından anlaşılır.
+const RECENT_DAYS: i64 = 14;
+/// Bir partide farklı senaryoyla yeniden sorulacak kavram sayısı; gerisi yeni kavram olsun.
+const MAX_VARY: usize = 2;
 /// Mentora gönderilen belge metninin sınırları (karakter). İlanın istediği beceriler genelde baştadır.
 const DOCUMENT_CHARS: usize = 4_000;
 const ALL_DOCUMENTS_CHARS: usize = 12_000;
@@ -73,7 +87,7 @@ impl Coach {
 
     pub fn new(store: Store) -> Result<Self> {
         let lang = read_lang(&store)?;
-        let mut coach = Self { bank: Bank::embedded(lang)?, store, lang };
+        let mut coach = Self { bank: Bank::embedded(lang)?, store, lang, shown: HashSet::new() };
         coach.reload_custom_questions()?;
         Ok(coach)
     }
@@ -124,37 +138,77 @@ impl Coach {
     ) -> Result<Vec<QuestionView>> {
         self.reload_custom_questions()?;
         if let Scope::Exercise { id } = scope {
-            return self.exercise(*id, rng);
+            return self.exercise(*id, now, rng);
         }
-        let attempts = self.store.attempts()?;
-        let cards = self.store.cards()?;
-        let mastery = mastery_by_topic(&attempts);
-        let demand = demand(&self.store.jobs()?);
-        let levels = self.levels(level, &mastery)?;
-        let input = session::Input {
-            questions: &self.bank.questions,
-            cards: &cards,
-            mastery: &mastery,
-            demand: &demand,
-            levels: &levels,
-            now,
-        };
-        let planned = session::plan(&input, scope, rng);
+        let record = self.record(level, now)?;
+        if *scope == Scope::Mistakes {
+            let mistakes = latest(&record.attempts).filter(|attempt| !attempt.outcome.is_correct());
+            return Ok(mistakes
+                .filter_map(|attempt| self.bank.question(&attempt.question_id))
+                .take(SESSION_SIZE)
+                .map(|question| self.view(question, Reason::Past, &record, rng))
+                .collect());
+        }
+        let planned = session::plan(&self.input(&record), scope, rng);
         Ok(planned
             .iter()
             .filter_map(|item| {
                 let question = self.bank.question(&item.question_id)?;
-                let mut view =
-                    QuestionView::new(question, self.bank.topic_name(&question.topic), item.reason, rng);
-                // Yanıtlar en yeniden eskiye sıralı: ilk eşleşen, son yanıttır.
-                view.last = attempts
-                    .iter()
-                    .find(|attempt| attempt.question_id == question.id)
-                    .map(|attempt| LastAnswer { at: attempt.at, outcome: attempt.outcome });
-                view.wanted = item.wanted;
-                Some(view)
+                Some(QuestionView { wanted: item.wanted, ..self.view(question, item.reason, &record, rng) })
             })
             .collect())
+    }
+
+    /// Sorunun ekrana giden hâli, önceki yanıtlarıyla birlikte.
+    fn view(&self, question: &Question, reason: Reason, record: &Record, rng: &mut impl Rng) -> QuestionView {
+        let mut view = QuestionView::new(question, self.bank.topic_name(&question.topic), reason, rng);
+        // Yanıtlar en yeniden eskiye sıralı: ilk eşleşen, son yanıttır.
+        let last = |fits: &dyn Fn(&str) -> bool| {
+            let attempt = record.attempts.iter().find(|attempt| fits(&attempt.question_id))?;
+            Some(LastAnswer { at: attempt.at, outcome: attempt.outcome })
+        };
+        view.last = last(&|id| id == question.id);
+        if view.last.is_none() && reason == Reason::Due {
+            let same = |id: &str| self.bank.question(id).is_some_and(|q| q.concept() == question.concept());
+            view.related = last(&same);
+        }
+        view
+    }
+
+    /// Soru ekrana geldi. Yanıtlanmadan yeni tur açılırsa aynı soru yeniden en öne çıkmasın.
+    pub fn mark_shown(&mut self, id: &str) {
+        self.shown.insert(id.to_string());
+    }
+
+    /// Seçim için gereken kayıtları bir kerede okur.
+    fn record(&self, level: Option<LevelChoice>, now: i64) -> Result<Record> {
+        let attempts = self.store.attempts()?;
+        let mastery = mastery_by_topic(&attempts);
+        Ok(Record {
+            cards: self.store.cards()?,
+            last: latest(&attempts).map(|attempt| (attempt.question_id.clone(), attempt.at)).collect(),
+            demand: demand(&self.store.jobs()?),
+            levels: self.levels(level, &mastery)?,
+            // Gece yarısını geçen çalışmada da az önce çözülen soru geri gelmesin.
+            today: self.store.day_start(now)?.min(now - REST),
+            attempts,
+            mastery,
+            now,
+        })
+    }
+
+    fn input<'a>(&'a self, record: &'a Record) -> session::Input<'a> {
+        session::Input {
+            questions: &self.bank.questions,
+            cards: &record.cards,
+            last: &record.last,
+            shown: &self.shown,
+            mastery: &record.mastery,
+            demand: &record.demand,
+            levels: &record.levels,
+            now: record.now,
+            today: record.today,
+        }
     }
 
     /// Konu → sorulacak seviye. Sıra: istekteki seçim, konunun kendi seçimi, genel seçim.
@@ -187,15 +241,15 @@ impl Coach {
         self.store.set_topic_level(topic, level)
     }
 
-    /// Kayıtlı egzersizin soruları. Sonradan kaldırılmış sorular atlanır.
-    fn exercise(&self, id: i64, rng: &mut impl Rng) -> Result<Vec<QuestionView>> {
+    /// Kayıtlı egzersizin soruları. Sonradan kaldırılmış ve bugün çözülmüş sorular atlanır.
+    fn exercise(&self, id: i64, now: i64, rng: &mut impl Rng) -> Result<Vec<QuestionView>> {
         let ids = self.store.exercise_questions(id)?;
+        let record = self.record(None, now)?;
         Ok(ids
             .iter()
+            .filter(|id| record.last.get(*id).is_none_or(|last| *last < record.today))
             .filter_map(|id| self.bank.question(id))
-            .map(|question| {
-                QuestionView::new(question, self.bank.topic_name(&question.topic), Reason::Exercise, rng)
-            })
+            .map(|question| self.view(question, Reason::Exercise, &record, rng))
             .collect())
     }
 
@@ -211,8 +265,17 @@ impl Coach {
         let question =
             self.bank.question(question_id).ok_or_else(|| Error::UnknownQuestion(question_id.to_string()))?;
         let outcome = grading::grade(question, answer, confident)?;
-        let card = schedule::next(self.store.cards()?.get(question_id).copied(), outcome, now);
-        let feedback = Feedback::new(question, outcome, card.interval, self.bank.videos(&question.topic));
+        // Tekrar hesabı kavramındır: aynı fikri ölçen başka bir soru kaldığı yerden sürdürür.
+        let cards = self.store.cards()?;
+        let last = latest(&self.store.attempts()?)
+            .map(|attempt| (attempt.question_id.clone(), attempt.at))
+            .collect::<HashMap<_, _>>();
+        let known = session::latest_by_concept(&self.bank.questions, &last).get(question.concept()).copied();
+        let previous = known.and_then(|known| cards.get(&known.id).copied());
+        let answered_at = known.and_then(|known| last.get(&known.id).copied());
+        let card = schedule::next(previous, answered_at, outcome, now);
+        let days = (card.due - now).max(0) as f64 / DAY as f64;
+        let feedback = Feedback::new(question, outcome, days, self.bank.videos(&question.topic));
         let attempt =
             Attempt { question_id: question.id.clone(), topic: question.topic.clone(), outcome, at: now };
         self.store.record(&attempt, card, exercise)?;
@@ -222,12 +285,10 @@ impl Coach {
     /// Ana ekranın ve MCP'nin kullandığı genel durum.
     pub fn overview(&mut self, now: i64) -> Result<Overview> {
         self.reload_custom_questions()?;
-        let attempts = self.store.attempts()?;
-        let cards = self.store.cards()?;
+        let record = self.record(None, now)?;
+        let Record { attempts, cards, mastery, demand, levels, .. } = &record;
         let jobs = self.store.jobs()?;
-        let mastery = mastery_by_topic(&attempts);
-        let demand = demand(&jobs);
-        let levels = self.levels(None, &mastery)?;
+        let questions: Vec<&Question> = self.bank.questions.iter().collect();
 
         let mut topics: Vec<TopicView> = self
             .bank
@@ -255,15 +316,16 @@ impl Coach {
 
         let jobs = jobs
             .into_iter()
-            .map(|SavedJob { id, job }| Ok(JobView::new(id, job, self.store.documents(id)?, &mastery)))
+            .map(|SavedJob { id, job }| Ok(JobView::new(id, job, self.store.documents(id)?, mastery)))
             .collect::<Result<_>>()?;
         Ok(Overview {
-            due: cards
-                .iter()
-                .filter(|(id, card)| card.due <= now && self.bank.question(id).is_some())
+            due: session::due(&self.input(&record), &questions).len(),
+            mistakes: latest(attempts)
+                .filter(|attempt| !attempt.outcome.is_correct())
+                .filter(|attempt| self.bank.question(&attempt.question_id).is_some())
                 .count(),
             answered: attempts.len(),
-            traps: self.traps(&attempts),
+            traps: self.traps(attempts),
             jobs,
             topics,
         })
@@ -446,13 +508,14 @@ impl Coach {
             &mut picked,
             self.round(&scope, Some(level), now, rng)?.into_iter().map(|question| question.id).collect(),
         );
-        // Bir tur 7 sorudur; daha çoğu istendiyse konunun kalan sorularıyla tamamlanır.
-        let levels = self.levels(Some(level), &mastery_by_topic(&self.store.attempts()?))?;
+        // Bir tur 7 sorudur; daha çoğu istendiyse konunun görülmemiş sorularıyla tamamlanır.
+        let Record { levels, last, .. } = self.record(Some(level), now)?;
         let gap = |question: &Question| {
             question.level.map_or(u8::MAX, |level| level.distance(levels[&question.topic]))
         };
         let mut rest: Vec<&Question> =
             self.bank.questions.iter().filter(|question| topics.contains(&question.topic)).collect();
+        rest.retain(|question| !last.contains_key(&question.id));
         rest.sort_by_key(|question| gap(question));
         merge(&mut picked, rest.iter().map(|question| question.id.clone()).collect());
         picked.truncate(count);
@@ -517,6 +580,7 @@ impl Coach {
             mentor: get("mentor", "auto")?,
             profile: get("profile", "")?,
             setup_done: get("setup_done", "")? == "yes",
+            refill: get("refill", "on")? == "on",
             level: LevelChoice::parse(&get("level", "auto")?).unwrap_or_default(),
         })
     }
@@ -533,6 +597,7 @@ impl Coach {
         self.store.set_setting("profile", settings.profile.trim())?;
         self.store.set_setting("setup_done", if settings.setup_done { "yes" } else { "" })?;
         self.store.set_setting("level", settings.level.as_str())?;
+        self.store.set_setting("refill", if settings.refill { "on" } else { "off" })?;
         if settings.lang != self.lang {
             self.lang = settings.lang;
             self.bank = Bank::embedded(self.lang)?;
@@ -541,22 +606,105 @@ impl Coach {
         Ok(())
     }
 
-    /// Günlük otomatik üretimin sırası geldiyse `true` döner ve sırayı kullanılmış sayar.
-    ///
-    /// Önce işaretleyip sonra üretmek bilinçli: üretim hata verirse uygulama her açılışta
-    /// yeniden deneyip kullanıcının kotasını harcamasın.
-    pub fn take_daily_batch(&mut self, now: i64) -> Result<bool> {
-        let last = self.store.setting("last_batch")?.and_then(|text| text.parse::<i64>().ok());
-        let ready = last.is_none_or(|last| now - last >= AUTO_BATCH_EVERY);
-        if ready {
-            self.store.set_setting("last_batch", &now.to_string())?;
+    /// Yeni sorusu azalan konular, en gerekli `count` tanesi: işlerde istenen, zayıf ve sık çalışılan
+    /// konular önce. Üçünden biri de değilse konu listeye girmez.
+    pub fn running_low(&mut self, count: usize, now: i64) -> Result<Vec<String>> {
+        self.reload_custom_questions()?;
+        let record = self.record(None, now)?;
+        let recent = |topic: &str| {
+            let since = now - RECENT_DAYS * DAY;
+            record.attempts.iter().filter(|attempt| attempt.topic == topic && attempt.at >= since).count()
+        };
+        let demand = |topic: &str| record.demand.get(topic).copied().unwrap_or(0);
+        // En çok olana oranla: 40 işin istediği konu, 5 işin istediğinin sekiz katı ağırdır.
+        let share = |value: usize, most: usize| if most == 0 { 0.0 } else { value as f64 / most as f64 };
+        let topics = &self.bank.topics;
+        let most_wanted = topics.iter().map(|topic| demand(&topic.id)).max().unwrap_or(0);
+        let most_studied = topics.iter().map(|topic| recent(&topic.id)).max().unwrap_or(0);
+
+        let mut low: Vec<(f64, usize, &str)> = topics
+            .iter()
+            .filter_map(|topic| {
+                let id = topic.id.as_str();
+                let level = Some(record.levels[id]);
+                let own = self.bank.questions.iter().filter(|q| q.topic == id && q.level == level);
+                let left = own.filter(|q| !record.last.contains_key(&q.id)).count();
+                let weak = State::of(record.mastery.get(id).copied()) == State::Weak;
+                let need = share(demand(id), most_wanted)
+                    + share(recent(id), most_studied)
+                    + if weak { 1.0 } else { 0.0 };
+                (left < FEW_LEFT && need > 0.0).then_some((need, left, id))
+            })
+            .collect();
+        low.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        Ok(low.into_iter().take(count).map(|(_, _, id)| id.to_string()).collect())
+    }
+
+    /// Arka planda bir parti yazmanın sırası mı? Mentorun kalan hakkına çağıran bakar.
+    pub fn refill_is_due(&mut self, now: i64) -> Result<bool> {
+        if !self.settings()?.refill || self.store.attempts()?.is_empty() {
+            return Ok(false);
         }
-        Ok(ready)
+        let last = self.store.writings(now - REFILL_EVERY)?;
+        Ok(last.iter().all(|writing| !writing.auto)
+            && self.refills_today(now)? < MAX_REFILLS
+            && !self.running_low(1, now)?.is_empty())
+    }
+
+    fn refills_today(&self, now: i64) -> Result<usize> {
+        let counts =
+            |error: &Option<String>| error.as_deref().is_none_or(|error| !FREE_ERRORS.contains(&error));
+        let today = self.store.writings(self.store.day_start(now)?)?;
+        Ok(today.iter().filter(|writing| writing.auto && counts(&writing.error)).count())
+    }
+
+    /// Partiyi başlamadan kaydeder. Dönen kimlik [`Self::finish_writing`] içindir.
+    pub fn start_writing(&self, auto: bool, now: i64) -> Result<i64> {
+        self.store.set_setting("refill_hold", "")?;
+        self.store.add_writing(auto, now)
+    }
+
+    pub fn finish_writing(&self, id: i64, added: usize, error: Option<&str>) -> Result<()> {
+        self.store.finish_writing(id, added, error)
+    }
+
+    /// Arka plan yazımı mentorun hakkı yüzünden bekliyor; nedeni Ayarlar'da görünür.
+    pub fn hold_refill(&self, why: &str) -> Result<()> {
+        self.store.set_setting("refill_hold", why)
+    }
+
+    pub fn refill(&self, now: i64) -> Result<Refill> {
+        let today = self.store.writings(self.store.day_start(now)?)?;
+        Ok(Refill {
+            added: today.iter().map(|writing| writing.added).sum(),
+            batches: self.refills_today(now)?,
+            max: MAX_REFILLS,
+            hold: self.store.setting("refill_hold")?.filter(|why| !why.is_empty()),
+            error: today.first().and_then(|writing| writing.error.clone()),
+        })
+    }
+
+    /// Bankada bunun neredeyse aynısı var mı? Yalnızca aynı konunun soruları karşılaştırılır.
+    pub fn has_copy_of(&self, question: &Question) -> bool {
+        let same_topic = self.bank.questions.iter().filter(|known| known.topic == question.topic);
+        same_topic.into_iter().any(|known| similarity::alike(&known.q, &question.q) >= similarity::COPY)
+    }
+
+    /// Yazılan konular için mentora verilecek özet.
+    pub fn topic_brief(&mut self, topics: &[String], now: i64) -> Result<Brief> {
+        let mut brief = self.brief(usize::MAX, now)?;
+        brief.topics.retain(|topic| topics.contains(&topic.id));
+        let ids: Vec<&str> = topics.iter().map(String::as_str).collect();
+        let jobs = self.overview(now)?.jobs;
+        brief.documents = self.brief_documents(&ids, &jobs)?;
+        Ok(brief)
     }
 
     /// Mentora verilecek çalışma özeti: en riskli `count` konu ve onlarda var olan sorular.
     pub fn brief(&mut self, count: usize, now: i64) -> Result<Brief> {
         let overview = self.overview(now)?;
+        let record = self.record(None, now)?;
+        let vary = |topic: &str| self.concepts_to_vary(topic, &record);
         let topics = overview
             .topics
             .iter()
@@ -567,6 +715,7 @@ impl Coach {
                 score: topic.score,
                 level: topic.level,
                 existing: self.existing(&topic.id),
+                vary: vary(&topic.id),
             })
             .collect();
         let ids: Vec<&str> = overview.topics.iter().take(count).map(|topic| topic.id.as_str()).collect();
@@ -583,8 +732,8 @@ impl Coach {
         let ids: Vec<&str> = topics.iter().map(|topic| topic.id.as_str()).collect();
         let jobs = self.overview(now)?.jobs;
         brief.documents = self.brief_documents(&ids, &jobs)?;
-        let mastery = mastery_by_topic(&self.store.attempts()?);
-        let levels = self.levels(Some(level), &mastery)?;
+        let record = self.record(Some(level), now)?;
+        let Record { mastery, levels, .. } = &record;
         brief.topics = topics
             .iter()
             .map(|topic| BriefTopic {
@@ -594,13 +743,35 @@ impl Coach {
                 // Henüz açılmamış konu listede yoktur; ölçülmemiş sayılır.
                 level: levels.get(&topic.id).copied().unwrap_or_else(|| level.resolve(State::Unmeasured)),
                 existing: self.existing(&topic.id),
+                // Kullanıcının isteği önde gelir; ona ayrıca konu dayatılmaz.
+                vary: Vec::new(),
             })
             .collect();
         Ok(brief)
     }
 
-    fn existing(&self, topic: &str) -> Vec<String> {
-        self.bank.questions.iter().filter(|q| q.topic == topic).map(|q| q.q.clone()).collect()
+    fn existing(&self, topic: &str) -> Vec<Known> {
+        let own = self.bank.questions.iter().filter(|q| q.topic == topic);
+        own.map(|q| Known { concept: q.concept.clone(), q: q.q.clone() }).collect()
+    }
+
+    /// Tekrarı en yakın olan ve görülmemiş kardeş sorusu bulunmayan kavramlar, zorlanılanlar önce.
+    fn concepts_to_vary(&self, topic: &str, record: &Record) -> Vec<String> {
+        let latest = session::latest_by_concept(&self.bank.questions, &record.last);
+        let unseen = |concept: &str| {
+            let mut own = self.bank.questions.iter().filter(|q| q.concept() == concept);
+            own.any(|q| !record.last.contains_key(&q.id))
+        };
+        let mut found: Vec<(Card, &String)> = latest
+            .into_values()
+            .filter(|question| question.topic == topic && !unseen(question.concept()))
+            // Etiketsiz eski sorunun kavram adı yoktur, mentora söylenemez.
+            .filter_map(|question| {
+                Some((record.cards.get(&question.id).copied()?, question.concept.as_ref()?))
+            })
+            .collect();
+        found.sort_by_key(|(card, concept)| (card.streak, card.due, *concept));
+        found.into_iter().take(MAX_VARY).map(|(_, concept)| concept.clone()).collect()
     }
 
     fn brief_documents(&self, topics: &[&str], jobs: &[JobView]) -> Result<Vec<BriefDocument>> {
@@ -621,11 +792,7 @@ impl Coach {
 
     /// Emin olup yanıldığın ve henüz düzeltmediğin sorular.
     fn traps(&self, attempts: &[Attempt]) -> Vec<Trap> {
-        let mut seen: HashSet<&str> = HashSet::new();
-        attempts
-            .iter()
-            // Yanıtlar yeniden eskiye geldiği için her sorunun yalnızca ilk kaydı günceldir.
-            .filter(|attempt| seen.insert(&attempt.question_id))
+        latest(attempts)
             .filter(|attempt| attempt.outcome == Outcome::Overconfident)
             .filter_map(|attempt| self.bank.question(&attempt.question_id))
             .map(|question| Trap {
@@ -635,6 +802,26 @@ impl Coach {
             })
             .collect()
     }
+}
+
+/// Seçim için bir kerede okunan kayıtlar.
+struct Record {
+    /// En yeniden en eskiye.
+    attempts: Vec<Attempt>,
+    cards: HashMap<String, Card>,
+    /// Soru → son yanıtının zamanı.
+    last: HashMap<String, i64>,
+    mastery: HashMap<String, f64>,
+    demand: HashMap<String, usize>,
+    levels: HashMap<String, Level>,
+    now: i64,
+    today: i64,
+}
+
+/// Her sorunun yalnızca son yanıtı. Yanıtlar yeniden eskiye geldiği için ilk görülen günceldir.
+fn latest(attempts: &[Attempt]) -> impl Iterator<Item = &Attempt> {
+    let mut seen: HashSet<&str> = HashSet::new();
+    attempts.iter().filter(move |attempt| seen.insert(&attempt.question_id))
 }
 
 /// Konu → hâkimiyet puanı. Yeterince ölçülmemiş konular haritada yer almaz.

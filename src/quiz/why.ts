@@ -6,13 +6,14 @@ import type { Texts } from "../i18n";
  * ölçülmüş skoru. İkisi de yoksa `undefined` döner ve ekrana bir şey yazılmaz.
  */
 export function whyThisQuestion(question: Question, topics: Topic[], t: Texts): string | undefined {
-  const { last, reason } = question;
+  const { last, related, reason } = question;
+  // `numeric: "auto"` 1 gün için "dün", 0 gün için "bugün" yazar.
+  const ago = (at: number) => new Intl.RelativeTimeFormat(t.locale, { numeric: "auto" }).format(-daysSince(at), "day");
+  if (related) return t.quiz.related[related.outcome](ago(related.at));
   if (last) {
-    // `numeric: "auto"` 1 gün için "dün", 0 gün için "bugün" yazar.
-    const when = new Intl.RelativeTimeFormat(t.locale, { numeric: "auto" }).format(-daysSince(last.at), "day");
     const wanted = topics.find((topic) => topic.name === question.topic)?.level;
-    const other = reason !== "exercise" && wanted !== undefined && question.level !== wanted;
-    return [t.quiz.back[last.outcome](when), other && t.level.repeats].filter(Boolean).join(" ");
+    const other = reason === "due" && wanted !== undefined && question.level !== wanted;
+    return [t.quiz.back[last.outcome](ago(last.at)), other && t.level.repeats].filter(Boolean).join(" ");
   }
   // Sorunun `topic` alanı konunun adıdır.
   const score = topics.find((topic) => topic.name === question.topic)?.score;

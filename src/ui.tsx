@@ -1,7 +1,7 @@
 /** Birden çok ekranın kullandığı küçük parçalar. */
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useId, useState } from "react";
-import { api, type State, type Video, type Writing } from "./api";
+import { type State, type Video, type Writing } from "./api";
 import { ErrorNote } from "./ErrorNote";
 import { useTexts } from "./i18n";
 
@@ -14,10 +14,10 @@ export function StateTag({ state }: { state: State }) {
   return <span className={`state ${state}`}>{t.states[state]}</span>;
 }
 
-export function WritingNote({ writing }: { writing: Writing | undefined }) {
+export function WritingNote({ writing, onRetry }: { writing: Writing | undefined; onRetry: () => void }) {
   const t = useTexts();
-  if (!writing) return null;
-  if (writing.state === "failed") return <ErrorNote failure={writing} onRetry={() => void api.writeQuestions()} />;
+  if (!writing || writing.state === "stopped") return null;
+  if (writing.state === "failed") return <ErrorNote failure={writing} onRetry={() => onRetry()} />;
   return (
     <p className="muted" role="status">
       {writing.state === "started" ? t.writing.started : t.writing.done(writing.count)}

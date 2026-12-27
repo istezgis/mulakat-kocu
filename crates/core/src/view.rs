@@ -26,6 +26,8 @@ pub struct QuestionView {
     pub author: Option<String>,
     /// Bu soruya verilen son yanıt. Ekran "neden bu soru?" cümlesini buradan kurar; yoksa yazmaz.
     pub last: Option<LastAnswer>,
+    /// Kendisi yeni, ama zamanı gelen bir kavram için seçildi: o kavrama verilen son yanıt.
+    pub related: Option<LastAnswer>,
     /// `None`: seviyesi bilinmiyor.
     pub level: Option<Level>,
     /// İstenen seviye bulunamadıysa o seviye; ekran bunu söyler.
@@ -68,6 +70,7 @@ impl QuestionView {
             options,
             author: question.origin.as_ref().map(|origin| origin.author.clone()),
             last: None,
+            related: None,
             level: question.level,
             wanted: None,
         }
@@ -185,7 +188,10 @@ impl JobView {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Overview {
+    /// Bugün çözülebilecek, zamanı gelmiş tekrarlar.
     pub due: usize,
+    /// Son yanıtı yanlış olan sorular.
+    pub mistakes: usize,
     pub answered: usize,
     pub topics: Vec<TopicView>,
     pub traps: Vec<Trap>,
@@ -207,6 +213,27 @@ pub struct Settings {
     /// Soruların genel seviyesi.
     #[serde(default)]
     pub level: LevelChoice,
+    /// Yeni soru azalınca mentor arka planda yazsın mı?
+    #[serde(default = "yes")]
+    pub refill: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// Arka planda soru yazmanın bugünkü durumu.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Refill {
+    /// Bugün eklenen soru; düğmeyle istenenler dahil.
+    pub added: u32,
+    /// Bugün arka planda kullanılan parti hakkı.
+    pub batches: usize,
+    pub max: usize,
+    /// Neden bekliyor: "limit" (haftalık hak azaldı) ya da "unknown" (haftalık hak okunamadı).
+    pub hold: Option<String>,
+    /// Son parti hata verdiyse kodu.
+    pub error: Option<String>,
 }
 
 /// Mentorun yeni soru yazmak için bilmesi gerekenler.
@@ -235,5 +262,14 @@ pub struct BriefTopic {
     /// Yazılacak soruların seviyesi.
     pub level: Level,
     /// Aynısı yazılmasın diye var olan sorular.
-    pub existing: Vec<String>,
+    pub existing: Vec<Known>,
+    /// Tekrarı yaklaşan ama başka sorusu olmayan kavramlar; farklı bir senaryoyla yeniden sorulmalı.
+    pub vary: Vec<String>,
+}
+
+/// Bankada var olan bir soru, mentora anlatıldığı kadarıyla.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Known {
+    pub concept: Option<String>,
+    pub q: String,
 }

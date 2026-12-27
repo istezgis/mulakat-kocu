@@ -35,9 +35,20 @@ pub struct Question {
     /// `None`: seviyesi bilinmiyor. Seviye seçimi eklenmeden önce yazılmış mentor sorularında böyledir.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level: Option<Level>,
+    /// Sorunun ölçtüğü tek fikir, örneğin "cache-stampede". Tekrar zamanı soruya değil kavrama bakar.
+    /// `None`: kavram etiketi eklenmeden önce yazılmış mentor sorusu; tek başına bir kavram sayılır.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub concept: Option<String>,
     /// Yalnızca yapay zekâ mentorun ürettiği sorularda doludur.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+}
+
+impl Question {
+    /// Aynı fikri ölçen sorular aynı adı döndürür.
+    pub fn concept(&self) -> &str {
+        self.concept.as_deref().unwrap_or(&self.id)
+    }
 }
 
 /// Mentorun ürettiği bir sorunun künyesi.

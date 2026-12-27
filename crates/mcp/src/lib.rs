@@ -30,6 +30,10 @@ pub struct CoachServer {
 pub struct NewQuestion {
     /// Topic id, exactly as returned by get_overview.
     topic: String,
+    /// The single idea it tests: two to four lowercase English words joined by hyphens, such as
+    /// "cache-stampede". Reuse the label from get_brief when the idea is already there.
+    #[serde(default)]
+    concept: Option<String>,
     /// The question, about a decision or situation at work.
     q: String,
     /// Optional short code snippet shown under the question.
@@ -88,8 +92,7 @@ impl CoachServer {
             // Nanosaniye: art arda eklenen iki soru aynı kimliği almasın.
             let id = format!("mcp-{}", since_epoch().as_nanos());
             let wrong = new.wrong.into_iter().map(|option| WrongOption { t: option.text, why: option.why });
-            coach
-                .add_question(Question {
+            let question = Question {
                     id: id.clone(),
                     topic: new.topic,
                     q: new.q,
@@ -98,9 +101,13 @@ impl CoachServer {
                     explain: new.explain,
                     mentor: new.mentor,
                     level: new.level.as_deref().and_then(Level::parse),
+                    concept: new.concept.filter(|concept| !concept.trim().is_empty()),
                     origin: Some(Origin { author: new.author, lang, source: None, video: None }),
-                })
-                .map_err(text)?;
+                };
+            if coach.has_copy_of(&question) {
+                return Err("The learner already has a question almost identical to this one. Write one about a different situation.".into());
+            }
+            coach.add_question(question).map_err(text)?;
             Ok(format!("Added question {id}."))
         })
     }

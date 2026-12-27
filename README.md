@@ -4,10 +4,10 @@ Başvurduğun işlerde aranan becerilere göre kısa quizler hazırlayan masaüs
 
 ## Nasıl çalışır
 
-- **7 soruluk turlar.** Tekrar zamanı gelenler, zayıf konular, yeni sorular ve geçmişten bir soru karışık gelir.
+- **7 soruluk turlar.** Tekrar zamanı gelenler, zayıf konular ve yeni sorular karışık gelir. Bugün çözdüğün soru bugün geri gelmez, bir turda daha önce gördüğün en çok 2 soru olur.
 - **Seviye.** Otomatik, Kolay, Orta ya da Zor. Otomatik, zayıf konuda kolay, hazır olduğun konuda zor soru getirir. Konular ekranında her konuya ayrı seviye verebilirsin. Zamanı gelen tekrarlar seviyeye bakmaz.
-- **"Eminim" ya da "Tahmin ediyorum".** Emin olup yanıldığın soru yarım gün sonra, bildiğin soru 3 gün sonra ve giderek seyrekleşerek döner.
-- **Mentor.** Bilgisayarındaki Claude Code ya da Codex, günde bir kez zayıf konularından yeni soru yazar. Kendi sorusunu yanıtı görmeden çözer; tutmayan soru eklenmez.
+- **"Eminim" ya da "Tahmin ediyorum".** Emin olup yanıldığın soru en erken ertesi gün, bildiğin soru 3 gün sonra ve giderek seyrekleşerek döner.
+- **Mentor.** Bilgisayarındaki Claude Code ya da Codex, yeni soru azalınca arka planda yazar: günde en çok 2 parti, haftalık hakkının %20'sinden azı kaldıysa hiç. Ayarlar'dan kapatılır. Kendi sorusunu yanıtı görmeden çözer; tutmayan soru eklenmez.
 - **İlana göre hazırlık.** İlanı PDF, DOCX ya da metin olarak ekle. Mentor şartları dayanak cümleleriyle çıkarır; her ilana ne kadar hazır olduğunu ve en büyük açığını görürsün.
 - **Egzersiz.** Bir sektör ya da konu yaz, ona göre soru hazırlansın.
 - **Vakalar.** Kurgu mülakat senaryosunu yazarak çöz; önceden belirlenmiş ölçütlerle puanlanır.

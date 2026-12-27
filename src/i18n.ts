@@ -141,6 +141,21 @@ const tr = {
     roundOf: (name: string) => `${name} turu`,
     back: "Günlük tura dön",
     weakStart: "Hepsini çalış",
+    dueTitle: "Zamanı gelen tekrarlar",
+    mistakesTitle: "Yanlışların",
+  },
+  /** Tur bitince ya da boş gelince. */
+  roundEnd: {
+    none: {
+      daily: "Çözmediğin yeni soru kalmadı",
+      weak: "Zayıf konularında yeni soru kalmadı",
+      topic: "Bu konuda yeni soru kalmadı",
+      exercise: "Bu egzersizin sorularını bugün çözdün",
+    },
+    rest: "Bugün çözdüğün sorular en erken yarın geri gelir.",
+    write: "Mentora yeni soru yazdır",
+    mistakes: (n: number) => `Yanlışlarımı yeniden çöz (${n})`,
+    due: (n: number) => `Zamanı gelen tekrarları çöz (${n})`,
   },
   writing: {
     started: "Mentor yeni soru yazıyor, bu sırada çalışmaya devam edebilirsin.",
@@ -181,6 +196,7 @@ const tr = {
     allPassed: (asked: number) => `${asked} soru istendi, hepsi denetimden geçti.`,
     resultReady: (asked: number, passed: number) =>
       `${asked} soru istendi, ${passed} soru bulundu. Mentor bağlı olmadığı için hazır sorulardan kuruldu.`,
+    noneReady: "Bu istek için bugün çözmediğin hazır soru kalmadı. Mentor bağlarsan yenisini yazar.",
     none: "Bu istekten kullanılabilir soru çıkmadı. İsteğini daha açık yazıp yeniden dene.",
     open: "Egzersizi aç",
     cancelled: "Egzersiz iptal edildi.",
@@ -194,6 +210,13 @@ const tr = {
       wrong: (when: string) => `Bu soru geri geldi, çünkü ${when} yanlış yanıtlamıştın.`,
       lucky: (when: string) => `Bu soru geri geldi, çünkü ${when} doğru bildin ama emin değildin.`,
       solid: (when: string) => `Bu soruyu ${when} bilmiştin, unutmaman için geri geldi.`,
+    } satisfies Record<Outcome, (when: string) => string>,
+    /** Aynı fikri ölçen başka bir soru, tekrar zamanı geldiği için seçildi. */
+    related: {
+      overconfident: (when: string) => `Aynı fikri ölçen bir soruda ${when} emin olup yanılmıştın, bu kez farklı bir soruyla geldi.`,
+      wrong: (when: string) => `Aynı fikri ölçen bir soruyu ${when} yanlış yanıtlamıştın, bu kez farklı bir soruyla geldi.`,
+      lucky: (when: string) => `Aynı fikri ölçen bir soruyu ${when} emin olmadan bilmiştin, bu kez farklı bir soruyla geldi.`,
+      solid: (when: string) => `Aynı fikri ölçen bir soruyu ${when} bilmiştin, unutmaman için farklı bir soruyla geldi.`,
     } satisfies Record<Outcome, (when: string) => string>,
     fromWeak: (topic: string, score: string) => `${topic} skorun ${score}, bu soru o yüzden geldi.`,
     by: (author: string) => `${author} yazdı`,
@@ -226,7 +249,7 @@ const tr = {
     next: "Sonraki",
     finish: "Turu bitir",
     again: (days: number) =>
-      days < 1 ? "Yarım gün sonra yeniden sorulacak." : `${Math.round(days)} gün sonra yeniden sorulacak.`,
+      Math.round(days) <= 1 ? "En erken yarın yeniden sorulacak." : `En erken ${Math.round(days)} gün sonra yeniden sorulacak.`,
     more: "Kaynak ve video",
     source: "Kaynağı aç",
     remove: "Soru hatalı, kaldır",
@@ -235,7 +258,6 @@ const tr = {
     askPlaceholder: "Anlamadığın yeri yaz",
     asking: "Düşünüyor",
     send: "Gönder",
-    empty: "Bu kapsamda çözülecek soru yok.",
   },
   summary: {
     title: (right: number, total: number) => `${total} sorudan ${right} doğru`,
@@ -446,7 +468,18 @@ const tr = {
     >,
     connection: "Bağlantılar",
     write: "Şimdi yeni soru yaz",
-    writeHint: "Günde bir kez kendiliğinden yazar. Bu düğme ek bir parti ister.",
+    writeHint: "Bir parti en çok 10 sorudur. Günlük sınıra sayılmaz.",
+    refill: "Yeni soru azalınca arka planda yazılsın",
+    refillChoices: { on: "Açık", off: "Kapalı" },
+    refillHint:
+      "Bir konuda çözmediğin 5'ten az soru kalınca mentor yenilerini yazar: günde en çok 2 parti, parti başına en çok 10 soru. Haftalık hakkının %20'sinden azı kaldıysa yazmaz.",
+    refillToday: (added: number, batches: number, max: number) =>
+      `Bugün ${added} yeni soru eklendi. Arka planda ${batches} / ${max} parti kullanıldı.`,
+    refillHold: {
+      limit: "Haftalık kullanım hakkın azaldığı için şimdilik beklemede.",
+      unknown: "Haftalık kullanım hakkın okunamadığı için şimdilik beklemede.",
+    },
+    refillError: (why: string) => `Son parti tamamlanmadı. ${why}`,
     profile: "Kısa özgeçmişin",
     profileHint: "Sorular seviyene göre yazılsın diye mentora gönderilir. Ad, telefon ya da şirket sırrı yazma.",
   },
@@ -622,6 +655,20 @@ const en: Texts = {
     roundOf: (name) => `${name} round`,
     back: "Back to today's round",
     weakStart: "Practise all",
+    dueTitle: "Reviews that are due",
+    mistakesTitle: "Your mistakes",
+  },
+  roundEnd: {
+    none: {
+      daily: "There are no new questions left",
+      weak: "There are no new questions left in your weak topics",
+      topic: "There are no new questions left in this topic",
+      exercise: "You answered every question in this exercise today",
+    },
+    rest: "Questions you answered today come back tomorrow at the earliest.",
+    write: "Have your mentor write new ones",
+    mistakes: (n) => `Redo my mistakes (${n})`,
+    due: (n) => `Do the reviews that are due (${n})`,
   },
   writing: {
     started: "Your mentor is writing new questions. You can keep practising.",
@@ -663,6 +710,7 @@ const en: Texts = {
     allPassed: (asked) => `${count(asked, "question")} requested, all passed the check.`,
     resultReady: (asked, passed) =>
       `${count(asked, "question")} requested, ${passed} found. No mentor is connected, so built-in questions were used.`,
+    noneReady: "No unsolved built-in questions are left for this request. Connect a mentor to have new ones written.",
     none: "No usable questions came out of this request. Describe it more precisely and try again.",
     open: "Open exercise",
     cancelled: "The exercise was cancelled.",
@@ -675,6 +723,12 @@ const en: Texts = {
       wrong: (when) => `This one is back because you got it wrong ${when}.`,
       lucky: (when) => `This one is back because you got it right ${when} but weren't sure.`,
       solid: (when) => `You knew this one ${when}. It's back so you don't forget it.`,
+    },
+    related: {
+      overconfident: (when) => `You were sure and wrong about this idea ${when}, so here it is in a different question.`,
+      wrong: (when) => `You got this idea wrong ${when}, so here it is in a different question.`,
+      lucky: (when) => `You got this idea right ${when} but weren't sure, so here it is in a different question.`,
+      solid: (when) => `You knew this idea ${when}. Here it is in a different question so you don't forget it.`,
     },
     fromWeak: (topic, score) => `Your ${topic} score is ${score}, which is why this question came up.`,
     by: (author) => `Written by ${author}`,
@@ -707,7 +761,9 @@ const en: Texts = {
     next: "Next",
     finish: "Finish round",
     again: (days) =>
-      days < 1 ? "You'll see this again in half a day." : `You'll see this again in ${count(Math.round(days), "day")}.`,
+      Math.round(days) <= 1
+        ? "You'll see this again tomorrow at the earliest."
+        : `You'll see this again in ${count(Math.round(days), "day")} at the earliest.`,
     more: "Source and video",
     source: "Open source",
     remove: "Wrong question, remove it",
@@ -716,7 +772,6 @@ const en: Texts = {
     askPlaceholder: "Write what is unclear",
     asking: "Thinking",
     send: "Send",
-    empty: "There are no questions to answer here.",
   },
   summary: {
     title: (right, total) => `${right} of ${total} correct`,
@@ -926,7 +981,18 @@ const en: Texts = {
     mentors: { auto: "Whichever is connected", claude: "Claude", chatgpt: "ChatGPT", off: "Off" },
     connection: "Connections",
     write: "Write new questions now",
-    writeHint: "This happens by itself once a day. The button asks for an extra batch.",
+    writeHint: "A batch is up to 10 questions. It doesn't count towards the daily limit.",
+    refill: "Write in the background when new questions run low",
+    refillChoices: { on: "On", off: "Off" },
+    refillHint:
+      "When a topic has fewer than 5 questions you haven't answered, your mentor writes more: at most 2 batches a day, up to 10 questions each. It stops when less than 20% of your weekly usage is left.",
+    refillToday: (added, batches, max) =>
+      `${count(added, "new question")} added today. ${batches} of ${max} background batches used.`,
+    refillHold: {
+      limit: "On hold for now because your weekly usage is running low.",
+      unknown: "On hold for now because your weekly usage couldn't be read.",
+    },
+    refillError: (why) => `The last batch didn't finish. ${why}`,
     profile: "Short CV",
     profileHint: "Sent to your mentor so questions match your level. Leave out names, phone numbers and company secrets.",
   },

@@ -72,7 +72,7 @@ Mentor dakikalarca sürebilir. Kilit elde tutulsaydı uygulama o süre boyunca d
 
 ## `background.rs`
 
-`start_daily` açılıştan 5 saniye sonra bakar: mentor açık mı, en az bir soru çözülmüş mü, bugünkü hak duruyor mu? Hepsi tamamsa `write` çalışır.
+`start_refill` açılıştan 5 saniye sonra ve her yarım saatte bir bakar. Çekirdek "sırası geldi" derse (`refill_is_due`) mentorun kalan haftalık hakkı sorulur. Hakkın %20'sinden azı kaldıysa ya da hak okunamadıysa yazılmaz, nedeni Ayarlar'da görünür. Bir parti iki konuya beşer sorudur.
 
 ```rust
 if state.writing.swap(true, Ordering::SeqCst) {
@@ -82,7 +82,7 @@ if state.writing.swap(true, Ordering::SeqCst) {
 
 - `swap`: `true` yaz, eskisini ver. Tek adımda olduğu için iki iş parçacığı aynı anda "boşmuş" diyemez. Önce okuyup sonra yazsaydık diyebilirdi (**race condition**).
 
-`write_batch` üç bölümdür: kilitle ve özeti al, kilitsiz üret, kilitle ve kaydet.
+`write_batch` üç bölümdür: kilitle ve özeti al, kilitsiz üret, kilitle ve kaydet. Konular tek tek yazılır; ikincisi hata verirse ilkinin soruları kalır. Kendiliğinden başlayan parti hata verirse ekranda uyarı açılmaz (`Stopped`).
 
 `app.emit("writing", …)` arayüze olay gönderir. SignalR ile istemciye haber vermek gibi.
 

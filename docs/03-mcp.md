@@ -43,6 +43,8 @@ fn get_overview(&self) -> Result<String, String> {
 
 Kimlik nanosaniyeyle üretilir (`mcp-…`); art arda eklenen iki soru çakışmaz.
 
+Soru ekleyen araç, var olan bir sorunun neredeyse aynısını kabul etmez ve nedenini söyler; bağlanan yapay zekâ başka bir durum yazabilsin diye.
+
 ## `serve`
 
 ```rust

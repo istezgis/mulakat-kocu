@@ -92,6 +92,10 @@ const en: Texts = { … };
 
 `Summary.tsx` puanı kutlamaz; zorlandığın soruların açıklamasını yineler. Tur bitiminde bir kez daha görmek hatırlamayı güçlendirir.
 
+### `today/RoundEnd.tsx`
+
+Turun sonu. 7'den kısa gelen tur yeni sorunun bittiğini gösterir: bunu söyler, "Mentora yeni soru yazdır" düğmesini öne çıkarır. "Yanlışlarımı yeniden çöz" ve "Zamanı gelen tekrarları çöz" düğmeleri burada ve Konular'da durur (`RoundLinks`).
+
 ## `styles/`
 
 - **Fikir:** konular üç grup arasında yer değiştirir: Zayıf, Gelişiyor, Hazır. Bugün'ün alt bandı, Konular ve İşler aynı üç grubu kullanır. İlerleme çubuğu ve gün serisi yoktur; ilerleme, konunun yan gruba geçmesidir.

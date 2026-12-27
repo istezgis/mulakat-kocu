@@ -2,7 +2,7 @@
  * Masadaki turu yönetir: soru göster, yanıtı gönder, geri bildirimi aç, sonrakine geç.
  * Turun sonunda aynı yerde özet gelir.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { type Answer, api, type Failure, type Feedback, type Level, type Question, toFailure, type Topic } from "../api";
 import { ErrorNote } from "../ErrorNote";
 import { useExercise } from "../exercise/ExerciseContext";
@@ -26,10 +26,11 @@ type Props = {
   /** Kullanıcı tura dokundu: üstüne kendiliğinden başka tur açılmamalı. */
   onTouch: () => void;
   onAnswered: () => void;
-  onAgain: () => void;
+  /** Turun sonunda, özetin altında ne yapılabileceği. Boş turda tek başına görünür. */
+  end: React.ReactNode;
 };
 
-export function Quiz({ questions, topics, exercise, active, onTouch, onAnswered, onAgain }: Props) {
+export function Quiz({ questions, topics, exercise, active, onTouch, onAnswered, end }: Props) {
   const t = useTexts();
   const [index, setIndex] = useState(0);
   const [results, setResults] = useState<Result[]>([]);
@@ -39,9 +40,14 @@ export function Quiz({ questions, topics, exercise, active, onTouch, onAnswered,
   const [sending, setSending] = useState(false);
 
   const question = questions[index];
+  const shown = question?.id;
+  useEffect(() => {
+    // Yalnızca sıralamayı etkiler; kaydedilemezse çalışmayı bölmeye değmez.
+    if (shown) api.questionShown(shown).catch(() => {});
+  }, [shown]);
+
   if (!question) {
-    if (questions.length === 0) return <p>{t.quiz.empty}</p>;
-    return <Summary results={results} onAgain={onAgain} />;
+    return questions.length === 0 ? end : <Summary results={results}>{end}</Summary>;
   }
 
   const submit = async (answer: Answer, confident: boolean) => {

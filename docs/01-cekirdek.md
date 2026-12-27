@@ -2,7 +2,7 @@
 
 Uygulamanın beyni. Pencere, ağ ve yapay zekâ burada yoktur; o yüzden bütün kuralları milisaniyeler içinde test edilir.
 
-Sıra: `model` → `error` → `content` → `grading` → `schedule` → `mastery` → `session` → `store` → `view` → `lib`.
+Sıra: `model` → `error` → `content` → `grading` → `schedule` → `mastery` → `similarity` → `session` → `store` → `view` → `lib`.
 
 ---
 
@@ -195,7 +195,10 @@ pub struct Card { pub interval: f64, pub ease: f64, pub due: i64, pub streak: u3
 ```rust
 let (interval, ease, streak) = match outcome {
     Outcome::Solid if streak == 0 => (FIRST_INTERVAL, ease, 1),
-    Outcome::Solid => (interval * ease, ease + 0.05, streak + 1),
+    Outcome::Solid => {
+        let waited = (elapsed as f64 / (interval * DAY as f64)).min(1.0);
+        (interval * (1.0 + (ease - 1.0) * waited), ease + 0.05, streak + 1)
+    }
     Outcome::Lucky => (1.0, ease, 0),
     Outcome::Wrong => (1.0, ease - 0.15, 0),
     Outcome::Overconfident => (0.5, ease - 0.25, 0),
@@ -205,6 +208,8 @@ let (interval, ease, streak) = match outcome {
 - `if streak == 0` bir **guard**'dır: kalıp uysa bile koşul da sağlanmalı.
 - `_` kolu bilerek yok. Yarın `Outcome`'a yeni seçenek eklersen derleyici seni buraya getirir.
 - **Örnek:** İlk kez bildin: 3 gün. Yine bildin: 3 × 2,3 = 6,9 gün. Yine: 6,9 × 2,35 ≈ 16 gün. Sonra emin olup yanıldın: yarım gün.
+- **Erken gelen doğru:** Zamanından önce sorulan soruyu bilmek daha zayıf bir kanıttır. Aralık yalnızca geçen süre kadar uzar: 10 günlük sorunun 5. gününde bildin, 20 değil 15 gün olur.
+- **8 saat kuralı (`REST`):** Açıklamayı az önce okuyup aynı soruyu bilmek hatırlamak değildir. Kart hiç değişmez, yarınki tekrar yerinde durur.
 - `let (interval, …)` aynı adı ikinci kez tanımlar (**shadowing**). Eski değer artık gerekmediği için yeni ad uydurmaktan iyidir.
 - `clamp(1.3, 2.8)`: çarpan bu aralıkta kalsın. Yoksa zor bir soru sonsuza dek her gün gelirdi.
 
@@ -242,7 +247,7 @@ let (interval, ease, streak) = match outcome {
 
 ```rust
 #[serde(tag = "mode", rename_all = "lowercase")]
-pub enum Scope { Daily, Weak, Topics { ids: Vec<String> } }
+pub enum Scope { Daily, Weak, Topics { ids: Vec<String> }, Due, Mistakes, Exercise { id: i64 } }
 ```
 
 - Arayüz `{ mode: "topics", ids: ["sql"] }` gönderir, serde bunu enum'a çevirir.
@@ -255,34 +260,45 @@ pub struct Input<'a> {
 - **`'a` ne:** Yaşam süresi. "Bu struct ödünç aldığı verilerden uzun yaşayamaz." Struct referans tutuyorsa derleyici bunu bilmek ister. Çalışırken hiçbir maliyeti yoktur.
 - `&[Question]`: dilim; `ReadOnlySpan<Question>` gibi.
 
-`plan` fonksiyonu dört aday listesi kurar:
+### Tekrar kuralları
 
-1. **due**: vakti gelmiş, en çok geciken önce.
-2. **weak**: zayıf konulardan. Sıralama anahtarı `(daha önce görüldü mü, seviyeye uzaklık, puan)` üçlüsüdür; `false < true` olduğu için görülmemişler öne geçer.
-3. **fresh**: hiç görülmemiş, istenen seviyeye en yakın olan önce. `spread_over_topics` her konudan birer tane, sonra ikinciler diye yayar; eşitlikte işlerinin çok istediği konu öne geçer.
-4. **past**: vakti gelmemiş ama görülmüş.
+1. **Bugün yanıtlanan soru bugün gelmez.** Tur, egzersiz ya da seviye değişimi fark etmez. Gece yarısını geçen çalışmada da son 8 saatin soruları bekler (`today`). Tek istisna, kullanıcının kendi açtığı "Yanlışlarımı yeniden çöz" turudur.
+2. **Tekrar zamanı sorunun değil kavramındır.** Her sorunun bir kavram etiketi vardır (`content/concepts.json`, örneğin `lock-ordering`). Zamanı gelen kavramın görülmemiş başka bir sorusu varsa o gelir. Doğru yanıtlanınca kavramın tekrarı karşılanmış olur ve kart kaldığı yerden büyür.
+3. **Bir turda birebir aynı sorudan en çok 2** (`MAX_REPEATS`). Fazlası sırada bekler, silinmez.
+4. **Boş yer eski soruyla dolmaz.** Yeni soru bittiyse tur kısa kalır, ekran bunu söyler.
 
-Seviye yalnızca **weak** ve **fresh** listelerini etkiler. Vakti gelen soru, seviyesi ne olursa olsun gelir; gelmeseydi unutulurdu. İstenen seviyede soru kalmadıysa en yakını gelir ve `Planned::wanted` dolar; ekran bunu söyler, mentor bağlıysa o seviyede soru yazdırmayı önerir.
+`plan` üç aday listesi kurar:
 
-```rust
-pool.shuffle(rng);
-```
-
-Önce karıştır, sonra sırala. Rust'ın `sort`'u kararlıdır (eşitlerin sırasını bozmaz), o yüzden eşit öncelikliler her turda farklı gelir.
+- **due**: zamanı gelen kavramlar. Sıra, gecikmenin aralığa oranıdır: yarın sorulacak bir yanlışın 3 gün gecikmesi, 60 günlük bir sorunun 3 gün gecikmesinden acildir.
+- **fresh**: görülmemiş sorular. Anahtar `(seviyeye uzaklık, kavram biliniyor mu, gösterildi mi, konudan kaçıncı, işlerdeki istek)`. `false < true` olduğu için hiç sorulmamış kavram öne geçer. `spread_over_topics` her konudan birer tane, sonra ikinciler diye yayar.
+- **weak**: `fresh` içinden zayıf konulardakiler.
 
 ```rust
 picker.take(&due, MAX_DUE, Reason::Due);
 picker.take(&weak, MAX_WEAK, Reason::Weak);
-if picker.count(Reason::Due) == 0 {
-    picker.take(&past, 1, Reason::Past);
-}
 picker.take(&fresh, SESSION_SIZE, Reason::New);
+picker.take(&due, SESSION_SIZE, Reason::Due);
 ```
 
-- **Neden sınır var:** 40 sorunun vakti geldiyse bile bir turda en çok 3 tanesi gelir. Tekrar yığını, bu tür uygulamaların bırakılma sebebidir. Yeni soru bitmişse kalan yerler yine tekrarla dolar.
-- `Picker` aynı soruyu iki kez almaz ve 7'de durur.
+- `Picker` bir turda her kavramdan tek soru alır, 7'de durur ve birebir tekrar hakkını sayar.
+- Son satır, yeni soru bittiğinde bekleyen kavramların görülmemiş sorularını alır; birebir tekrar sınırı yine geçerlidir.
+- `pool.shuffle(rng)` önce karıştırır, sonra sıralanır. Rust'ın `sort`'u kararlıdır (eşitlerin sırasını bozmaz), o yüzden eşit öncelikliler her turda farklı gelir.
+
+Seviye yalnızca **weak** ve **fresh** listelerini etkiler. Zamanı gelen tekrar, seviyesi ne olursa olsun gelir; gelmeseydi unutulurdu. İstenen seviyede soru kalmadıysa en yakını gelir ve `Planned::wanted` dolar; ekran bunu söyler.
+
+**Kanıt:** `tests/repeat.rs` farklı alışkanlıklarla 30 günlük kullanımı oynatır ve aynı gün tekrar olmadığını, turda en çok 2 tekrar geldiğini, hiçbir tekrarın erken sorulmadığını denetler.
 
 `interleave` açgözlü bir yerleştirmedir: her adımda, bir öncekiyle konusu ve türü en az çakışan soruyu seçer. `cost` bir `(bool, bool)` döndürür; tuple karşılaştırması konu çakışmasını tür çakışmasından önemli sayar. Karışık çalışmak (interleaving) zor hissettirir ama kalıcılığı artırır.
+
+---
+
+## `similarity.rs`: yakın kopya
+
+**Ne:** İki soru metninin benzerliği, 0 ile 1 arası. Metin üç harflik parçalara bölünür, ortak parçalar sayılır (Dice katsayısı).
+
+**Neden kelime değil:** Türkçede "siparişin" ve "siparişe" farklı kelimedir ama aynı şeyi anlatır. Üç harflik parçalar eke takılmaz.
+
+**Eşik 0,5:** Aynı konunun farklı soruları en çok 0,4, aynı sorunun başka kelimelerle yazılmışı 0,57 ve üstü çıktı. Bambaşka kelimelerle sorulan aynı durumu bu hesap yakalamaz; onu denetleyen mentor eler.
 
 ---
 
@@ -376,7 +392,7 @@ Bu sayı "işe alınma ihtimali" değildir ve ekranda öyle sunulmaz.
 
 ## Yeni tablolar
 
-`documents`, `topics`, `exercises`, `exercise_answers`, `requirements`, `cases`, `case_results`. Hepsi `CREATE TABLE IF NOT EXISTS` ile eklenir; var olan tablo değişmez. `tests/migration.rs` eski bir veritabanı kurup hiçbir satırın kaybolmadığını kanıtlar.
+`documents`, `topics`, `exercises`, `exercise_answers`, `requirements`, `cases`, `case_results`, `mentor_requests`, `writings` (yazdırılan partiler). Hepsi `CREATE TABLE IF NOT EXISTS` ile eklenir; var olan tablo değişmez. `tests/migration.rs` eski bir veritabanı kurup hiçbir satırın kaybolmadığını kanıtlar.
 
 ---
 
@@ -388,8 +404,10 @@ Bu sayı "işe alınma ihtimali" değildir ve ekranda öyle sunulmaz.
 pub fn answer(&mut self, question_id: &str, answer: &Answer, confident: bool, now: i64) -> Result<Feedback> {
     let question = self.bank.question(question_id).ok_or_else(|| Error::UnknownQuestion(…))?;
     let outcome = grading::grade(question, answer, confident)?;
-    let card = schedule::next(self.store.cards()?.get(question_id).copied(), outcome, now);
-    let feedback = Feedback::new(question, outcome, card.interval, self.bank.videos(&question.topic));
+    let known = session::latest_by_concept(&self.bank.questions, &last).get(question.concept()).copied();
+    let previous = known.and_then(|known| cards.get(&known.id).copied());
+    let card = schedule::next(previous, answered_at, outcome, now);
+    let feedback = Feedback::new(question, outcome, days, self.bank.videos(&question.topic));
     let attempt = Attempt { … };
     self.store.record(&attempt, card, now)?;
     Ok(feedback)
@@ -400,7 +418,7 @@ Satır satır:
 
 1. Soruyu bul. `ok_or_else`, `Option`'ı `Result`'a çevirir; `?` yoksa hatayla çıkar.
 2. Değerlendir.
-3. Eski kartı al (yoksa `None`), sonraki tekrarı hesapla. `.copied()` haritadaki kartın kopyasını verir.
+3. Kavramın son yanıtlanan sorusunun kartını al (yoksa `None`), sonraki tekrarı hesapla. `.copied()` haritadaki kartın kopyasını verir.
 4. Açıklamayı hazırla.
 5. Kaydet. Kayıt başarısızsa açıklama da dönmez; ekranda görünüp kaydolmamış yanıt olmaz.
 
@@ -408,7 +426,13 @@ Satır satır:
 
 `add_question` önce belleğe, sonra diske yazar; disk hata verirse bellekten geri alır.
 
-`take_daily_batch` hakkı **üretimden önce** harcar. Üretim hata verirse uygulama her açılışta yeniden deneyip abonelik kotanı yakmasın diye.
+### Havuz tükenmeden doldurmak
+
+`running_low`: sorulan seviyede 5'ten az görülmemiş sorusu kalan konular. Sıra, işlerdeki istek + son 14 gündeki çalışma + zayıflık toplamıdır; üçü de yoksa konu listeye girmez.
+
+`refill_is_due`: ayar açık mı, bugün 2 partiden az mı yazıldı, son denemenin üstünden bir saat geçti mi, azalan konu var mı? `start_writing` partiyi **yazmadan önce** kaydeder ki yarıda kapanan uygulama hakkı yeniden kullanmasın. Mentora hiç ulaşılamadıysa (internet yok, oturum kapalı) hak yanmaz.
+
+`concepts_to_vary`: tekrarı yaklaşan ama başka sorusu olmayan en çok 2 kavram. Mentor bunları farklı bir durumla sorar; 2. kural böyle beslenir.
 
 `mastery_by_topic`, `HashMap::entry(..).or_default().push(..)` kullanır: anahtar yoksa boş liste oluştur, sonra ekle. C#'taki `TryGetValue` + `Add` ikilisinin tek satırı.
 

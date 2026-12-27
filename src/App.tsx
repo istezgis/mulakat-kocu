@@ -1,7 +1,7 @@
 /** Ana iskelet: hangi ekran açık, hangi veri yüklü, masada hangi tur duruyor. */
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type LevelChoice, type NewExercise, type Provider, type Scope, type Settings, type Writing } from "./api";
+import { api, type LevelChoice, type NewExercise, type Provider, type Scope, type Settings, toFailure, type Writing } from "./api";
 import { ErrorNote } from "./ErrorNote";
 import { Boundary } from "./Boundary";
 import { ExerciseProvider } from "./exercise/ExerciseContext";
@@ -138,6 +138,13 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
     void refresh();
   }, [settings.lang, startRound, refresh]);
 
+  // "Yeniden dene" aynı konuları istesin diye son istek tutulur.
+  const wanted = useRef<string[]>([]);
+  const write = (topics = wanted.current) => {
+    wanted.current = topics;
+    api.writeQuestions(topics).catch((error) => setWriting({ state: "failed", ...toFailure(error) }));
+  };
+
   const go = (next: Tab) => {
     setTab(next);
     setVisited((now) => (now.includes(next) ? now : [...now, next]));
@@ -181,6 +188,7 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
             overview={data.overview}
             round={round}
             writing={writing}
+            onWrite={write}
             active={tab === "today"}
             level={settings.level}
             onLevel={setLevel}
@@ -190,7 +198,7 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
           />
         );
       case "topics":
-        return <Topics topics={data.overview.topics} onStart={start} onChange={refresh} />;
+        return <Topics overview={data.overview} onStart={start} onChange={refresh} />;
       case "jobs":
         return (
           <Jobs
@@ -221,7 +229,7 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
           />
         );
       case "settings":
-        return <SettingsScreen settings={settings} writing={writing} onSave={onSave} />;
+        return <SettingsScreen settings={settings} writing={writing} onWrite={write} onSave={onSave} />;
     }
   };
   const kept = KEPT.filter((name) => visited.includes(name));

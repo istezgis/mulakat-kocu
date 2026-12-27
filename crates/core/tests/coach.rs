@@ -118,19 +118,34 @@ fn answer_of_the_wrong_kind_is_rejected() {
 
 #[test]
 fn intervals_grow_when_known_and_reset_when_not() {
-    let first = schedule::next(None, Outcome::Solid, NOW);
+    let first = schedule::next(None, None, Outcome::Solid, NOW);
     assert_eq!((first.interval, first.due), (3.0, NOW + 3 * DAY));
-    let second = schedule::next(Some(first), Outcome::Solid, NOW);
-    assert!(second.interval > first.interval);
-    let forgotten = schedule::next(Some(second), Outcome::Overconfident, NOW);
-    assert_eq!(forgotten.due, NOW + DAY / 2);
+    let second = schedule::next(Some(first), Some(NOW), Outcome::Solid, first.due);
+    assert!((second.interval - 6.9).abs() < 1e-9);
+    let forgotten = schedule::next(Some(second), Some(first.due), Outcome::Overconfident, second.due);
+    assert_eq!(forgotten.due, second.due + DAY / 2);
     assert!(forgotten.ease < second.ease);
 
-    let mut card = first;
+    let (mut card, mut last) = (first, NOW);
     for _ in 0..50 {
-        card = schedule::next(Some(card), Outcome::Solid, NOW);
+        let due = card.due;
+        card = schedule::next(Some(card), Some(last), Outcome::Solid, due);
+        last = due;
     }
     assert_eq!(card.interval, 120.0);
+}
+
+/// Erken doğru yanıt aralığı tam uzatmaz; açıklamayı yeni okuyanın doğrusu hiç uzatmaz.
+#[test]
+fn an_early_right_answer_counts_only_for_the_time_that_passed() {
+    let card = schedule::Card { interval: 10.0, ease: 2.0, due: NOW + 10 * DAY, streak: 2 };
+    let half = schedule::next(Some(card), Some(NOW), Outcome::Solid, NOW + 5 * DAY);
+    assert_eq!(half.interval, 15.0);
+
+    let missed = schedule::next(None, None, Outcome::Overconfident, NOW);
+    assert_eq!(schedule::next(Some(missed), Some(NOW), Outcome::Solid, NOW + 600), missed);
+    // Yanlışsa bekleme süresine bakılmaz.
+    assert_eq!(schedule::next(Some(card), Some(NOW), Outcome::Wrong, NOW + 600).interval, 1.0);
 }
 
 #[test]
@@ -160,10 +175,11 @@ fn due_questions_return_but_do_not_fill_the_session() {
         }
     }
     let later = coach.start(&Scope::Daily, NOW + 4 * DAY, &mut rng()).unwrap();
-    assert_eq!(later.iter().filter(|q| q.reason == Reason::Due).count(), 3);
-    // Henüz vakti gelmediyse araya geçmişten yalnızca bir soru girer.
+    assert_eq!(later.iter().filter(|q| q.last.is_some()).count(), session::MAX_REPEATS);
+    assert_eq!(later.len(), SESSION_SIZE);
+    // Henüz vakti gelmediyse eski soru araya girmez.
     let soon = coach.start(&Scope::Daily, NOW + DAY, &mut rng()).unwrap();
-    assert_eq!(soon.iter().filter(|q| q.reason == Reason::Past).count(), 1);
+    assert!(soon.iter().all(|q| q.last.is_none()));
 }
 
 #[test]
@@ -179,7 +195,9 @@ fn weak_topic_is_found_prioritised_and_listed_first() {
     let recalls = recalls.filter(|q| matches!(q.body, Body::Recall { .. })).count();
     assert_eq!(overview.traps.len(), overview.topics[0].seen - recalls);
 
-    let round = coach.start(&Scope::Weak, NOW, &mut rng()).unwrap();
+    // Altısı da bugün çözüldü; zamanları yarın gelir.
+    assert!(coach.start(&Scope::Weak, NOW, &mut rng()).unwrap().is_empty());
+    let round = coach.start(&Scope::Weak, NOW + 2 * DAY, &mut rng()).unwrap();
     assert!(!round.is_empty() && round.iter().all(|q| ids_of(&coach, "kubernetes").contains(&q.id)));
 }
 
@@ -215,10 +233,13 @@ fn topics_wanted_by_jobs_come_first() {
     let input = session::Input {
         questions: &bank.questions,
         cards: &cards,
+        last: &HashMap::new(),
+        shown: &HashSet::new(),
         mastery: &mastery,
         demand: &demand,
         levels: &HashMap::new(),
         now: NOW,
+        today: NOW,
     };
     let planned = session::plan(&input, &Scope::Daily, &mut rng());
     assert!(planned.iter().any(|item| bank.question(&item.question_id).unwrap().topic == "rust"));
@@ -276,14 +297,6 @@ fn mentor_questions_follow_the_language_and_can_be_removed() {
     assert_eq!(coach.overview(NOW).unwrap().answered, 0);
     let embedded = ids_of(&coach, "sql").remove(0);
     assert!(!coach.remove_question(&embedded).unwrap(), "gömülü soru silinemez");
-}
-
-#[test]
-fn daily_batch_runs_once_a_day() {
-    let mut coach = coach();
-    assert!(coach.take_daily_batch(NOW).unwrap());
-    assert!(!coach.take_daily_batch(NOW + 3600).unwrap());
-    assert!(coach.take_daily_batch(NOW + DAY).unwrap());
 }
 
 #[test]
