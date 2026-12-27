@@ -1,25 +1,28 @@
 # Arayüz: `src/`
 
-React ve TypeScript. Ek bir arayüz kütüphanesi, yönlendirici ya da durum yöneticisi yok; dört ekran ve bir quiz için gerekmiyor.
+React ve TypeScript. Ek bir arayüz kütüphanesi, yönlendirici ya da durum yöneticisi yok; bu boyutta bir uygulama için gerekmiyor.
 
 ## Dosyalar
 
 | Dosya | İşi |
 |---|---|
 | `main.tsx` | Yazı tiplerini ve stilleri yükler, `App`'i ekrana koyar |
-| `App.tsx` | Hangi ekran açık, hangi veri yüklü |
+| `App.tsx` | Hangi ekran açık, hangi veri yüklü, masada hangi tur var |
 | `api.ts` | Rust ile tek temas noktası |
 | `i18n.ts` | Türkçe ve İngilizce metinler |
-| `ui.tsx` | Ortak küçük parçalar: hata, bağlantı, video listesi |
-| `screens/` | Bugün, Konular, İşler, Ayarlar |
-| `quiz/` | Tur, üç soru türü, açıklama, özet |
-| `styles.css` | Bütün görünüm |
+| `load.ts` | Veri yükleme: bekliyor, geldi, hata |
+| `areas.ts`, `icons.tsx`, `ui.tsx` | Konu alanları ve renkleri, menü işaretleri, ortak küçük parçalar |
+| `screens/` | İlk açılış, Bugün, Konular, İşler, Vakalar, Skor, Ayarlar |
+| `today/`, `quiz/` | Çalışma masası; soru, açıklama, özet |
+| `mentor/` | Bağlanma akışı ve penceresi |
+| `jobs/`, `cases/`, `exercise/`, `score/` | O ekranların parçaları |
+| `styles/` | Görünüm; renkler yalnızca `tokens.css` içinde |
 
 ## `api.ts`
 
 ```ts
-answer: (id: string, answer: Answer, confident: boolean) =>
-  invoke<Feedback>("answer", { id, answer, confident }),
+answer: (id: string, answer: Answer, confident: boolean, exercise: number | null) =>
+  invoke<Feedback>("answer", { id, answer, confident, exercise }),
 ```
 
 - `invoke` komutun adını ve argümanlarını Rust'a yollar, `Promise` döner.
@@ -29,10 +32,29 @@ answer: (id: string, answer: Answer, confident: boolean) =>
 ## `App.tsx`
 
 - `useState`: bileşenin hafızası. Değişince ekran yeniden çizilir. WPF'teki `INotifyPropertyChanged`'in yerini tutar.
-- `useEffect(…, [bağımlılıklar])`: ekranın dışıyla iş. Açılışta veri yükler ve "writing" olayını dinler. Döndürdüğü fonksiyon temizliktir; dinleyici kapatılmazsa sızar.
-- `attempt(work)`: hata yakalamayı tek yerde toplar.
+- `useEffect(…, [bağımlılıklar])`: ekranın dışıyla iş. Döndürdüğü fonksiyon temizliktir; dinleyici kapatılmazsa sızar.
+- `useRef`: değişince ekranı **çizdirmeyen** hafıza. Geç gelen bir olay en son değeri okusun diye kullanılır.
+- `KEPT`: Bugün, İşler ve Vakalar kapanmaz, gizlenir. Yarım tur ya da yazdığın vaka cevabı sekme değişince kaybolmaz.
 - Tema `<html data-theme="dark">` olarak yazılır; renk seçimini CSS yapar. `setTheme` pencere çubuğunu da değiştirir.
-- `<Quiz key={round.key}>`: `key` değişince React bileşeni sıfırdan kurar. Yeni tur eskisinin cevaplarını taşımaz.
+- "Başla" düğmesi yoktur: uygulama açılınca ilk soru masadadır.
+
+## `load.ts`
+
+İstekler numaralanır (`turn`). Yavaş gelen eski yanıt, yeni yanıtın üstüne yazmaz. Bu hataya **yarış durumu** denir; C#'ta eski isteği `CancellationToken` ile iptal ederek çözersin.
+
+## `mentor/MentorContext.tsx`
+
+Bağlanma akışı tek yerdedir; ilk ekran, Ayarlar ve pencere aynı durumu gösterir. `Flow` bir discriminated union'dır: `idle`, `confirm`, `running`, `failed`. "Hem çalışıyor hem hatalı" gibi saçma bir durum yazılamaz bile.
+
+`withMentor(iş)`: mentor varsa işi yapar; yoksa bağlanma penceresini açar, bağlanınca kaldığı yerden sürdürür.
+
+## `jobs/usePostings.ts`
+
+Dosyalar sırayla okunur; biri bozuksa ötekiler sürer. Onaylayana kadar hiçbir şey kaydedilmez. Dosya Rust'a bayt olarak gider, arayüzün diske erişimi yoktur.
+
+## `score/SortTable.tsx`
+
+Ölçülmemiş (`null`) satırlar iki yönde de sonda kalır: ölçülmemiş, zayıf demek değildir.
 
 ## `i18n.ts`
 
@@ -52,7 +74,7 @@ const en: Texts = { … };
 
 `submit` başında `if (sending || feedback) return;` var: çift tıklama iki yanıt kaydetmesin.
 
-`Submit.tsx` klavyeyi dinler: Enter "Eminim", T "Tahmin". Odak zaten bu düğmelerdeyse karışmaz, yoksa Enter iki kez sayılırdı.
+`keys.ts` klavyeyi dinler: A-D şık seçer, Enter "Eminim", T "Tahmin". Odak bir metin kutusunda ya da başka bir düğmedeyse karışmaz.
 
 `ChoiceQuestion.tsx` gerçek `<input type="radio">` kullanır, görünmez yapıp etiketi biçimlendirir. Böylece ok tuşları ve ekran okuyucu bedavaya çalışır. Yanıttan sonra gerekçeler her şıkkın altında açılır; `grid-template-rows: 0fr → 1fr` geçişi, yüksekliği bilmeden yumuşak açılma sağlar.
 
@@ -64,9 +86,10 @@ const en: Texts = { … };
 
 `Summary.tsx` puanı kutlamaz; zorlandığın soruların açıklamasını yineler. Tur bitiminde bir kez daha görmek hatırlamayı güçlendirir.
 
-## `styles.css`
+## `styles/`
 
-- **Fikir:** Sınav kâğıdı lacivert, mentorun kalemi pembe. Pembe yalnızca mentorun sözünde geçer; göz onu öğrenir.
+- **Fikir:** çalışma masası. Üç zemin tonu derinlik verir, gölge ve degrade yoktur. Sarı yalnızca eylemdedir, pembe yalnızca mentorun sözünde; göz onları öğrenir.
+- Konu alanlarının (Kod, Mimari, Veri…) rengi vardır ama anlam hiçbir yerde yalnızca renkle verilmez.
 - Renkler CSS değişkenidir. Koyu tema yalnızca değişkenleri değiştirir, tek bir kural bile tekrarlanmaz.
 - "Sistem" seçiliyken `prefers-color-scheme` izlenir. Koyu renkler iki yerde yazılıdır, çünkü CSS'te "seçildiyse YA DA sistem koyuysa" tek seçiciyle yazılamaz.
 - Yazı tipleri paketin içindedir, internet istemez. Gövde yazısı Atkinson Hyperlegible: benzer harfleri (I, l, 1 ve 0, O) ayırt etmek için tasarlanmıştır.
@@ -74,4 +97,4 @@ const en: Texts = { … };
 
 ## `App.test.tsx`
 
-Gerçek bileşenler çalışır, yalnızca Rust taklit edilir (`mockIPC`). Test, kullanıcı gibi düğmenin **adını** arar (`getByRole("button", { name: "Başla" })`). İç yapı değişse de davranış aynıysa test kırılmaz.
+Gerçek bileşenler çalışır, yalnızca Rust taklit edilir (`mockIPC`). Test, kullanıcı gibi düğmenin **adını** arar (`getByRole("button", { name: "Eminim" })`). İç yapı değişse de davranış aynıysa test kırılmaz.

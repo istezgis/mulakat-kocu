@@ -318,6 +318,51 @@ DTO katmanı. **Neden ayrı:** `Question` doğru cevabı içerir. Arayüze `Ques
 
 ---
 
+## `documents.rs`: belgeden metin
+
+- **Ne:** PDF, DOCX, TXT ve MD dosyasından düz metin çıkarır. Her şey bu bilgisayarda olur.
+- **Nasıl:** DOCX bir zip'tir; içindeki `word/document.xml` okunur, `<w:t>` etiketlerinin içi alınır. PDF için `pdf-extract` kütüphanesi kullanılır.
+- **Neden bu kadar denetim var:** belge dışarıdan gelir.
+  - `catch_unwind`: kütüphane panik yaparsa yalnızca bu okuma başarısız olur. C#'ta dış kütüphaneyi `try/catch` ile sarmak gibi.
+  - `endless`: kendini çağıran bir PDF yığını taşırır. Yığın taşması yakalanamaz (`StackOverflowException` gibi), bu yüzden okumadan önce bakılır.
+  - `MAX_BYTES`, `MAX_XML`: 20 MB'lık küçük görünen bir zip açılınca gigabaytlara çıkabilir (**zip bombası**).
+- `Problem` enum'u her sorunu ayrı tutar: parolalı, bozuk, taranmış, çok büyük, desteklenmiyor. Ekran her birine ayrı çözüm yazar.
+
+## `keywords.rs`: mentorsuz konu bulma
+
+Metinde "PostgreSQL", "Kafka" gibi kelimeleri arayıp 18 konuya eşler. Tam kelime aranır: "Java", "JavaScript" içinde sayılmaz. Ekranda "kelime eşleşmesiyle bulundu" yazar, çünkü bu bir tahmindir.
+
+## `requirements.rs`: uydurma şarta karşı
+
+```rust
+!texts.iter().any(|text| has_words(text, quote))
+```
+
+- **Ne:** Mentorun çıkardığı her şartın dayanak cümlesini belgede arar. Bulamazsa şartı atar.
+- **Neden:** Dil modeli ilanda olmayan bir şartı kendinden emin biçimde yazabilir. İsteme "uydurma" yazmak yetmez, kod denetlemelidir.
+- Yıl da denetlenir: "3 yıl" diyorsa cümlede 3 geçmelidir.
+
+## `readiness.rs`: ilana göre skor
+
+1. Teknik şartın skoru: quiz %70, vaka %30. Quizin cevabı kesindir, vaka puanı yorum içerir.
+2. İşin skoru: ağırlıklı ortalama. Zorunlu şart 3, tercih 1 ağırlığındadır.
+3. Aynı konu üç cümlede geçse de bir kez sayılır; yoksa ilanın yazım biçimi skoru değiştirirdi.
+4. Ölçülmemiş şart sıfır sayılmaz. Oranı ayrıca yazılır (`unmeasured`).
+5. Dil, diploma, deneyim yılı skora girmez; kullanıcı kendisi işaretler.
+
+Bu sayı "işe alınma ihtimali" değildir ve ekranda öyle sunulmaz.
+
+## `score.rs` ve `cases.rs`
+
+- `score.rs`: konu tablosu. Yeterli yanıt yoksa `None` döner, ekranda "ölçülmedi" yazar. `Option<f64>`, C#'taki `double?`.
+- `cases.rs`: dört hazır vaka ve kendini puanlama. Hazır vakalar `content/cases/` içindeki JSON'dan derleme anında programa gömülür.
+
+## Yeni tablolar
+
+`documents`, `topics`, `exercises`, `exercise_answers`, `requirements`, `cases`, `case_results`. Hepsi `CREATE TABLE IF NOT EXISTS` ile eklenir; var olan tablo değişmez. `tests/migration.rs` eski bir veritabanı kurup hiçbir satırın kaybolmadığını kanıtlar.
+
+---
+
 ## `lib.rs`: tek kapı, `Coach`
 
 **Ne:** Yukarıdakileri birleştirir. Dışarısı (kabuk, MCP) yalnızca bunu kullanır. Facade kalıbı.
@@ -361,5 +406,5 @@ Satır satır:
 Okumaya değer üç test:
 
 - `both_languages_have_the_same_questions`: iki dilde aynı kimlikler var mı? Çeviri unutulursa burası kırılır.
-- `brief_never_contains_company_names`: gizlilik sözünü testle tutar.
+- `brief_never_contains_company_names`: iş listesindeki şirket adları özete girmez. Eklediğin belgenin metni ise girer; içinde şirket adı geçebilir. README ve ekran bunu açıkça söyler.
 - `everything_survives_a_restart`: dosyayı kapatıp yeniden açar.

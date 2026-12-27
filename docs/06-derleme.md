@@ -32,6 +32,8 @@ Her push'ta üç iş yan yana koşar:
 
 Yeni sürüm: `package.json` içindeki `version`'ı artır ve `main`'e gönder.
 
+**Dikkat:** `package.json` içindeki *her* değişiklik bu işi tetikler. Sürüm numarası aynı kaldıysa Releases sayfasındaki eski kurulum silinir, yerine yenisi konur. Bağımlılık değişikliğini sürüm artışıyla birlikte gönder.
+
 ## `deny.toml`
 
 Uygulama satılabilsin diye bağımlılık lisansları her push'ta denetlenir. Listede olmayan bir lisans (örneğin GPL) gelirse derleme kırmızıya döner. Tek dikkat isteyen MPL-2.0: o paketlerin **kendi dosyalarını** değiştirip dağıtırsan o dosyaların kaynağını açman gerekir. Değiştirmiyoruz.

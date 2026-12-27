@@ -59,4 +59,8 @@ tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(asy
 
 ## Bağlamak
 
-Uygulamada **Ayarlar > Sohbetten eriş** bölümündeki komutu terminale yapıştır.
+Bu bölüm geliştirici içindir; uygulamanın ekranlarında terminal komutu gösterilmez. Uygulamanın programını `mcp` argümanıyla tanıt:
+
+```sh
+claude mcp add tutod -- "/Applications/TUTOD.app/Contents/MacOS/<program adı>" mcp
+```

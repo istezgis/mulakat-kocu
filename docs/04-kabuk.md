@@ -14,6 +14,8 @@ Yayın sürümünde Windows'a "ben pencereli uygulamayım" der; arkada konsol a�
 pub struct AppState {
     coach: Mutex<Coach>,
     writing: AtomicBool,
+    works: work::Works,
+    connecting: Mutex<Option<Arc<Session>>>,
 }
 ```
 
@@ -37,8 +39,8 @@ Controller katmanı. İş kuralı yoktur, yalnızca iletir.
 
 ```rust
 #[tauri::command(async)]
-pub fn answer(state: State<AppState>, id: String, answer: Answer, confident: bool) -> CommandResult<Feedback> {
-    Ok(state.coach().answer(&id, &answer, confident, now())?)
+pub fn answer(state: State<AppState>, id: String, answer: Answer, confident: bool, exercise: Option<i64>) -> CommandResult<Feedback> {
+    Ok(state.coach().answer(&id, &answer, confident, exercise, now())?)
 }
 ```
 
@@ -46,7 +48,7 @@ pub fn answer(state: State<AppState>, id: String, answer: Answer, confident: boo
 - `(async)`: komut arayüz iş parçacığında değil arka planda koşar. Yazmasaydık `ask_mentor` sürerken pencere donardı.
 - `Ok(…?)`: `?` çekirdek hatasını `Failure`'a çevirir. Bunu `impl From<…> for Failure` sağlar.
 
-`ask_mentor` ve `add_job_from_posting` içindeki blok önemlidir:
+`ask_mentor`, `read_jobs`, `create_exercise` ve `grade_case` içindeki blok önemlidir:
 
 ```rust
 let (settings, question) = {
@@ -57,6 +59,16 @@ let mentor = cli::choose(&settings.mentor)?;
 ```
 
 Mentor dakikalarca sürebilir. Kilit elde tutulsaydı uygulama o süre boyunca donmuş gibi olurdu. Kural: **kilitliyken yavaş iş yapma**.
+
+### Dosya almak
+
+`read_jobs` ve `attach_document` JSON değil ham bayt alır (`tauri::ipc::Request`). Bir PDF'i JSON sayı dizisine çevirmek onu birkaç kat büyütürdü. Dosya adı başlıkta gider; başlıklar yalnızca ASCII taşıdığı için adı arayüz kodlar, burada çözülür. Arayüzün dosya okuma izni yoktur: kullanıcı dosyayı kendisi bırakır ya da seçer.
+
+## `work.rs`: iptal edilebilen işler
+
+- **Ne:** Süren mentor işlerinin kaydı. "İptal" düğmesi buradan işareti kaldırır.
+- `Working` kapsamdan çıkınca `Drop` kaydı siler. C#'taki `using` + `IDisposable`.
+- Aynı türde yeni iş başlarsa eskisi durdurulur. Eski iş biterken yenisinin kaydını silmesin diye `ptr_eq` ile "bu benim kaydım mı?" diye bakılır (`ReferenceEquals`).
 
 ## `background.rs`
 

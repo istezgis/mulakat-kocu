@@ -7,9 +7,13 @@ Başvurduğun işlerde aranan becerilere göre kısa quizler hazırlayan masaüs
 - **7 soruluk turlar.** Tekrar zamanı gelenler, zayıf konular, yeni sorular ve geçmişten bir soru karışık gelir.
 - **"Eminim" ya da "Tahmin".** Emin olup yanıldığın soru yarım gün sonra, bildiğin soru 3 gün sonra ve giderek seyrekleşerek döner.
 - **Mentor.** Bilgisayarındaki Claude Code ya da Codex, günde bir kez zayıf konularından yeni soru yazar. Kendi sorusunu yanıtı görmeden çözer; tutmayan soru eklenmez.
-- **Sohbetten erişim.** MCP sunucusu sayesinde Claude'a "nerede zayıfım?" diye sorabilirsin.
+- **İlana göre hazırlık.** İlanı PDF, DOCX ya da metin olarak ekle. Mentor şartları dayanak cümleleriyle çıkarır; her ilana ne kadar hazır olduğunu ve en büyük açığını görürsün.
+- **Egzersiz.** Bir sektör ya da konu yaz, ona göre soru hazırlansın.
+- **Vakalar.** Kurgu mülakat senaryosunu yazarak çöz; önceden belirlenmiş ölçütlerle puanlanır.
+- **Terminalsiz bağlanma.** Claude ya da ChatGPT hesabını uygulamadaki düğmeyle bağlarsın. Onay tarayıcında verilir; uygulama parola ve oturum bilgisi görmez.
+- **Sohbetten erişim.** MCP sunucusunu Claude'a tanıtırsan sohbette "nerede zayıfım?" diye sorabilirsin. Şimdilik elle kurulur: [docs/03-mcp.md](docs/03-mcp.md).
 
-İlerlemen, iş listen ve özgeçmişin yalnızca senin bilgisayarında durur. Mentor soru yazarken konu puanların, başvurduğun roller ve yazdığın kısa özgeçmiş, seçtiğin yapay zekâ hizmetine gider; şirket adları gitmez. İlan ekle bölümüne yapıştırdığın metin ise olduğu gibi gider.
+İlerlemen, iş listen, belgelerin ve özgeçmişin senin bilgisayarında durur. Mentor soru yazarken konu puanların, başvurduğun roller ve yazdığın kısa özgeçmiş, seçtiğin yapay zekâ hizmetine gider; iş listendeki şirket adları gitmez. Eklediğin belgelerin ve yapıştırdığın ilanların metni ise, içinde şirket adı olsa da, mentor onları okurken ve soru ya da vaka yazarken gider. Vaka cevapların puanlanırken gider. Mentor bağlı değilse hiçbiri gitmez.
 
 ## Geliştirme
 

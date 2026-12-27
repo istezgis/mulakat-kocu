@@ -11,6 +11,10 @@ Mülakatta "neden bunu seçtiniz?" sorusunun cevapları. Her birinde bedelini de
 | **Soruların bir kısmı gömülü** | İlk açılışta, mentorsuz ve internetsiz çalışır | Yeni gömülü soru için yeni sürüm gerekir |
 | **CLI üzerinden mentor**, API değil | Var olan abonelik kullanılır, anahtar saklanmaz | Programın kurulu olması gerekir; satışta izin konusu var |
 | **`Model` trait'i** | Sağlayıcı değişince iş mantığı değişmez | |
+| **Giriş sistem tarayıcısında**, uygulamanın içinde değil | Kullanıcı gerçek adresi görür, parola bizden geçmez | Kısa süre başka pencereye geçilir |
+| **Belge yerelde okunur**, sonra metni gider | Dosyanın kendisi bilgisayardan çıkmaz, mentorsuz da çalışır | Taranmış (resim) PDF okunamaz |
+| **Şart ancak alıntısıyla kabul edilir** | Model ilanda olmayanı ekleyemez | Farklı kelimelerle yazılan doğru şart da elenebilir |
+| **Rubrik cevaptan önce** | Puan cevaba göre uydurulamaz | Beklenmedik iyi bir çözüm eksik puan alabilir |
 | **Kör sınama** | Modelin kendinden emin hatasını yakalar | İki kat kullanım |
 | **"Eminim / Tahmin"** | Tutturmak ile bilmeyi ayırır | Her soruda bir karar daha |
 | **Turda en çok 3 tekrar** | Biriken tekrar insanı bıktırır | Bazı sorular biraz geç gelir |
