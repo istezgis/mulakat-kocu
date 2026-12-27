@@ -28,6 +28,7 @@ const topic = (id: string, name: string, score: number | null): Topic => ({
   id,
   name,
   score,
+  state: score === null ? "unmeasured" : score < 0.5 ? "weak" : "ready",
   seen: 4,
   total: 6,
   jobs: 0,
@@ -36,13 +37,11 @@ const topic = (id: string, name: string, score: number | null): Topic => ({
 const overview: Overview = {
   due: 2,
   answered: 9,
-  streak: 2,
-  recent_days: [true, true, false, false, false, false, false],
   topics: [topic("sql", "SQL", 0.3), topic("csharp", "C#", 0.8)],
   traps: [],
   jobs: [],
 };
-const base = { topic: "SQL", reason: "due", code: null, author: null } as const;
+const base = { topic: "SQL", reason: "due", code: null, author: null, last: null } as const;
 const choice: Question = { ...base, id: "q1", q: "Hangisi?", kind: "choice", options: ["elma", "armut"] };
 const order: Question = { ...base, id: "q2", q: "Sırala", kind: "order", options: ["iki", "bir"] };
 const recall: Question = {
@@ -70,7 +69,7 @@ const noMentor: MentorStatus[] = [
   { ...claude, signed_in: false },
   { provider: "chatgpt", installed: false, signed_in: false, method: null },
 ];
-const board: ScoreBoard = { answered: 0, accuracy: null, overconfident: 0, streak: 0, topics: [], exercises: [] };
+const board: ScoreBoard = { answered: 0, accuracy: null, overconfident: 0, topics: [], exercises: [] };
 const vaka: Case = {
   id: "case-1",
   title: "Çift ödeme",
@@ -132,6 +131,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const press = (key: string, target: Element = document.body) => fireEvent.keyDown(target, { key });
+/** Şıkkı tuşla seçer. Yük altında soru, tuş dinleyicisinden bir an önce çizilebilir; seçilene kadar yineler. */
+const pick = (key: string, option: RegExp) =>
+  waitFor(() => {
+    press(key);
+    expect(screen.getByRole("radio", { name: option })).toHaveProperty("checked", true);
+  });
 const called = (command: string) => calls.filter((call) => call.command === command).map((call) => call.args);
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const click = async (name: string | RegExp) => fireEvent.click(await screen.findByRole("button", { name }));
@@ -157,10 +162,12 @@ test("ilk soru doğrudan ekrandadır, tur baştan sona yürür ve yanıtlar doğ
   // Çoktan seçmeli, klavyeyle: şık seçilmeden Enter bir şey göndermez.
   press("Enter");
   expect(called("answer")).toHaveLength(0);
-  press("a");
+  await pick("a", /elma/);
   press("Enter");
   await screen.findByText("Yanlış, üstelik emindin");
   screen.getByText("Çünkü elma değil.");
+  screen.getByText("Doğru cevap");
+  screen.getByText("Senin seçimin, yanlış");
   screen.getByText("Yarım gün sonra yeniden sorulacak.");
   await click("Sonraki");
 
@@ -186,10 +193,64 @@ test("ilk soru doğrudan ekrandadır, tur baştan sona yürür ve yanıtlar doğ
   await screen.findByRole("heading", { name: "3 sorudan 0 doğru" });
 });
 
+test("sorunun neden geldiği yalnızca gerçek kayıttan yazılır", async () => {
+  const at = Math.floor(Date.now() / 1000) - 3 * 86_400;
+  answers.start_session = () => [{ ...choice, last: { at, outcome: "overconfident" } }];
+  render(<App />);
+  await screen.findByText("Bu soru geri geldi, çünkü 3 gün önce emin olup yanılmıştın.");
+  cleanup();
+  answers.start_session = () => [{ ...choice, reason: "weak" }];
+  render(<App />);
+  await screen.findByText("SQL skorun %30, bu soru o yüzden geldi.");
+  cleanup();
+  answers.start_session = () => [{ ...choice, reason: "new" }];
+  render(<App />);
+  await screen.findByRole("heading", { name: "Hangisi?" });
+  expect(screen.queryByText(/geri geldi|o yüzden/)).toBeNull();
+});
+
+test("alt bant konuları durumuna göre gruplar, basınca o konu çalışılır", async () => {
+  answers.overview = () => ({ ...overview, topics: [...overview.topics, topic("rust", "Rust", null)] });
+  render(<App />);
+  const weak = await screen.findByRole("region", { name: "Zayıf" });
+  within(weak).getByRole("button", { name: "SQL: Çalış" });
+  within(screen.getByRole("region", { name: "Gelişiyor" })).getByText("Şimdilik boş.");
+  within(screen.getByRole("region", { name: "Hazır" })).getByRole("button", { name: "C#: Çalış" });
+  screen.getByText(/Ölçülmedi: 1 konu/);
+  fireEvent.click(within(weak).getByRole("button", { name: "SQL: Çalış" }));
+  await screen.findByRole("heading", { name: "SQL turu" });
+  expect(called("start_session").at(-1)).toEqual({ scope: { mode: "topics", ids: ["sql"] } });
+});
+
+test("çok iş varken liste daralır, aramayla bulunan iş açılır", async () => {
+  const jobs = Array.from({ length: 30 }, (_, id) => ({
+    id: id + 1,
+    company: `Şirket ${id + 1}`,
+    role: "Geliştirici",
+    from_posting: true,
+    topics: ["sql"],
+    documents: [],
+    score: null,
+    measured: 0,
+  }));
+  answers.overview = () => ({ ...overview, jobs });
+  render(<App />);
+  await goTo("İşler");
+  await screen.findByRole("heading", { name: "Şirket 1 için henüz ölçülmedi" });
+  expect(screen.queryByRole("button", { name: "Şirket 27" })).toBeNull();
+  await click("22 iş daha");
+  fireEvent.change(screen.getByLabelText("Şirket ya da rol ara"), { target: { value: "şirket 27" } });
+  expect(screen.queryByRole("button", { name: "Şirket 1" })).toBeNull();
+  await click("Şirket 27");
+  await click("Daralt");
+  // Daraltınca da seçili iş görünür kalır.
+  expect(button("Şirket 27").getAttribute("aria-pressed")).toBe("true");
+});
+
 test("sekme değişince yarım tur kaybolmaz", async () => {
   render(<App />);
   await screen.findByRole("heading", { name: "Hangisi?" });
-  press("a");
+  await pick("a", /elma/);
   press("Enter");
   await click("Sonraki");
   await screen.findByRole("heading", { name: "Sırala" });
@@ -203,7 +264,8 @@ test("sekme değişince yarım tur kaybolmaz", async () => {
 test("odak başka bir denetimdeyken tuşlar soruya gitmez", async () => {
   render(<App />);
   await screen.findByRole("heading", { name: "Hangisi?" });
-  press("a");
+  await pick("a", /elma/);
+  await click("Egzersiz oluştur");
   press("Enter", screen.getByLabelText("Ne çalışmak istiyorsun?"));
   press("Enter", button("Ayarlar"));
   press("b", screen.getByLabelText("Ne çalışmak istiyorsun?"));
@@ -331,14 +393,15 @@ test("egzersiz kurulur, tur ekrana gelir ve yanıtlar egzersizin kimliğiyle gid
   answers.create_exercise = () => ({ id: 42, title: "N+1", asked: 10, passed: 7, source: "mentor" });
   render(<App />);
   await screen.findByText("Claude bağlı");
+  await click("Egzersiz oluştur");
   fireEvent.change(screen.getByLabelText("Ne çalışmak istiyorsun?"), { target: { value: " EF Core N+1 " } });
   fireEvent.click(screen.getByLabelText("10"));
   fireEvent.click(screen.getByLabelText("Zor"));
-  await click("Egzersiz oluştur");
+  await click("Oluştur");
   expect(called("create_exercise")).toEqual([{ text: "EF Core N+1", count: 10, level: "hard" }]);
   await screen.findByText("10 soru istendi, 7 tanesi denetimden geçti.");
   await screen.findByRole("heading", { name: "Egzersiz sorusu" });
-  press("b");
+  await pick("b", /armut/);
   press("Enter");
   await screen.findByText("Açıklama metni");
   expect(called("answer")).toMatchObject([{ id: "e1", exercise: 42 }]);
@@ -349,6 +412,7 @@ test("skor tablosu zayıftan başlar, başlıkla sıralanır, ölçülmeyen hep 
     id,
     name,
     score,
+    state: "growing",
     answered,
     questions: answered,
     accuracy: null,
@@ -426,6 +490,7 @@ test("vaka mentorsuz: bütün ölçütler puanlanmadan kaydedilmez", async () =>
 const failExercise = async (code: string, message = "") => {
   answers.create_exercise = () => Promise.reject({ code, message });
   render(<App />);
+  await click(texts.tr.exercise.title);
   const box = await screen.findByLabelText<HTMLInputElement>(texts.tr.exercise.label);
   await screen.findByText("Claude bağlı");
   fireEvent.change(box, { target: { value: "Kafka" } });

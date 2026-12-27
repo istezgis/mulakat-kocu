@@ -27,7 +27,10 @@ export function AddJobs({ topics, onChange, onAdded }: Props) {
 
   return (
     <>
-      <h2>{t.jobs.add}</h2>
+      <header className="add-head">
+        <h1>{t.jobs.addTitle}</h1>
+        <p className="muted">{t.jobs.addHint}</p>
+      </header>
       <div
         className={over ? "drop over" : "drop"}
         onDragOver={(event) => {
@@ -42,7 +45,7 @@ export function AddJobs({ topics, onChange, onAdded }: Props) {
           if (files.length > 0) postings.read(files);
         }}
       >
-        <p className="drop-title">{t.jobs.drop}</p>
+        <h2>{t.jobs.drop}</h2>
         <p className="muted">{t.jobs.dropHint}</p>
         <FileButton
           label={t.jobs.pick}

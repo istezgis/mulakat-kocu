@@ -13,6 +13,9 @@ export type Making =
   | { at: "failed"; failure: Failure };
 
 type Exercise = {
+  /** İstek kutusu açık mı? */
+  asking: boolean;
+  ask: (open: boolean) => void;
   request: Request;
   change: (part: Partial<Request>) => void;
   making: Making;
@@ -37,6 +40,7 @@ type Props = {
 };
 
 export function ExerciseProvider({ onReady, onOpen, children }: Props) {
+  const [asking, ask] = useState(false);
   const [request, setRequest] = useState<Request>({ text: "", count: 5, level: "medium" });
   const [making, setMaking] = useState<Making>({ at: "idle" });
   const busy = useRef(false);
@@ -59,7 +63,10 @@ export function ExerciseProvider({ onReady, onOpen, children }: Props) {
     try {
       const made = await api.createExercise(text.trim(), count, level);
       setMaking({ at: "done", made, opened: made.passed > 0 && latest.current.onReady(made) });
-      if (made.passed > 0) setRequest((now) => ({ ...now, text: "" }));
+      if (made.passed > 0) {
+        setRequest((now) => ({ ...now, text: "" }));
+        ask(false);
+      }
     } catch (error) {
       setMaking({ at: "failed", failure: toFailure(error) });
     } finally {
@@ -68,6 +75,8 @@ export function ExerciseProvider({ onReady, onOpen, children }: Props) {
   };
 
   const value: Exercise = {
+    asking,
+    ask,
     request,
     change: (part) => setRequest((now) => ({ ...now, ...part })),
     making,

@@ -2,7 +2,7 @@ import type { Topic } from "../api";
 import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import { useMentor } from "../mentor/MentorContext";
-import { Busy, TopicName } from "../ui";
+import { Busy } from "../ui";
 import type { Postings, Row, Source } from "./usePostings";
 
 /** Okunan ilanların önizlemesi: dosya dosya durum, düzeltilebilir satırlar ve tek onay. */
@@ -12,7 +12,7 @@ export function Preview({ postings, topics }: { postings: Postings; topics: Topi
   if (sources.length === 0) return null;
   const complete = rows.every((row) => row.draft.role.trim() !== "");
   return (
-    <section className="preview" aria-label={t.jobs.preview}>
+    <section className="panel" aria-label={t.jobs.preview}>
       <div className="spread">
         <h2>{t.jobs.preview}</h2>
         {!reading && (
@@ -111,13 +111,9 @@ function DraftRow({ row, topics, postings }: { row: Row; topics: Topic[]; postin
       </div>
       {role.trim() === "" && <p className="bad">{t.jobs.roleNeeded}</p>}
       {ids.length > 0 ? (
-        <ul className="topic-list" aria-label={t.jobs.topics}>
-          {ids.map((id) => (
-            <li key={id}>
-              <TopicName id={id} name={nameOf(id)} />
-            </li>
-          ))}
-        </ul>
+        <p className="muted">
+          {t.jobs.topics}: {ids.map(nameOf).join(", ")}
+        </p>
       ) : (
         <p className="muted">{t.jobs.noTopics}</p>
       )}

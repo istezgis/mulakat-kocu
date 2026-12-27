@@ -56,10 +56,10 @@ export function RequirementForm({ requirement, topics, onSave, onCancel }: Props
         </label>
       </div>
       <div className="row">
-        <button className="primary" disabled={next.text.trim() === ""}>
+        <button className="secondary small" disabled={next.text.trim() === ""}>
           {t.common.save}
         </button>
-        <button type="button" className="secondary" onClick={onCancel}>
+        <button type="button" className="quiet" onClick={onCancel}>
           {t.common.cancel}
         </button>
       </div>

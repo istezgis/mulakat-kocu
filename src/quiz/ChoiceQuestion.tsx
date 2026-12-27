@@ -9,11 +9,20 @@ export type PartProps = {
   feedback: Feedback | undefined;
   /** Soru ekranda mı? Başka sekmedeyken klavye kısayolları çalışmamalı. */
   active: boolean;
+  /** Sorunun neden geldiği; kayıt yoksa boş. */
+  why: string | undefined;
   onSubmit: (answer: Answer, confident: boolean) => Promise<void>;
 };
 
-/** Çoktan seçmeli soru. Yanıttan sonra her yanlış şıkkın altında mentorun gerekçesi açılır. */
-export function ChoiceQuestion({ question, feedback, active, onSubmit }: PartProps) {
+/** En uzun şıkka göre sütun sayısı. Sayılar, 700 piksellik sütunda şıkkın bölünmediği uzunluklardır. */
+function columnsOf(options: string[]): string {
+  const longest = Math.max(...options.map((option) => option.length));
+  if (longest <= 14 && options.length === 4) return "options four";
+  return longest <= 38 ? "options two" : "options";
+}
+
+/** Çoktan seçmeli soru. Yanıttan sonra doğru şık ve senin seçimin yazıyla da belirtilir. */
+export function ChoiceQuestion({ question, feedback, active, why, onSubmit }: PartProps) {
   const t = useTexts();
   const [picked, setPicked] = useState<string>();
   // A-D ya da 1-4 tuşlarıyla seçim.
@@ -24,30 +33,30 @@ export function ChoiceQuestion({ question, feedback, active, onSubmit }: PartPro
 
   return (
     <>
-      <ol className="options" role="radiogroup" aria-label={question.q}>
+      <ol className={columnsOf(question.options)} role="radiogroup" aria-label={question.q}>
         {question.options.map((option, index) => {
-          const why = feedback?.wrong.find((wrong) => wrong.t === option)?.why;
+          const mine = picked === option;
           const right = feedback?.answer === option;
-          const state = right ? "right" : feedback && picked === option ? "wrong" : "";
+          const verdict = !feedback ? null : right ? t.quiz.rightOption : mine ? t.quiz.wrongOption : null;
+          const look = !feedback ? mine && "picked" : right ? "done right" : mine ? "done wrong" : "done";
           return (
-            <li key={option} className={state}>
-              <label>
+            <li key={option}>
+              <label className={look || undefined}>
                 <input
                   type="radio"
                   name={question.id}
-                  checked={picked === option}
+                  checked={mine}
                   disabled={!!feedback}
                   onChange={() => setPicked(option)}
                 />
                 <span className="key" aria-hidden="true">
                   {letter(index)}
                 </span>
-                <span className="option-text">{option}</span>
+                <span className="option-text">
+                  {option}
+                  {verdict && <span className="verdict">{verdict}</span>}
+                </span>
               </label>
-              {/* Kutu hep yerinde durur, yalnızca yüksekliği açılır; böylece geçiş yumuşak olur. */}
-              <div className={why ? "reveal open" : "reveal"}>
-                <p className="annotation">{why}</p>
-              </div>
             </li>
           );
         })}
@@ -55,8 +64,8 @@ export function ChoiceQuestion({ question, feedback, active, onSubmit }: PartPro
       {!feedback && (
         <Submit
           active={active}
-          keys={`${t.quiz.pickKeys(letter(question.options.length - 1))}, ${t.quiz.submitKeys}`}
           ready={picked !== undefined}
+          why={why}
           onAnswer={(confident) => picked && void onSubmit({ kind: "choice", text: picked }, confident)}
         />
       )}

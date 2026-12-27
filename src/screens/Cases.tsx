@@ -92,7 +92,7 @@ export function Cases({ jobs, job, onJob, onChange }: Props) {
         ) : cases.data.length === 0 ? (
           <p className="muted">{t.cases.empty}</p>
         ) : (
-          <ul className="job-lines">
+          <ul className="case-lines">
             {cases.data.map((one) => {
               const last = lastOf(one);
               return (

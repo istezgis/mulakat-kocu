@@ -43,9 +43,22 @@ export function Explanation({ question, feedback, last, onNext, onRemoved }: Pro
   return (
     <section className="explanation">
       <div role="status">
-        <h2 className={feedback.correct ? "good" : "bad"}>{title}</h2>
+        <h2 className={feedback.correct ? undefined : "bad"}>{title}</h2>
         <p>{feedback.explain}</p>
       </div>
+      {feedback.wrong.length > 0 && (
+        <section>
+          <h3>{t.quiz.whyNot}</h3>
+          <ul className="why-not">
+            {feedback.wrong.map((option) => (
+              <li key={option.t}>
+                <strong>{option.t}</strong>
+                {option.why}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <aside className="mentor-note">
         <h3>{t.quiz.mentorSays}</h3>
         <p>{feedback.mentor}</p>
@@ -118,7 +131,7 @@ function AskMentor({ questionId }: { questionId: string }) {
       {turns.map((turn, index) => (
         <div key={index}>
           <p className="asked">{turn.asked}</p>
-          <p className="annotation">{turn.answer}</p>
+          <p className="mentor-text">{turn.answer}</p>
           {turn.video && <VideoList videos={[turn.video]} />}
         </div>
       ))}

@@ -1,12 +1,14 @@
 /*
- * Görünüm fikri: çalışma masası. Üç zemin tonu var: kenar (menü), zemin (masa) ve yüzey (önündeki kâğıt).
- * Tekrar eden tek işaret "çentik"tir: cetvel çizgisi gibi, her çentik gerçek bir soruyu ya da şartı sayar.
+ * Görünüm fikri: orman. Koyu yeşil zemin, tek sarı, ortada bir soru.
+ * Çizgi, kenarlık, gölge ve geçişli renk yoktur; her ayrım tonla ve boşlukla yapılır.
+ * İlerleme çizgiyle değil yerle anlatılır: konu Zayıf, Gelişiyor ve Hazır grupları arasında yer değiştirir.
  */
+@import "./styles/fonts.css";
 @import "./styles/tokens.css";
 @import "./styles/base.css";
 @import "./styles/controls.css";
 @import "./styles/shell.css";
-@import "./styles/desk.css";
+@import "./styles/today.css";
 @import "./styles/quiz.css";
 @import "./styles/connect.css";
 @import "./styles/jobs.css";

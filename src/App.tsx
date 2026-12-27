@@ -17,7 +17,7 @@ import { SettingsScreen } from "./screens/Settings";
 import { Setup } from "./screens/Setup";
 import { Today } from "./screens/Today";
 import { Topics } from "./screens/Topics";
-import { Sidebar, type Tab } from "./Sidebar";
+import { TopBar, type Tab } from "./TopBar";
 import { useRound } from "./today/useRound";
 import { Busy } from "./ui";
 
@@ -173,16 +173,13 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
       case "today":
         return (
           <Today
-            {...data}
+            overview={data.overview}
             round={round}
             writing={writing}
             active={tab === "today"}
             onStart={start}
             onRefresh={() => void refresh()}
-            onOpenJob={(id) => {
-              setJob(id);
-              go("jobs");
-            }}
+            onTopics={() => go("topics")}
           />
         );
       case "topics":
@@ -207,6 +204,7 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
         return (
           <Score
             readiness={readiness}
+            traps={data.overview.traps}
             onStart={start}
             onToday={() => go("today")}
             onOpenJob={(id) => {
@@ -224,12 +222,12 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
   return (
     <ExerciseProvider onReady={exerciseReady} onOpen={openExercise}>
       <div className="shell">
-        <Sidebar tab={tab} onGo={go} />
+        <TopBar tab={tab} onGo={go} />
         <main className="content">
           {tab !== "today" && tab !== "topics" && <ExerciseNotice />}
           {overview.failure && <ErrorNote failure={overview.failure} onRetry={() => void overview.reload()} />}
           {kept.map((name) => (
-            <div key={name} className="screen" hidden={tab !== name}>
+            <div key={name} className={name === "today" ? "screen wide" : "screen"} hidden={tab !== name}>
               <Boundary>{screen(name)}</Boundary>
             </div>
           ))}

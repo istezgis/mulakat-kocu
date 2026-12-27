@@ -27,7 +27,7 @@ export function SettingsScreen({ settings, writing, onSave }: Props) {
   const save = (part: Partial<Settings>) => void run(() => onSave({ ...settings, ...part }));
 
   return (
-    <div className="settings">
+    <div className="settings column">
       <h1>{t.settings.title}</h1>
       {failure && <ErrorNote failure={failure} />}
       <div className="settings-pair">

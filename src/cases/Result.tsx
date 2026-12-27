@@ -1,7 +1,6 @@
 import type { Case, CaseResult, Mark } from "../api";
 import { useTexts } from "../i18n";
 import { totalOf } from "../screens/Cases";
-import { TopicName } from "../ui";
 
 /** Puanlanmış cevap: ölçüt ölçüt puan, cevaptan alıntı, eksik ve örnek güçlü cevap. */
 export function Result({ result, item, onAgain }: { result: CaseResult; item: Case; onAgain: () => void }) {
@@ -31,7 +30,7 @@ export function Marks({ marks, item, byMentor }: MarksProps) {
         return (
           <li key={mark.name} className="mark-row">
             <div className="spread">
-              <h4>{mark.topic ? <TopicName id={mark.topic} name={mark.name} /> : mark.name}</h4>
+              <h4>{mark.name}</h4>
               <span className="mark-points">{t.cases.points(mark.points)}</span>
             </div>
             <dl className="facts">

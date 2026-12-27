@@ -1,10 +1,15 @@
 import { useTexts } from "../i18n";
 import { useQuestionKeys } from "./keys";
 
-type Props = { ready: boolean; active: boolean; keys: string; onAnswer: (confident: boolean) => void };
+type Props = {
+  ready: boolean;
+  active: boolean;
+  why: string | undefined;
+  onAnswer: (confident: boolean) => void;
+};
 
-/** "Eminim" ve "Tahmin" düğmeleri ile Enter ve T kısayolları. */
-export function Submit({ ready, active, keys, onAnswer }: Props) {
+/** "Eminim" ve "Tahmin ediyorum" düğmeleri, Enter ve T kısayolları, yanında sorunun neden geldiği. */
+export function Submit({ ready, active, why, onAnswer }: Props) {
   const t = useTexts();
   useQuestionKeys(active && ready, (key, event) => {
     if (key !== "ENTER" && key !== "T") return;
@@ -15,13 +20,25 @@ export function Submit({ ready, active, keys, onAnswer }: Props) {
 
   return (
     <div className="row submit">
-      <button className="primary" disabled={!ready} onClick={() => onAnswer(true)}>
+      <button
+        className="primary"
+        title={t.quiz.key("Enter")}
+        aria-keyshortcuts="Enter"
+        disabled={!ready}
+        onClick={() => onAnswer(true)}
+      >
         {t.quiz.sure}
       </button>
-      <button className="secondary" disabled={!ready} onClick={() => onAnswer(false)}>
+      <button
+        className="secondary"
+        title={t.quiz.key("T")}
+        aria-keyshortcuts="T"
+        disabled={!ready}
+        onClick={() => onAnswer(false)}
+      >
         {t.quiz.guess}
       </button>
-      <p className="muted keys">{keys}</p>
+      {why && <p className="muted">{why}</p>}
     </div>
   );
 }

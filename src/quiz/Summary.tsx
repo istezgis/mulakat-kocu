@@ -16,10 +16,10 @@ export function Summary({ results, onAgain }: Props) {
       ) : (
         <section>
           <h3>{t.summary.learn}</h3>
-          <ul className="learned">
+          <ul className="lines">
             {learn.map(({ question, feedback }) => (
               <li key={question.id}>
-                <p>{question.q}</p>
+                <h4>{question.q}</h4>
                 <p className="muted">{feedback.explain}</p>
               </li>
             ))}

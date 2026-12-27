@@ -6,7 +6,7 @@
  */
 import { createContext, useContext } from "react";
 import type { Area } from "./areas";
-import type { ErrorCode, Lang, Level, MentorChoice, Need, Outcome, Provider, Reason, RequirementRow } from "./api";
+import type { ErrorCode, Lang, Level, MentorChoice, Need, Outcome, Provider, State } from "./api";
 
 const percent = (score: number) => Math.round(score * 100);
 /** İngilizcede tekil ve çoğul. */
@@ -28,8 +28,11 @@ const tr = {
     study: "Çalış",
     unmeasured: "ölçülmedi",
     percent: (score: number) => `%${percent(score)}`,
-    choose: "Seç",
   },
+  states: { weak: "Zayıf", growing: "Gelişiyor", ready: "Hazır", unmeasured: "Ölçülmedi" } satisfies Record<
+    State,
+    string
+  >,
   areas: {
     code: "Kod",
     architecture: "Mimari",
@@ -41,11 +44,9 @@ const tr = {
   } satisfies Record<Area, string>,
 
   mentor: {
-    title: "Mentor",
     names: { claude: "Claude", chatgpt: "ChatGPT" } satisfies Record<Provider, string>,
     connected: (name: string) => `${name} bağlı`,
-    off: "Kapalı",
-    none: "Bağlı değil",
+    offNow: "Mentor kapalı",
     checking: "Kontrol ediliyor",
     connecting: "Bağlanıyor",
     connect: "Bağlan",
@@ -84,32 +85,15 @@ const tr = {
     title: "Mentorunu seç",
     intro: "Mentor sana özel soru yazar, ilandaki şartları okur, vaka cevabını puanlar ve takıldığın yeri açıklar.",
     without: "Şimdilik mentorsuz devam et",
-    withoutHint: "Hazır sorular, konu haritası ve skor mentorsuz da çalışır. Sonra istediğin an bağlanabilirsin.",
+    withoutHint: "Hazır sorular, konular ve skor mentorsuz da çalışır. Sonra istediğin an bağlanabilirsin.",
   },
 
   today: {
     title: "Bugünün turu",
     weakTitle: "Zayıf konular turu",
     roundOf: (name: string) => `${name} turu`,
-    first: "Bildiklerinle bilmediklerini ayırmak için ilk soruyla başla.",
-    due: (n: number) => `Tekrar zamanı gelen ${n} soru var.`,
-    clear: "Tekrarların tamam, sırada yeni sorular var.",
     back: "Günlük tura dön",
-    week: "Son 7 gün",
-    streak: (n: number) => `${n} gündür aralıksız`,
-    worked: "çalışıldı",
-    notWorked: "çalışılmadı",
-    map: "Konu haritası",
-    mapHint: "Her çentik bir soru, dolu olanları gördün. Çalışmak için konuya tıkla.",
-    mapRow: (name: string, seen: number, total: number, score: string) =>
-      `${name}: çalış. ${total} sorudan ${seen} görüldü, skor ${score}`,
-    weakStart: "Zayıf konuları çalış",
-    jobs: "İşlere hazırlık",
-    jobsEmpty: "Başvurduğun ilanı ekle, hangi şarta ne kadar hazır olduğun burada görünsün.",
-    addJob: "İlan ekle",
-    allJobs: "Bütün işler",
-    traps: "Emin olup yanıldıkların",
-    trapsHint: "Doğru yanıtlayınca listeden çıkar.",
+    weakStart: "Hepsini çalış",
   },
   writing: {
     started: "Mentor yeni soru yazıyor, bu sırada çalışmaya devam edebilirsin.",
@@ -117,13 +101,13 @@ const tr = {
   },
 
   exercise: {
-    title: "Kendi egzersizini kur",
+    title: "Egzersiz oluştur",
     label: "Ne çalışmak istiyorsun?",
     placeholder: "Örneğin: EF Core'da N+1 sorunu ve çözümleri",
     count: "Soru sayısı",
     level: "Zorluk",
     levels: { easy: "Kolay", medium: "Orta", hard: "Zor" } satisfies Record<Level, string>,
-    create: "Egzersiz oluştur",
+    create: "Oluştur",
     ready: "Mentor bağlı değil. Egzersiz, uygulamadaki hazır sorulardan kurulur.",
     phase: { starting: "Egzersiz hazırlanıyor", writing: "Sorular yazılıyor", checking: "Sorular denetleniyor" },
     wait: "Başka ekrana geçebilirsin, bitince burada haber verilir.",
@@ -137,14 +121,15 @@ const tr = {
   },
 
   quiz: {
-    progress: (i: number, n: number) => `Soru ${i} / ${n}`,
-    reason: {
-      due: "Tekrar zamanı geldi",
-      weak: "Zayıf konundan",
-      new: "Yeni soru",
-      past: "Geçmişten",
-      exercise: "Egzersizinden",
-    } satisfies Record<Reason, string>,
+    progress: (topic: string, i: number, n: number) => `${topic}, soru ${i} / ${n}`,
+    /** Sorunun neden geri geldiği; `when` "3 gün önce" ya da "dün". */
+    back: {
+      overconfident: (when: string) => `Bu soru geri geldi, çünkü ${when} emin olup yanılmıştın.`,
+      wrong: (when: string) => `Bu soru geri geldi, çünkü ${when} yanlış yanıtlamıştın.`,
+      lucky: (when: string) => `Bu soru geri geldi, çünkü ${when} doğru bildin ama emin değildin.`,
+      solid: (when: string) => `Bu soruyu ${when} bilmiştin, unutmaman için geri geldi.`,
+    } satisfies Record<Outcome, (when: string) => string>,
+    fromWeak: (topic: string, score: string) => `${topic} skorun ${score}, bu soru o yüzden geldi.`,
     by: (author: string) => `${author} yazdı`,
     orderHint: "Doğru sırayla seç. Geri almak için yeniden seç.",
     recallHint: "Mülakattaymış gibi cevapla. Yaz ya da sesli söyle; yazdığın kaydedilmez.",
@@ -153,9 +138,11 @@ const tr = {
     recallCheck: "Hangilerini söyledin?",
     recallSave: "Kaydet",
     sure: "Eminim",
-    guess: "Tahmin",
-    pickKeys: (last: string) => `Şık için A-${last}`,
-    submitKeys: "Eminim için Enter, Tahmin için T",
+    guess: "Tahmin ediyorum",
+    key: (name: string) => `Klavyede ${name}`,
+    rightOption: "Doğru cevap",
+    wrongOption: "Senin seçimin, yanlış",
+    whyNot: "Diğerleri neden değil?",
     yourPlace: (n: number) => `Sen ${n}. sıraya koydun`,
     outcome: {
       solid: "Doğru",
@@ -189,7 +176,11 @@ const tr = {
 
   topics: {
     title: "Konular",
-    hint: "Bir konuda 4 soru yanıtlayınca skoru ölçülür.",
+    hint: "Bir konuda 4 soru yanıtlayınca skoru ölçülür ve durumuna göre bir gruba yerleşir.",
+    emptyGroup: "Şimdilik boş.",
+    unmeasured: (n: number) => `Ölçülmedi: ${n} konu`,
+    see: "Konulara bak",
+    more: (n: number) => `${n} konu daha`,
     seen: (seen: number, total: number) => `${seen} / ${total} soru görüldü`,
     jobs: (n: number) => `${n} iş istiyor`,
     removeTopic: "Konuyu sil",
@@ -198,9 +189,13 @@ const tr = {
 
   jobs: {
     title: "İşler",
-    add: "İlan ekle",
-    empty: "Henüz iş eklemedin.",
-    unnamed: "Şirket yazılmamış",
+    add: "Ekle",
+    addTitle: "Başvurduğun ilanı ekle",
+    addHint: "Hangi şarta ne kadar hazır olduğun burada görünür.",
+    search: "Şirket ya da rol ara",
+    notFound: "Eşleşen iş yok.",
+    more: (n: number) => `${n} iş daha`,
+    fewer: "Daralt",
     drop: "İlanları buraya bırak",
     dropHint: "PDF, DOCX, TXT ya da MD ilan metni; JSON iş listesi. Birden çok dosya bırakabilirsin.",
     pick: "Dosya seç",
@@ -232,19 +227,17 @@ const tr = {
       `${name} içinde ${n} iş olduğu için belge işlere bağlanmadı. İstersen iş ayrıntısından ekle.`,
     attachFailed: (name: string) => `İş eklendi ama ${name} bağlanamadı.`,
     discard: "Hepsini bırak",
-    back: "İş listesi",
     inferred: "Konular rol adından ya da listeden geliyor, ilanda farklı olabilir.",
     study: "Bu işe çalış",
+    studyGaps: "Açıklarını çalış",
     solveCase: "Vaka çöz",
     editJob: "Düzenle",
     removeJob: "İşi sil",
     removeAsk: (name: string) => `${name} silinsin mi? Belgeleri, şartları ve vakaları da gider. Yanıtların kalır.`,
-    score: (score: string) => `Hazırlık skoru ${score}`,
-    noScore: "Hazırlık skoru henüz ölçülmedi",
-    unmeasured: (share: number) =>
-      share <= 0 ? "Bütün şartlar ölçüldü." : `Şartların ağırlıkça %${percent(share)} kadarı henüz ölçülmedi.`,
-    gap: (text: string, n: number) => (n > 1 ? `En büyük açık: ${text}. ${n} işte ortak.` : `En büyük açık: ${text}.`),
-    requirements: "Ön şartlar",
+    score: (name: string, score: string) => `${name} için ${score} hazırsın`,
+    noScore: (name: string) => `${name} için henüz ölçülmedi`,
+    unmeasured: "Henüz ölçülmedi:",
+    gap: (text: string, n: number) => (n > 1 ? `En büyük açık: ${text}, ${n} işte ortak.` : `En büyük açık: ${text}.`),
     fromTopics: "Şartlar henüz çıkarılmadı, satırlar işin konularından geliyor.",
     noRequirements: "Bu işte konu ya da şart yok. Belge ekle ya da konuları elle seç.",
     readRequirements: "Şartları ilandan çıkar",
@@ -265,11 +258,6 @@ const tr = {
       const parts = [answers > 0 && `${answers} soru`, marks > 0 && `${marks} vaka ölçütü`].filter(Boolean);
       return parts.length > 0 ? `${parts.join(" ve ")} var, ölçmeye yetmiyor` : "Henüz yanıt yok";
     },
-    state: { ready: "Hazır", study: "Çalışılmalı", unmeasured: "Ölçülmedi" } satisfies Record<
-      RequirementRow["state"],
-      string
-    >,
-    quote: "İlandaki dayanak",
     noQuote: "Bu satır ilandan değil, işin konu listesinden geliyor.",
     years: "Yıl",
     yearsOf: (n: number) => `en az ${n} yıl`,
@@ -289,7 +277,6 @@ const tr = {
     removeDocumentAsk: (name: string) => `${name} bu işten kaldırılsın mı? Bilgisayarındaki özgün dosyaya dokunulmaz.`,
     unlink: "Kaldır",
     newTopics: (n: number) => (n > 0 ? `Belge eklendi, işe ${n} yeni konu geldi.` : "Belge eklendi."),
-    editTopics: "Konuları düzenle",
     pickTopics: "Bu işin istediği konular",
   },
 
@@ -342,15 +329,16 @@ const tr = {
     title: "Skor",
     empty: "Henüz yanıt yok. İlk soruyu yanıtlayınca burası dolmaya başlar.",
     goToday: "Bugün'e git",
-    answered: "Yanıt",
-    accuracy: "Doğruluk",
-    overconfident: "Emin olup yanılma",
-    streak: "Aralıksız gün",
+    sum: (answered: number, accuracy: string, overconfident: number) =>
+      `${answered} yanıt, ${accuracy} doğru.${overconfident > 0 ? ` ${overconfident} kez emin olup yanıldın.` : ""}`,
+    traps: "Emin olup yanıldıkların",
+    trapsHint: "Doğru yanıtlayınca listeden çıkar.",
     view: "Görünüm",
     byTopic: "Konular",
     byJob: "İşler",
     columns: {
       topic: "Konu",
+      state: "Durum",
       score: "Skor",
       answered: "Yanıt",
       accuracy: "Doğruluk",
@@ -452,8 +440,8 @@ const en: Texts = {
     study: "Practise",
     unmeasured: "not measured",
     percent: (score) => `${percent(score)}%`,
-    choose: "Choose",
   },
+  states: { weak: "Weak", growing: "Growing", ready: "Ready", unmeasured: "Not measured" },
   areas: {
     code: "Code",
     architecture: "Architecture",
@@ -465,11 +453,9 @@ const en: Texts = {
   },
 
   mentor: {
-    title: "Mentor",
     names: { claude: "Claude", chatgpt: "ChatGPT" },
     connected: (name) => `${name} connected`,
-    off: "Off",
-    none: "Not connected",
+    offNow: "Mentor is off",
     checking: "Checking",
     connecting: "Connecting",
     connect: "Connect",
@@ -508,31 +494,15 @@ const en: Texts = {
     intro:
       "Your mentor writes questions for you, reads the requirements in a posting, grades your case answers and explains what is unclear.",
     without: "Continue without a mentor for now",
-    withoutHint: "The built-in questions, topic map and score work without one. You can connect at any time.",
+    withoutHint: "The built-in questions, topics and score work without one. You can connect at any time.",
   },
 
   today: {
     title: "Today's round",
     weakTitle: "Weak topics round",
     roundOf: (name) => `${name} round`,
-    first: "Start with the first question to find out what you know.",
-    due: (n) => `${count(n, "question")} ${n === 1 ? "is" : "are"} due for review.`,
-    clear: "Your reviews are done, new questions are next.",
     back: "Back to today's round",
-    week: "Last 7 days",
-    streak: (n) => `${n} days in a row`,
-    worked: "practised",
-    notWorked: "no practice",
-    map: "Topic map",
-    mapHint: "Each notch is a question, filled once you've seen it. Click a topic to practise it.",
-    mapRow: (name, seen, total, score) => `${name}: practise. ${seen} of ${total} questions seen, score ${score}`,
-    weakStart: "Practise weak topics",
-    jobs: "Readiness for your jobs",
-    jobsEmpty: "Add a posting you applied to and see how ready you are for each requirement.",
-    addJob: "Add a posting",
-    allJobs: "All jobs",
-    traps: "Sure, but wrong",
-    trapsHint: "Answer one right and it leaves the list.",
+    weakStart: "Practise all",
   },
   writing: {
     started: "Your mentor is writing new questions. You can keep practising.",
@@ -541,13 +511,13 @@ const en: Texts = {
   },
 
   exercise: {
-    title: "Build your own exercise",
+    title: "Create exercise",
     label: "What do you want to practise?",
     placeholder: "For example: the N+1 problem in EF Core and how to fix it",
     count: "Questions",
     level: "Difficulty",
     levels: { easy: "Easy", medium: "Medium", hard: "Hard" },
-    create: "Create exercise",
+    create: "Create",
     ready: "No mentor is connected. The exercise will use the app's built-in questions.",
     phase: { starting: "Preparing the exercise", writing: "Writing questions", checking: "Checking questions" },
     wait: "You can go to another screen. You'll see a note here when it's done.",
@@ -561,14 +531,14 @@ const en: Texts = {
   },
 
   quiz: {
-    progress: (i, n) => `Question ${i} of ${n}`,
-    reason: {
-      due: "Due for review",
-      weak: "From a weak topic",
-      new: "New question",
-      past: "From the past",
-      exercise: "From your exercise",
+    progress: (topic, i, n) => `${topic}, question ${i} of ${n}`,
+    back: {
+      overconfident: (when) => `This one is back because you were sure and got it wrong ${when}.`,
+      wrong: (when) => `This one is back because you got it wrong ${when}.`,
+      lucky: (when) => `This one is back because you got it right ${when} but weren't sure.`,
+      solid: (when) => `You knew this one ${when}. It's back so you don't forget it.`,
     },
+    fromWeak: (topic, score) => `Your ${topic} score is ${score}, which is why this question came up.`,
     by: (author) => `Written by ${author}`,
     orderHint: "Pick them in the right order. Pick again to undo.",
     recallHint: "Answer as if you were in the interview. Type it or say it out loud; nothing you type is saved.",
@@ -577,9 +547,11 @@ const en: Texts = {
     recallCheck: "Which ones did you cover?",
     recallSave: "Save",
     sure: "I'm sure",
-    guess: "Guess",
-    pickKeys: (last) => `A-${last} to choose`,
-    submitKeys: "Enter for I'm sure, T for Guess",
+    guess: "I'm guessing",
+    key: (name) => `Keyboard: ${name}`,
+    rightOption: "Correct answer",
+    wrongOption: "Your pick, wrong",
+    whyNot: "Why not the others?",
     yourPlace: (n) => `You put this at ${n}`,
     outcome: {
       solid: "Correct",
@@ -613,7 +585,11 @@ const en: Texts = {
 
   topics: {
     title: "Topics",
-    hint: "A topic gets a score after 4 answers.",
+    hint: "After 4 answers a topic gets a score and moves into one of the groups.",
+    emptyGroup: "Empty for now.",
+    unmeasured: (n) => `Not measured: ${count(n, "topic")}`,
+    see: "See topics",
+    more: (n) => `${n} more`,
     seen: (seen, total) => `${seen} of ${total} questions seen`,
     jobs: (n) => (n === 1 ? "1 job asks for it" : `${n} jobs ask for it`),
     removeTopic: "Delete topic",
@@ -622,9 +598,13 @@ const en: Texts = {
 
   jobs: {
     title: "Jobs",
-    add: "Add a posting",
-    empty: "No jobs yet.",
-    unnamed: "No company given",
+    add: "Add",
+    addTitle: "Add a posting you applied to",
+    addHint: "See how ready you are for each of its requirements.",
+    search: "Search company or role",
+    notFound: "No matching jobs.",
+    more: (n) => `${count(n, "more job")}`,
+    fewer: "Show fewer",
     drop: "Drop postings here",
     dropHint: "PDF, DOCX, TXT or MD postings; JSON job lists. You can drop several files.",
     pick: "Choose files",
@@ -656,19 +636,17 @@ const en: Texts = {
       `${name} holds ${n} jobs, so it wasn't attached to any of them. You can add it from a job's page.`,
     attachFailed: (name) => `The job was added, but ${name} couldn't be attached.`,
     discard: "Discard all",
-    back: "Job list",
     inferred: "Topics come from the job title or a list, so the posting may differ.",
     study: "Practise for this job",
+    studyGaps: "Practise your gaps",
     solveCase: "Solve a case",
     editJob: "Edit",
     removeJob: "Delete job",
     removeAsk: (name) => `Delete ${name}? Its documents, requirements and cases go too. Your answers stay.`,
-    score: (score) => `Readiness score ${score}`,
-    noScore: "Readiness hasn't been measured yet",
-    unmeasured: (share) =>
-      share <= 0 ? "Every requirement is measured." : `${percent(share)}% of the requirements, by weight, isn't measured yet.`,
-    gap: (text, n) => (n > 1 ? `Biggest gap: ${text}. Shared by ${n} jobs.` : `Biggest gap: ${text}.`),
-    requirements: "Requirements",
+    score: (name, score) => `You're ${score} ready for ${name}`,
+    noScore: (name) => `Not measured yet for ${name}`,
+    unmeasured: "Not measured yet:",
+    gap: (text, n) => (n > 1 ? `Biggest gap: ${text}, shared by ${n} jobs.` : `Biggest gap: ${text}.`),
     fromTopics: "Requirements haven't been read yet. These rows come from the job's topics.",
     noRequirements: "This job has no topics or requirements. Add a document or choose topics by hand.",
     readRequirements: "Read requirements from the posting",
@@ -691,8 +669,6 @@ const en: Texts = {
       const text = parts.filter(Boolean).join(" and ");
       return text ? `${text} so far, not enough to measure` : "No answers yet";
     },
-    state: { ready: "Ready", study: "Needs practice", unmeasured: "Not measured" },
-    quote: "Where the posting says it",
     noQuote: "This row comes from the job's topic list, not from the posting.",
     years: "Years",
     yearsOf: (n) => `at least ${count(n, "year")}`,
@@ -712,7 +688,6 @@ const en: Texts = {
     removeDocumentAsk: (name) => `Remove ${name} from this job? The original file on your computer isn't touched.`,
     unlink: "Remove",
     newTopics: (n) => (n > 0 ? `Document added, with ${count(n, "new topic")} for this job.` : "Document added."),
-    editTopics: "Edit topics",
     pickTopics: "Topics this job asks for",
   },
 
@@ -765,15 +740,16 @@ const en: Texts = {
     title: "Score",
     empty: "No answers yet. This fills up from your first answer on.",
     goToday: "Go to Today",
-    answered: "Answers",
-    accuracy: "Accuracy",
-    overconfident: "Sure but wrong",
-    streak: "Days in a row",
+    sum: (answered, accuracy, overconfident) =>
+      `${count(answered, "answer")}, ${accuracy} correct.${overconfident > 0 ? ` You were sure but wrong ${count(overconfident, "time")}.` : ""}`,
+    traps: "Sure, but wrong",
+    trapsHint: "Answer one right and it leaves the list.",
     view: "View",
     byTopic: "Topics",
     byJob: "Jobs",
     columns: {
       topic: "Topic",
+      state: "Status",
       score: "Score",
       answered: "Answers",
       accuracy: "Accuracy",

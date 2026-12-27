@@ -4,7 +4,7 @@ import type { PartProps } from "./ChoiceQuestion";
 import { Submit } from "./Submit";
 
 /** Sıralama sorusu. Adımlar doğru sırayla seçilir; seçilen her adım sıra numarası alır. */
-export function OrderQuestion({ question, feedback, active, onSubmit }: PartProps) {
+export function OrderQuestion({ question, feedback, active, why, onSubmit }: PartProps) {
   const t = useTexts();
   const [order, setOrder] = useState<string[]>([]);
 
@@ -20,7 +20,7 @@ export function OrderQuestion({ question, feedback, active, onSubmit }: PartProp
             <li key={step} className={order[index] === step ? "right" : "wrong"}>
               <span>
                 {step}
-                {order[index] !== step && <span className="muted">. {t.quiz.yourPlace(order.indexOf(step) + 1)}</span>}
+                {order[index] !== step && <span className="verdict">{t.quiz.yourPlace(order.indexOf(step) + 1)}</span>}
               </span>
             </li>
           ))}
@@ -47,7 +47,7 @@ export function OrderQuestion({ question, feedback, active, onSubmit }: PartProp
       </ul>
       <Submit
         active={active}
-        keys={t.quiz.submitKeys}
+        why={why}
         ready={order.length === question.options.length}
         onAnswer={(confident) => void onSubmit({ kind: "order", steps: order }, confident)}
       />

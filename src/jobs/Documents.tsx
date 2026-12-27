@@ -36,7 +36,7 @@ export function Documents({ job, act }: { job: Job; act: Act }) {
   return (
     <section>
       <div className="spread">
-        <h3>{t.jobs.documents}</h3>
+        <h2>{t.jobs.documents}</h2>
         <FileButton
           label={t.jobs.addDocument}
           accept={DOCUMENTS}

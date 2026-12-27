@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { type Failure, toFailure } from "../api";
+import { BrandMark } from "../BrandMark";
 import { ErrorNote } from "../ErrorNote";
-import { APP_NAME } from "../app-name";
 import { useTexts } from "../i18n";
-import { BrandMark } from "../icons";
 import { Connect } from "../mentor/Connect";
 import { useMentor } from "../mentor/MentorContext";
 
@@ -19,17 +18,14 @@ export function Setup({ onSkip }: { onSkip: () => Promise<void> }) {
   return (
     <div className="setup">
       <header>
-        <p className="brand">
-          <BrandMark />
-          <span>{APP_NAME}</span>
-        </p>
+        <BrandMark />
         <h1>{t.setup.title}</h1>
         <p>{t.setup.intro}</p>
       </header>
       <main>
         <Connect />
         <div className="setup-skip">
-          <button className="secondary" disabled={flow.at === "running"} onClick={skip}>
+          <button className="quiet" disabled={flow.at === "running"} onClick={skip}>
             {t.setup.without}
           </button>
           <p className="muted">{t.setup.withoutHint}</p>

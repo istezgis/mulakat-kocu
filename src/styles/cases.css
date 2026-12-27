@@ -1,64 +1,133 @@
+/* Solda vaka listesi, sağda vakanın kendisi. Dar pencerede sırayla görünürler. */
+.split {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 700px);
+  align-items: start;
+  gap: 48px;
+}
+.split-list,
+.split-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.split-detail {
+  gap: 44px;
+}
+.split-back {
+  display: none;
+}
+.case-lines {
+  display: grid;
+  gap: 2px;
+  margin-inline: -14px;
+}
+.case-line {
+  display: grid;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 13px;
+  background: none;
+  text-align: left;
+}
+.case-line:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.case-line[aria-current] {
+  background: var(--surface);
+}
 .case {
-  gap: 1.2rem;
+  gap: 24px;
 }
 .case form {
   display: grid;
   justify-items: start;
-  gap: 0.5rem;
+  gap: 10px;
+}
+.case-head {
+  display: grid;
+  gap: 8px;
 }
 .bullets {
-  list-style: square;
-  padding-left: 1.2rem;
+  display: grid;
+  gap: 4px;
+  padding-left: 18px;
+  list-style: disc;
 }
 .bullets li::marker {
   color: var(--soft);
 }
 .case-question {
-  max-width: 44rem;
-  font-size: 1.125rem;
-  font-weight: 650;
+  font-size: 19px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
 }
 .given {
   align-self: stretch;
-  padding: 0.6rem 0.8rem;
-  background: var(--ground);
+  padding: 14px 18px;
+  border-radius: 13px;
+  background: var(--surface);
 }
 .criterion {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.6rem 1.25rem;
+  gap: 10px;
 }
 .points-choice span {
-  min-width: 2.2rem;
-  padding: 0.3rem 0.5rem;
+  min-width: 40px;
   text-align: center;
 }
 .case-total {
-  font-size: 1.125rem;
+  font-size: 25px;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+}
+/* Puanlardan sonra gelen örnek cevap ve düğme ayrı bölümlerdir. */
+.lines + h3,
+.prose + button {
+  margin-top: 18px;
 }
 .mark-row {
   display: grid;
-  gap: 0.35rem;
+  gap: 6px;
 }
 .mark-points {
   flex: none;
-  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.history {
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--line);
+.facts {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 4px 14px;
+}
+.facts dt {
+  color: var(--soft);
+  font-size: 13px;
 }
 /* Satır içi kalmalı; kutu olursa açma işareti ayrı satıra düşer. */
 .summary-line > * + * {
-  margin-left: 0.9rem;
+  margin-left: 12px;
 }
-@media (max-width: 47rem) {
-  .criterion {
+.history details > ul {
+  margin-top: 14px;
+}
+
+@media (max-width: 46rem) {
+  .split {
     grid-template-columns: minmax(0, 1fr);
   }
-  .criterion > .points-choice {
-    justify-self: start;
+  .split.picked > .split-list,
+  .split:not(.picked) > .split-detail {
+    display: none;
+  }
+  .split-back {
+    display: block;
+    align-self: flex-start;
+  }
+  .split-detail {
+    gap: 28px;
   }
 }

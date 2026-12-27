@@ -1,109 +1,70 @@
 /*
  * Renkler. Koyu tema yalnızca bu değişkenleri değiştirir.
- * Yazı ve alan renkleri üç zeminde de en az 4.5:1, denetim kenarları en az 3:1 kontrast verir.
- * Pembe yalnızca mentorun sözünde, yeşil ve kırmızı yalnızca doğru ve yanlışta kullanılır.
+ * Sarı: ekranın tek ana düğmesi ve "Zayıf". Pembe: yalnızca mentorun sözü ve logodaki nokta.
+ * Yazıların hepsi üstünde durduğu zeminde en az 4.5:1 kontrast verir.
  */
 :root {
   color-scheme: light;
-  --edge: #e3e7ee;
-  --ground: #f3f5f9;
+  --ground: #edf3ef;
   --surface: #ffffff;
-  --line: #cbd2de;
-  --control: #737e91;
-  --ink: #1b2130;
-  --soft: #4e586a;
+  --deep: #dfeae4;
+  --code: #11302a;
+  --on-code: #dcebe3;
+  --ink: #11302a;
+  --soft: #4f6e64;
+  /* İkincil düğme ve seçenek kutusu: her iki zeminde de seçilen ara ton. */
+  --lift: #d6e5dd;
   --action: #ffc53d;
-  --action-edge: #a87400;
-  --on-action: #1c1b2e;
-  --focus: #1b2130;
-  --pick: #fff3d1;
-  --mentor: #a81f62;
-  --right: #17694c;
-  --right-tint: #ddf0e6;
-  --wrong: #b3261e;
-  --wrong-tint: #f9e1df;
-  --code: #1f62ae;
-  --architecture: #6b45b4;
-  --data: #0a726d;
-  --infrastructure: #a84b0b;
-  --ai: #5f681a;
-  --business: #785039;
-  --own: #556074;
+  --on-action: #11302a;
+  --weak: #ffe2a0;
+  --growing: #d6e5dd;
+  --growing-chip: #ffffff;
+  --on-growing: #11302a;
+  --ready: #b5d9c6;
+  --on-ready: #11302a;
+  --wrong: #a3321d;
+  --on-wrong: #ffffff;
+  --mentor: #a81f55;
 }
 
 /* Koyu renkler iki durumda geçerli: kullanıcı seçtiyse ya da sistemi izliyor ve sistem koyuysa. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --edge: #1b1f27;
-  --ground: #232831;
-  --surface: #2d333f;
-  --line: #414957;
-  --control: #8791a3;
-  --ink: #eef0f4;
-  --soft: #aeb6c4;
-  --action-edge: #ffc53d;
-  --focus: #ffc53d;
-  --pick: #403b2c;
-  --mentor: #ff9ec5;
-  --right: #7adba6;
-  --right-tint: #24463a;
-  --wrong: #ff9b8a;
-  --wrong-tint: #54323a;
-  --code: #86b6f7;
-  --architecture: #c3a9f5;
-  --data: #5fcbc2;
-  --infrastructure: #ee9a62;
-  --ai: #b9c262;
-  --business: #cdae93;
-  --own: #aeb6c4;
+  --ground: #11302a;
+  --surface: #1a4038;
+  --deep: #0c2520;
+  --code: #0c2520;
+  --on-code: #dcebe3;
+  --ink: #f1f7f3;
+  --soft: #a6c4b9;
+  --lift: #2b5a4f;
+  --weak: #ffc53d;
+  --growing: #2b5a4f;
+  --growing-chip: #2b5a4f;
+  --on-growing: #f1f7f3;
+  --ready: #bfe3cf;
+  --wrong: #ffb3a3;
+  --on-wrong: #11302a;
+  --mentor: #ff9cbd;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
     color-scheme: dark;
-    --edge: #1b1f27;
-    --ground: #232831;
-    --surface: #2d333f;
-    --line: #414957;
-    --control: #8791a3;
-    --ink: #eef0f4;
-    --soft: #aeb6c4;
-    --action-edge: #ffc53d;
-    --focus: #ffc53d;
-    --pick: #403b2c;
-    --mentor: #ff9ec5;
-    --right: #7adba6;
-    --right-tint: #24463a;
-    --wrong: #ff9b8a;
-    --wrong-tint: #54323a;
-    --code: #86b6f7;
-    --architecture: #c3a9f5;
-    --data: #5fcbc2;
-    --infrastructure: #ee9a62;
-    --ai: #b9c262;
-    --business: #cdae93;
-    --own: #aeb6c4;
+    --ground: #11302a;
+    --surface: #1a4038;
+    --deep: #0c2520;
+    --code: #0c2520;
+    --on-code: #dcebe3;
+    --ink: #f1f7f3;
+    --soft: #a6c4b9;
+    --lift: #2b5a4f;
+    --weak: #ffc53d;
+    --growing: #2b5a4f;
+    --growing-chip: #2b5a4f;
+    --on-growing: #f1f7f3;
+    --ready: #bfe3cf;
+    --wrong: #ffb3a3;
+    --on-wrong: #11302a;
+    --mentor: #ff9cbd;
   }
-}
-
-/* Alan rengi `color` olarak verilir; işaret ve çentikler `currentColor` ile boyanır. */
-.area-code {
-  color: var(--code);
-}
-.area-architecture {
-  color: var(--architecture);
-}
-.area-data {
-  color: var(--data);
-}
-.area-infrastructure {
-  color: var(--infrastructure);
-}
-.area-ai {
-  color: var(--ai);
-}
-.area-business {
-  color: var(--business);
-}
-.area-own {
-  color: var(--own);
 }

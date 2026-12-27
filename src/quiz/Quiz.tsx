@@ -6,12 +6,12 @@ import { useState } from "react";
 import { type Answer, api, type Failure, type Feedback, type Question, toFailure, type Topic } from "../api";
 import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
-import { TopicName } from "../ui";
 import { ChoiceQuestion } from "./ChoiceQuestion";
 import { Explanation } from "./Explanation";
 import { OrderQuestion } from "./OrderQuestion";
 import { RecallQuestion } from "./RecallQuestion";
 import { Summary } from "./Summary";
+import { whyThisQuestion } from "./why";
 
 export type Result = { question: Question; feedback: Feedback };
 
@@ -64,32 +64,17 @@ export function Quiz({ questions, topics, exercise, active, onTouch, onAnswered,
     window.scrollTo(0, 0);
   };
 
-  const resultOf = (item: Question) => results.find((result) => result.question.id === item.id);
-  // Sorunun `topic` alanı konunun adıdır; rengi bulmak için kimliğine çevrilir.
-  const topicId = topics.find((topic) => topic.name === question.topic)?.id;
-  const parts = { question, feedback, active, onSubmit: submit };
+  const parts = { question, feedback, active, why: whyThisQuestion(question, topics, t), onSubmit: submit };
   return (
-    <div className="quiz" onClickCapture={onTouch} onChangeCapture={onTouch}>
-      <div className="quiz-top">
-        <p className="origin">
-          <TopicName id={topicId} name={question.topic} />
-          <span className="muted">
-            {t.quiz.reason[question.reason]}
-            {question.author && `, ${t.quiz.by(question.author)}`}
-          </span>
-        </p>
-        <div className="progress-line">
-          <span className="muted">{t.quiz.progress(index + 1, questions.length)}</span>
-          <ol className="progress" aria-hidden="true">
-            {questions.map((item, i) => (
-              <li key={item.id} className={mark(resultOf(item), i === index)} />
-            ))}
-          </ol>
-        </div>
-      </div>
-
+    <div onClickCapture={onTouch} onChangeCapture={onTouch}>
       <div key={question.id} className="quiz-body">
-        <h2 className="question">{question.q}</h2>
+        <div className="question-head">
+          <p className="muted">
+            {t.quiz.progress(question.topic, index + 1, questions.length)}
+            {question.author && `, ${t.quiz.by(question.author)}`}
+          </p>
+          <h2 className="question">{question.q}</h2>
+        </div>
         {question.code && <pre tabIndex={0}>{question.code}</pre>}
         {question.kind === "choice" && <ChoiceQuestion {...parts} />}
         {question.kind === "order" && <OrderQuestion {...parts} />}
@@ -110,9 +95,4 @@ export function Quiz({ questions, topics, exercise, active, onTouch, onAnswered,
       </div>
     </div>
   );
-}
-
-function mark(result: Result | undefined, current: boolean): string | undefined {
-  if (result) return result.feedback.correct ? "right" : "wrong";
-  return current ? "current" : undefined;
 }

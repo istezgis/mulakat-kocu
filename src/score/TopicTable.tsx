@@ -1,6 +1,6 @@
 import type { Scope, ScoreRow } from "../api";
 import { useTexts } from "../i18n";
-import { ScoreText, TopicName } from "../ui";
+import { StateTag } from "../ui";
 import { type Column, SortTable } from "./SortTable";
 
 export function TopicTable({ rows, onStart }: { rows: ScoreRow[]; onStart: (scope: Scope, name?: string) => void }) {
@@ -8,9 +8,10 @@ export function TopicTable({ rows, onStart }: { rows: ScoreRow[]; onStart: (scop
   const names = t.score.columns;
   const day = new Intl.DateTimeFormat(t.locale, { day: "numeric", month: "short" });
   const columns: Column<ScoreRow>[] = [
-    { key: "topic", label: names.topic, value: (row) => row.name, show: (row) => <TopicName id={row.id} name={row.name} />, text: true },
-    { key: "score", label: names.score, value: (row) => row.score, show: (row) => <ScoreText score={row.score} /> },
-    { key: "answered", label: names.answered, value: (row) => row.answered, show: (row) => row.answered },
+    { key: "topic", label: names.topic, value: (row) => row.name, show: (row) => row.name, text: true },
+    { key: "state", label: names.state, value: (row) => row.score, show: (row) => <StateTag state={row.state} />, text: true },
+    { key: "score", label: names.score, value: (row) => row.score, show: (row) => (row.score === null ? "" : t.common.percent(row.score)) },
+    { key: "answered", label: names.answered, value: (row) => row.answered, show: (row) => row.answered, minor: true },
     {
       key: "accuracy",
       label: names.accuracy,

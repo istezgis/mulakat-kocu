@@ -16,6 +16,9 @@ export type Reason = "due" | "weak" | "new" | "past" | "exercise";
 export type Scope = { mode: "daily" } | { mode: "weak" } | { mode: "topics"; ids: string[] }
   | { mode: "exercise"; id: number };
 
+/** Konunun ya da şartın durumu. Sınırları yalnızca Rust bilir: crates/core/src/mastery.rs. */
+export type State = "weak" | "growing" | "ready" | "unmeasured";
+
 export type Question = {
   id: string;
   topic: string;
@@ -25,6 +28,8 @@ export type Question = {
   kind: "choice" | "order" | "recall";
   options: string[];
   author: string | null;
+  /** Bu soruya verilen son yanıt; `at` Unix saniyesi. */
+  last: { at: number; outcome: Outcome } | null;
 };
 
 export type Answer =
@@ -51,6 +56,7 @@ export type Topic = {
   id: string;
   name: string;
   score: number | null;
+  state: State;
   seen: number;
   total: number;
   jobs: number;
@@ -77,8 +83,6 @@ export type Job = {
 export type Overview = {
   due: number;
   answered: number;
-  streak: number;
-  recent_days: boolean[];
   topics: Topic[];
   traps: { topic: string; question: string; explain: string }[];
   jobs: Job[];
@@ -116,6 +120,7 @@ export type ScoreRow = {
   id: string;
   name: string;
   score: number | null;
+  state: State;
   answered: number;
   questions: number;
   accuracy: number | null;
@@ -136,7 +141,6 @@ export type ScoreBoard = {
   answered: number;
   accuracy: number | null;
   overconfident: number;
-  streak: number;
   topics: ScoreRow[];
   exercises: PastExercise[];
 };
@@ -161,13 +165,14 @@ export type RequirementRow = {
   /** Kaç quiz yanıtı ve kaç vaka ölçütüyle ölçüldü. */
   answered: number;
   case_marks: number;
-  state: "ready" | "study" | "unmeasured";
+  state: State;
 };
 export type JobReadiness = {
   job: number;
   company: string;
   role: string;
   score: number | null;
+  state: State;
   /** Ağırlığın ölçülmemiş payı, 0 ile 1 arası. */
   unmeasured: number;
   rows: RequirementRow[];

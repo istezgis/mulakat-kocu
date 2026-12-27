@@ -7,8 +7,8 @@ export function Traps({ traps }: { traps: Overview["traps"] }) {
   if (traps.length === 0) return null;
   return (
     <section>
-      <h2>{t.today.traps}</h2>
-      <p className="muted">{t.today.trapsHint}</p>
+      <h2>{t.score.traps}</h2>
+      <p className="muted">{t.score.trapsHint}</p>
       <ul className="lines">
         {traps.slice(0, 5).map((trap) => (
           <li key={trap.question}>

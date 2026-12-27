@@ -1,10 +1,7 @@
-/**
- * Konuların alanları. Alan rengi her yerde aynı bilgiyi taşır: harita, soru etiketi,
- * iş satırları ve skor tablosu. Renkler styles/tokens.css içindedir.
- */
+/** Konuların alanları. Alan yalnızca yazıyla başlık olur; renk konunun durumunu anlatır, alanını değil. */
 import type { Topic } from "./api";
 
-export const AREAS = ["code", "architecture", "data", "infrastructure", "ai", "business", "own"] as const;
+const AREAS = ["code", "architecture", "data", "infrastructure", "ai", "business", "own"] as const;
 export type Area = (typeof AREAS)[number];
 
 const TOPIC_AREAS: Record<string, Area> = {
@@ -29,10 +26,10 @@ const TOPIC_AREAS: Record<string, Area> = {
 };
 const ORDER = Object.keys(TOPIC_AREAS);
 
-/** Listede olmayan konu kullanıcınındır; nötr renk alır. */
-export const areaOf = (id: string | null | undefined): Area => (id && TOPIC_AREAS[id]) || "own";
+/** Listede olmayan konu kullanıcınındır. */
+export const areaOf = (id: string): Area => TOPIC_AREAS[id] ?? "own";
 
-/** Sıra sabittir: skor değişince konu haritada yer değiştirmez, göz onu aynı yerde bulur. */
+/** Sıra sabittir: skor değişince konu alanının içinde yer değiştirmez, göz onu aynı yerde bulur. */
 export function byArea(topics: Topic[]): { area: Area; topics: Topic[] }[] {
   const place = (topic: Topic) => ORDER.indexOf(topic.id);
   return AREAS.map((area) => ({

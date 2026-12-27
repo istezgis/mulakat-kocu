@@ -18,10 +18,10 @@ export function Connect() {
           const status = statuses?.find((one) => one.provider === provider);
           const mine = flow.at !== "idle" && flow.provider === provider;
           return (
-            <li key={provider} className={mine ? "open" : undefined}>
+            <li key={provider}>
               <div className="provider">
                 <h3>{t.mentor.names[provider]}</h3>
-                <p className={status?.signed_in ? "good" : "muted"}>
+                <p className="muted">
                   {statuses ? describe(status, t.mentor) : t.mentor.checking}
                 </p>
                 {status?.signed_in && !connected && (
@@ -31,7 +31,7 @@ export function Connect() {
                 )}
                 {statuses && !status?.signed_in && !(mine && flow.at !== "failed") && (
                   <button
-                    className="primary"
+                    className="secondary"
                     aria-label={t.mentor.connectTo(t.mentor.names[provider])}
                     disabled={flow.at === "running"}
                     onClick={() => begin(provider)}
@@ -129,7 +129,7 @@ function Running({ flow }: { flow: Extract<Flow, { at: "running" }> }) {
         {names.map((name, index) => (
           <li
             key={name}
-            className={index < place ? "done" : index === place ? "now" : undefined}
+            className={index === place ? "now" : undefined}
             aria-current={index === place ? "step" : undefined}
           >
             {t.mentor.steps[name]}

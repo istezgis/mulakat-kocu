@@ -11,58 +11,74 @@ button,
 .primary,
 .secondary {
   display: inline-block;
-  min-height: 2.25rem;
-  padding: 0.35rem 1rem;
-  border: 1px solid var(--control);
-  border-radius: 4px;
-  background: transparent;
-  font-weight: 700;
-  line-height: 1.4;
+  min-height: 40px;
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--lift);
+  font-weight: 550;
+  line-height: 22px;
+  text-align: center;
 }
 .primary {
-  border-color: var(--action-edge);
   background: var(--action);
   color: var(--on-action);
 }
-.secondary:hover:not(:disabled) {
-  border-color: var(--ink);
-}
-.secondary[aria-pressed="true"] {
-  border-color: var(--ink);
-  background: var(--pick);
-}
 .small {
-  min-height: 1.75rem;
-  padding: 0.1rem 0.65rem;
-  font-size: 0.875rem;
-  font-weight: 600;
+  min-height: 32px;
+  padding: 5px 13px;
+  border-radius: 11px;
+  font-size: 13px;
+}
+/* Üzerine gelince ton biraz koyulaşır; ayrı bir renk gerekmez. */
+.primary:hover:not(:disabled),
+.secondary:hover:not(:disabled),
+.chip:hover:not([aria-pressed="true"]),
+.card > button:hover {
+  filter: brightness(0.95);
+}
+:root[data-theme="dark"] .secondary:hover:not(:disabled) {
+  filter: brightness(1.12);
 }
 .danger {
   color: var(--wrong);
 }
 .quiet {
-  padding: 0.15rem 0;
+  padding: 2px 0;
   border: 0;
+  border-radius: 4px;
   background: none;
+  color: var(--ink);
+  font-size: 13px;
   text-align: left;
   text-decoration: underline;
-  text-decoration-color: var(--control);
-  text-underline-offset: 0.22em;
+  text-decoration-color: var(--soft);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
 }
 .quiet:hover {
   text-decoration-color: currentColor;
 }
 button:disabled,
 .file[aria-disabled="true"] {
-  opacity: 0.5;
+  opacity: 0.55;
   cursor: default;
+}
+/* Sarı ancak basılabilince yanar. */
+.primary:disabled {
+  background: var(--lift);
+  color: inherit;
 }
 :focus-visible,
 .options label:focus-within,
 .choice input:focus-visible + span,
 .file:focus-within {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+.file {
+  position: relative;
+  white-space: nowrap;
 }
 .file input {
   position: absolute;
@@ -70,36 +86,77 @@ button:disabled,
   height: 1px;
   opacity: 0;
 }
-.file {
-  position: relative;
-  white-space: nowrap;
+
+/* Çip: iş adı, konu adı, vaka adı. Seçili olan ters renge döner. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  max-width: 100%;
+  padding: 6px 13px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 11px;
+  background: var(--surface);
+  font-size: 13px;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.chip[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.chip.weak {
+  background: var(--action);
+  color: var(--on-action);
+}
+.chip.growing {
+  background: var(--growing-chip);
+  color: var(--on-growing);
+}
+.chip.ready {
+  background: var(--ready);
+  color: var(--on-ready);
 }
 
 label,
 legend {
   padding: 0;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 550;
 }
 textarea,
 select,
 input[type="text"],
+input[type="search"],
 input[type="number"] {
   display: block;
   width: 100%;
-  min-height: 2.25rem;
-  padding: 0.4rem 0.65rem;
-  border: 1px solid var(--control);
-  border-radius: 4px;
-  background: var(--surface);
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--field);
   color: inherit;
   font: inherit;
-  font-weight: 400;
 }
 textarea {
+  padding-block: 12px;
   resize: vertical;
 }
+/* Sistem okunun yerine yazıyla aynı renkte küçük bir üçgen. */
+select {
+  appearance: none;
+  padding-right: 34px;
+  background: conic-gradient(from -45deg at 50% 100%, var(--soft) 90deg, transparent 0) calc(100% - 15px) 52% / 8px 4px
+    no-repeat var(--field);
+  text-overflow: ellipsis;
+}
 [aria-invalid="true"] {
-  border-color: var(--wrong);
+  outline: 2px solid var(--wrong);
 }
 ::placeholder {
   color: var(--soft);
@@ -108,11 +165,12 @@ textarea {
 /* Yan yana duran alan ve düğmesi. */
 .joined {
   display: flex;
-  gap: 0.5rem;
+  gap: 8px;
 }
 .joined input {
   flex: 1;
   min-width: 0;
+  margin: 0;
 }
 .joined button {
   flex: none;
@@ -120,28 +178,49 @@ textarea {
 .check {
   display: flex;
   align-items: flex-start;
-  gap: 0.5rem;
-  padding: 0.15rem 0;
+  gap: 9px;
+  padding: 3px 0;
   font-weight: 400;
 }
-.check input {
+input[type="checkbox"] {
   flex: none;
-  width: 1rem;
-  height: 1rem;
-  margin: 0.2rem 0 0;
-  accent-color: var(--action);
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 17px;
+  height: 17px;
+  margin: 2px 0 0;
+  border-radius: 5px;
+  /* Boş kutu da görünmeli: zeminle arasında en az 3:1 kontrast. */
+  box-shadow: inset 0 0 0 1.5px var(--soft);
+}
+input[type="checkbox"]::before {
+  content: "";
+  width: 9px;
+  height: 4px;
+  border: solid transparent;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+input[type="checkbox"]:checked {
+  background: var(--ink);
+  box-shadow: none;
+}
+input[type="checkbox"]:checked::before {
+  border-color: var(--ground);
 }
 
-/* Bitişik seçenekler */
+/* Birinden biri seçilen seçenekler */
 .choice legend {
-  margin-bottom: 0.25rem;
+  margin-bottom: 6px;
 }
 .choice > div,
 .toggle {
   display: inline-flex;
+  flex-wrap: wrap;
   max-width: 100%;
-  border: 1px solid var(--control);
-  border-radius: 4px;
+  border-radius: 12px;
+  background: var(--lift);
 }
 .choice label {
   position: relative;
@@ -155,21 +234,20 @@ textarea {
 .choice span,
 .toggle button {
   display: block;
-  padding: 0.3rem 0.85rem;
+  padding: 7px 15px;
   border: 0;
+  border-radius: 12px;
   background: none;
+  font-size: 13px;
   font-weight: 400;
+  line-height: 20px;
   cursor: pointer;
-}
-.choice label + label span,
-.toggle button + button {
-  border-left: 1px solid var(--control);
 }
 .choice :checked + span,
 .toggle [aria-pressed="true"] {
-  background: var(--pick);
-  font-weight: 700;
-  box-shadow: inset 0 -3px var(--action-edge);
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 550;
 }
 .choice:disabled {
   opacity: 0.6;
@@ -179,10 +257,10 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 0.6rem;
-  padding: 0.6rem 0.8rem;
-  border-left: 4px solid var(--action);
-  background: var(--surface);
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 13px;
+  background: var(--deep);
 }
 .confirm p {
   flex-basis: 100%;

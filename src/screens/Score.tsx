@@ -1,21 +1,23 @@
 import { useState } from "react";
-import { api, type JobReadiness, type Scope } from "../api";
+import { api, type JobReadiness, type Overview, type Scope } from "../api";
 import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import { type Loaded, useLoad } from "../load";
 import { JobTable } from "../score/JobTable";
 import { PastExercises } from "../score/PastExercises";
 import { TopicTable } from "../score/TopicTable";
+import { Traps } from "../score/Traps";
 import { Busy, Choice } from "../ui";
 
 type Props = {
   readiness: Loaded<JobReadiness[]>;
+  traps: Overview["traps"];
   onStart: (scope: Scope, name?: string) => void;
   onToday: () => void;
   onOpenJob: (job: number) => void;
 };
 
-export function Score({ readiness, onStart, onToday, onOpenJob }: Props) {
+export function Score({ readiness, traps, onStart, onToday, onOpenJob }: Props) {
   const t = useTexts();
   const board = useLoad(api.scoreBoard);
   const [view, setView] = useState<"topics" | "jobs">("topics");
@@ -31,36 +33,20 @@ export function Score({ readiness, onStart, onToday, onOpenJob }: Props) {
       </>
     );
   }
-  const { answered, accuracy, overconfident, streak, topics, exercises } = board.data;
-  const facts: [string, string | number][] = [
-    [t.score.answered, answered],
-    [t.score.accuracy, accuracy === null ? t.common.unmeasured : t.common.percent(accuracy)],
-    [t.score.overconfident, overconfident],
-    [t.score.streak, streak],
-  ];
+  const { answered, accuracy, overconfident, topics, exercises } = board.data;
   return (
     <>
-      <header className="score-top">
-        <h1>{t.score.title}</h1>
-        {answered > 0 && (
-          <dl className="tally">
-            {facts.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </header>
-      {answered === 0 && (
-        <p className="row">
-          <span>{t.score.empty}</span>
+      <header className="screen-head">
+        <div>
+          <h1>{t.score.title}</h1>
+          <p className="muted">{accuracy === null ? t.score.empty : t.score.sum(answered, t.common.percent(accuracy), overconfident)}</p>
+        </div>
+        {answered === 0 && (
           <button className="primary" onClick={onToday}>
             {t.score.goToday}
           </button>
-        </p>
-      )}
+        )}
+      </header>
       <Choice
         label={t.score.view}
         value={view}
@@ -78,7 +64,10 @@ export function Score({ readiness, onStart, onToday, onOpenJob }: Props) {
       ) : (
         <JobTable rows={readiness.data} onStart={onStart} onOpen={onOpenJob} />
       )}
-      <PastExercises exercises={exercises} onStart={onStart} />
+      <div className="pair">
+        <PastExercises exercises={exercises} onStart={onStart} />
+        <Traps traps={traps} />
+      </div>
     </>
   );
 }

@@ -3,7 +3,7 @@ import { useTexts } from "../i18n";
 import { Connect } from "./Connect";
 import { useMentor } from "./MentorContext";
 
-/** Mentor gereken her yerden açılan pencere. Kapatmak süren bağlanmayı durdurmaz; kenar çubuğunda görünür. */
+/** Mentor gereken her yerden açılan pencere. Kapatmak süren bağlanmayı durdurmaz; üst satırda görünür. */
 export function ConnectDialog() {
   const { isOpen } = useMentor();
   return isOpen ? <OpenDialog /> : null;

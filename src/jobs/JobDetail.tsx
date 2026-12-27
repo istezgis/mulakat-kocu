@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api, type Failure, type Job, type JobReadiness, type Scope, toFailure, type Topic } from "../api";
 import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
-import { Confirm, TopicName } from "../ui";
+import { Confirm } from "../ui";
 import { Documents } from "./Documents";
 import { JobForm } from "./JobForm";
 import { OtherRequirements } from "./OtherRequirements";
@@ -41,20 +41,26 @@ export function JobDetail({ job, topics, readiness, reader, onStart, onChange, o
     }
   };
 
+  const rows = readiness?.rows ?? [];
+  const open = rows.filter((row) => row.state !== "ready").map((row) => row.topic);
+  const measured = readiness?.score ?? null;
+  // Açığı yoksa ya da şart listesi boşsa işin bütün konuları çalışılır.
+  const ids = open.length > 0 ? [...new Set(open)] : job.topics;
+
   return (
     <article className="stack">
-      <header className="job-head">
+      <header className="screen-head">
         <div>
-          <h2 className="job-title">{name}</h2>
-          {job.company && <p>{job.role}</p>}
+          <h1>{measured === null ? t.jobs.noScore(name) : t.jobs.score(name, t.common.percent(measured))}</h1>
+          <p className="muted">
+            {[job.company && job.role, readiness?.gap && t.jobs.gap(readiness.gap.text, readiness.gap.jobs)]
+              .filter(Boolean)
+              .join(". ")}
+          </p>
         </div>
         <div className="row">
-          <button
-            className="primary"
-            disabled={job.topics.length === 0}
-            onClick={() => onStart({ mode: "topics", ids: job.topics }, name)}
-          >
-            {t.jobs.study}
+          <button className="secondary" disabled={ids.length === 0} onClick={() => onStart({ mode: "topics", ids }, name)}>
+            {measured !== null && open.length > 0 ? t.jobs.studyGaps : t.jobs.study}
           </button>
           <button className="secondary" onClick={onSolveCase}>
             {t.jobs.solveCase}
@@ -63,50 +69,35 @@ export function JobDetail({ job, topics, readiness, reader, onStart, onChange, o
       </header>
       {failure && <ErrorNote failure={failure} />}
 
-      {readiness && (
-        <p className="job-score">
-          <strong>
-            {readiness.score === null ? t.jobs.noScore : t.jobs.score(t.common.percent(readiness.score))}
-          </strong>
-          {readiness.rows.length > 0 && <span>{t.jobs.unmeasured(readiness.unmeasured)}</span>}
-          {readiness.gap && <span>{t.jobs.gap(readiness.gap.text, readiness.gap.jobs)}</span>}
-        </p>
-      )}
-
       <Requirements job={job} topics={topics} readiness={readiness} reader={reader} act={act} onStart={onStart} />
-      <OtherRequirements others={readiness?.others ?? []} act={act} />
-      <Documents job={job} act={act} />
-
-      <section>
-        <div className="spread">
-          <h3>{t.jobs.topics}</h3>
-          {!editing && (
-            <button className="quiet" onClick={() => setEditing(true)}>
-              {t.jobs.editJob}
-            </button>
+      <div className="job-more">
+        <OtherRequirements others={readiness?.others ?? []} act={act} />
+        <Documents job={job} act={act} />
+        <section className={editing ? "whole" : undefined}>
+          <div className="spread">
+            <h2>{t.jobs.topics}</h2>
+            {!editing && (
+              <button className="quiet" onClick={() => setEditing(true)}>
+                {t.jobs.editJob}
+              </button>
+            )}
+          </div>
+          {editing ? (
+            <JobForm
+              topics={topics}
+              start={job}
+              submit={t.common.save}
+              onCancel={() => setEditing(false)}
+              onSubmit={async ({ company, role, from_posting, topics }) => {
+                if (await act(() => api.updateJob(job.id, { company, role, from_posting, topics }))) setEditing(false);
+              }}
+            />
+          ) : (
+            <p>{job.topics.map((id) => topics.find((topic) => topic.id === id)?.name ?? id).join(", ")}</p>
           )}
-        </div>
-        {editing ? (
-          <JobForm
-            topics={topics}
-            start={job}
-            submit={t.common.save}
-            onCancel={() => setEditing(false)}
-            onSubmit={async ({ company, role, from_posting, topics }) => {
-              if (await act(() => api.updateJob(job.id, { company, role, from_posting, topics }))) setEditing(false);
-            }}
-          />
-        ) : (
-          <ul className="topic-list">
-            {job.topics.map((id) => (
-              <li key={id}>
-                <TopicName id={id} name={topics.find((topic) => topic.id === id)?.name ?? id} />
-              </li>
-            ))}
-          </ul>
-        )}
-        {!job.from_posting && !editing && <p className="muted">{t.jobs.inferred}</p>}
-      </section>
+          {!job.from_posting && !editing && <p className="muted">{t.jobs.inferred}</p>}
+        </section>
+      </div>
 
       <Confirm
         label={t.jobs.removeJob}

@@ -4,33 +4,46 @@ import { useTexts } from "../i18n";
 import { useMentor } from "../mentor/MentorContext";
 import { Choice } from "../ui";
 import { useExercise } from "./ExerciseContext";
-import { ExerciseNotice } from "./ExerciseNotice";
+
+/** Kutuyu açıp kapatan küçük düğme. Kutu istenmedikçe ekranda yer kaplamaz. */
+export function ExerciseToggle() {
+  const t = useTexts();
+  const { asking, ask } = useExercise();
+  return (
+    <button className="secondary small" aria-expanded={asking} onClick={() => ask(!asking)}>
+      {asking ? t.common.close : t.exercise.title}
+    </button>
+  );
+}
 
 /** Serbest metinle egzersiz isteme kutusu. Bugün'de ve Konular'da aynı istek durur. */
 export function ExerciseBox() {
   const t = useTexts();
   const id = useId();
   const { statuses, connected, open } = useMentor();
-  const { request, change, making, create } = useExercise();
+  const { asking, request, change, making, create } = useExercise();
   const busy = making.at === "making";
+  if (!asking) return null;
   return (
-    <section className="exercise-box" aria-label={t.exercise.title}>
-      <h2>{t.exercise.title}</h2>
+    <section className="exercise-box panel" aria-label={t.exercise.title}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           create();
         }}
       >
-        <label htmlFor={id}>{t.exercise.label}</label>
-        <textarea
-          id={id}
-          rows={2}
-          placeholder={t.exercise.placeholder}
-          value={request.text}
-          disabled={busy}
-          onChange={(event) => change({ text: event.target.value })}
-        />
+        <label htmlFor={id}>
+          {t.exercise.label}
+          <textarea
+            id={id}
+            rows={2}
+            autoFocus
+            placeholder={t.exercise.placeholder}
+            value={request.text}
+            disabled={busy}
+            onChange={(event) => change({ text: event.target.value })}
+          />
+        </label>
         <div className="exercise-options">
           <Choice
             label={t.exercise.count}
@@ -59,7 +72,6 @@ export function ExerciseBox() {
           </button>
         </p>
       )}
-      <ExerciseNotice />
     </section>
   );
 }

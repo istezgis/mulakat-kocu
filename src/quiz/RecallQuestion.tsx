@@ -6,7 +6,7 @@ import type { PartProps } from "./ChoiceQuestion";
  * Açık uçlu soru. Önce kendi cevabını kurarsın, sonra beklenen noktalarla karşılaştırırsın.
  * Yazılan metin hiçbir yere kaydedilmez ya da gönderilmez; yalnızca düşünmeye yarar.
  */
-export function RecallQuestion({ question, feedback, onSubmit }: PartProps) {
+export function RecallQuestion({ question, feedback, why, onSubmit }: PartProps) {
   const t = useTexts();
   const [shown, setShown] = useState(false);
   const [covered, setCovered] = useState<string[]>([]);
@@ -19,15 +19,18 @@ export function RecallQuestion({ question, feedback, onSubmit }: PartProps) {
       <p className="muted">{t.quiz.recallHint}</p>
       <textarea aria-label={t.quiz.recallLabel} rows={4} readOnly={shown} />
       {!shown ? (
-        <button className="primary" onClick={() => setShown(true)}>
-          {t.quiz.recallShow}
-        </button>
+        <div className="row submit">
+          <button className="primary" onClick={() => setShown(true)}>
+            {t.quiz.recallShow}
+          </button>
+          {why && <p className="muted">{why}</p>}
+        </div>
       ) : (
         <>
           <fieldset className="points" disabled={!!feedback}>
             <legend>{t.quiz.recallCheck}</legend>
             {question.options.map((point) => (
-              <label key={point}>
+              <label key={point} className="check">
                 <input type="checkbox" checked={covered.includes(point)} onChange={() => toggle(point)} />
                 <span>{point}</span>
               </label>

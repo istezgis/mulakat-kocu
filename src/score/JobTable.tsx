@@ -1,6 +1,6 @@
 import type { JobReadiness, Scope } from "../api";
 import { useTexts } from "../i18n";
-import { ScoreText, TopicName } from "../ui";
+import { StateTag } from "../ui";
 import { type Column, SortTable } from "./SortTable";
 
 type Props = { rows: JobReadiness[]; onStart: (scope: Scope, name?: string) => void; onOpen: (job: number) => void };
@@ -22,19 +22,21 @@ export function JobTable({ rows, onStart, onOpen }: Props) {
       ),
       text: true,
     },
-    { key: "score", label: names.score, value: (row) => row.score, show: (row) => <ScoreText score={row.score} /> },
+    { key: "state", label: names.state, value: (row) => row.score, show: (row) => <StateTag state={row.state} />, text: true },
+    { key: "score", label: names.score, value: (row) => row.score, show: (row) => (row.score === null ? "" : t.common.percent(row.score)) },
     {
       key: "unmeasured",
       label: names.unmeasured,
       value: (row) => row.unmeasured,
       show: (row) => t.common.percent(row.unmeasured),
+      minor: true,
     },
     {
       key: "gap",
       label: names.gap,
       value: (row) => row.gap?.text ?? null,
       show: (row) =>
-        row.gap ? <TopicName id={row.gap.topic} name={row.gap.text} /> : <span className="muted">{t.score.noGap}</span>,
+        row.gap ? row.gap.text : <span className="muted">{t.score.noGap}</span>,
       text: true,
     },
     { key: "shared", label: names.shared, value: (row) => row.gap?.jobs ?? null, show: (row) => row.gap?.jobs ?? "", minor: true },

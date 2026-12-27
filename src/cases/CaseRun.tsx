@@ -73,8 +73,10 @@ export function CaseRun({ item, job, draft, onDraft, onGraded }: Props) {
 
   return (
     <article className="stack case">
-      <h2 className="job-title">{item.title}</h2>
-      <p className="muted">{t.cases.fiction}</p>
+      <header className="case-head">
+        <h2 className="question">{item.title}</h2>
+        <p className="muted">{t.cases.fiction}</p>
+      </header>
       <section>
         <h3>{t.cases.situation}</h3>
         <p className="prose">{item.situation}</p>
@@ -114,7 +116,7 @@ export function CaseRun({ item, job, draft, onDraft, onGraded }: Props) {
 
       {turns.map((turn, index) => (
         <section key={index}>
-          {index > 0 && <p className="annotation">{turn.asked}</p>}
+          {index > 0 && <p className="mentor-text">{turn.asked}</p>}
           <h3>{t.cases.answer}</h3>
           <p className="given prose">{turn.answer}</p>
         </section>
@@ -125,7 +127,7 @@ export function CaseRun({ item, job, draft, onDraft, onGraded }: Props) {
       {stage.at === "follow" && (
         <section>
           <h3>{t.cases.follow}</h3>
-          <p className="annotation">{stage.asked}</p>
+          <p className="mentor-text">{stage.asked}</p>
           <AnswerForm
             key={turns.length}
             label={t.cases.answer}

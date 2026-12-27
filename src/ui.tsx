@@ -1,13 +1,18 @@
 /** Birden çok ekranın kullandığı küçük parçalar. */
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useId, useState } from "react";
-import { api, type Topic, type Video, type Writing } from "./api";
-import { type Area, areaOf } from "./areas";
+import { api, type State, type Video, type Writing } from "./api";
 import { ErrorNote } from "./ErrorNote";
 import { useTexts } from "./i18n";
 
-/** crates/core/src/mastery.rs içindeki WEAK_BELOW ile aynı eşik. */
-export const WEAK_BELOW = 0.6;
+/** Ekrandaki üç grup, soldan sağa. Ölçülmemiş olan bir grupta durmaz, yazıyla söylenir. */
+export const GROUPS = ["weak", "growing", "ready"] as const satisfies readonly State[];
+
+/** Durum hapı: renk tek başına bir şey söylemez, adı hep yazar. */
+export function StateTag({ state }: { state: State }) {
+  const t = useTexts();
+  return <span className={`state ${state}`}>{t.states[state]}</span>;
+}
 
 export function WritingNote({ writing }: { writing: Writing | undefined }) {
   const t = useTexts();
@@ -25,11 +30,7 @@ export function Busy({ children, onCancel }: { children: React.ReactNode; onCanc
   const t = useTexts();
   return (
     <div className="busy">
-      <span className="busy-mark" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </span>
+      <span className="busy-mark" aria-hidden="true" />
       <p role="status">{children}</p>
       {onCancel && (
         <button className="quiet" onClick={onCancel}>
@@ -106,48 +107,6 @@ export function Choice<T extends string>({ label, value, options, disabled, onCh
       </div>
     </fieldset>
   );
-}
-
-/** Alanın renkli karesi. Tek başına anlam taşımaz, yanında hep ad vardır. */
-export function AreaMark({ area }: { area: Area }) {
-  return <span className={`mark area-${area}`} aria-hidden="true" />;
-}
-
-export function TopicName({ id, name }: { id: string | null | undefined; name: string }) {
-  return (
-    <span className="topic-name">
-      <AreaMark area={areaOf(id)} />
-      <span>{name}</span>
-    </span>
-  );
-}
-
-/** Bundan çok soruda tek tek çentik okunmaz; yerine oran çizgisi çizilir. */
-const MAX_NOTCHES = 24;
-
-/** Konunun soruları: her çentik bir soru, dolu olan görüldü. Sayısı yanında ya da etikette yazar. */
-export function Notches({ topic }: { topic: Topic }) {
-  const area = areaOf(topic.id);
-  if (topic.total > MAX_NOTCHES) {
-    return (
-      <span className={`notches solid area-${area}`} aria-hidden="true">
-        <i style={{ width: `${(topic.seen / topic.total) * 100}%` }} />
-      </span>
-    );
-  }
-  return (
-    <span className={`notches area-${area}`} aria-hidden="true">
-      {Array.from({ length: topic.total }, (_, index) => (
-        <i key={index} className={index < topic.seen ? "seen" : undefined} />
-      ))}
-    </span>
-  );
-}
-
-export function ScoreText({ score }: { score: number | null }) {
-  const t = useTexts();
-  if (score === null) return <span className="score none">{t.common.unmeasured}</span>;
-  return <span className="score">{t.common.percent(score)}</span>;
 }
 
 /** Bağlantı uygulamanın içinde değil, kullanıcının tarayıcısında açılır. */

@@ -9,7 +9,7 @@ export function OtherRequirements({ others, act }: { others: Requirement[]; act:
   if (others.length === 0) return null;
   return (
     <section>
-      <h3>{t.jobs.others}</h3>
+      <h2>{t.jobs.others}</h2>
       <p className="muted">{t.jobs.othersHint}</p>
       <ul className="lines">
         {others.map((requirement) => {
@@ -25,20 +25,22 @@ export function OtherRequirements({ others, act }: { others: Requirement[]; act:
                 </p>
                 <p className="muted small-text">{requirement.quote}</p>
               </div>
-              <div className="toggle" role="group" aria-label={requirement.text}>
-                <button aria-pressed={requirement.met === true} onClick={() => mark(true)}>
-                  {t.jobs.met}
-                </button>
-                <button aria-pressed={requirement.met === false} onClick={() => mark(false)}>
-                  {t.jobs.unmet}
-                </button>
+              <div className="row">
+                <div className="toggle" role="group" aria-label={requirement.text}>
+                  <button aria-pressed={requirement.met === true} onClick={() => mark(true)}>
+                    {t.jobs.met}
+                  </button>
+                  <button aria-pressed={requirement.met === false} onClick={() => mark(false)}>
+                    {t.jobs.unmet}
+                  </button>
+                </div>
+                <Confirm
+                  label={t.common.remove}
+                  name={`${requirement.text}: ${t.common.remove}`}
+                  question={t.jobs.removeRequirementAsk}
+                  onConfirm={() => void act(() => api.removeRequirement(requirement.id))}
+                />
               </div>
-              <Confirm
-                label={t.common.remove}
-                name={`${requirement.text}: ${t.common.remove}`}
-                question={t.jobs.removeRequirementAsk}
-                onConfirm={() => void act(() => api.removeRequirement(requirement.id))}
-              />
             </li>
           );
         })}

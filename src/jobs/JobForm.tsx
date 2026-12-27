@@ -2,7 +2,6 @@ import { useState } from "react";
 import type { JobDraft, Topic } from "../api";
 import { byArea } from "../areas";
 import { useTexts } from "../i18n";
-import { AreaMark } from "../ui";
 
 type Props = {
   topics: Topic[];
@@ -49,10 +48,7 @@ export function JobForm({ topics, start, submit, onSubmit, onCancel }: Props) {
         <legend>{t.jobs.pickTopics}</legend>
         {byArea(topics).map(({ area, topics }) => (
           <div key={area}>
-            <p className="picker-area">
-              <AreaMark area={area} />
-              {t.areas[area]}
-            </p>
+            <h3>{t.areas[area]}</h3>
             {topics.map((topic) => (
               <label key={topic.id} className="check">
                 <input type="checkbox" checked={draft.topics.includes(topic.id)} onChange={() => toggle(topic.id)} />
@@ -63,11 +59,11 @@ export function JobForm({ topics, start, submit, onSubmit, onCancel }: Props) {
         ))}
       </fieldset>
       <div className="row">
-        <button className="primary" disabled={saving || draft.role.trim() === ""}>
+        <button className="secondary" disabled={saving || draft.role.trim() === ""}>
           {submit}
         </button>
         {onCancel && (
-          <button type="button" className="secondary" onClick={onCancel}>
+          <button type="button" className="quiet" onClick={onCancel}>
             {t.common.cancel}
           </button>
         )}
