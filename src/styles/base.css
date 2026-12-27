@@ -96,6 +96,38 @@ summary {
   max-width: 68ch;
   white-space: pre-line;
 }
+/* Prose.tsx: paragraf, madde ve kod. Satır 65 harfi geçmez; kod bütün eni kullanır. */
+.rich {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.rich > :not(pre) {
+  max-width: 56ch;
+  overflow-wrap: anywhere;
+}
+.rich > p {
+  white-space: pre-line;
+}
+.rich > ul,
+.rich > ol {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+  list-style: disc;
+}
+.rich > ol {
+  list-style: decimal;
+}
+.rich li::marker {
+  color: var(--soft);
+}
+.rich > pre {
+  min-width: 0;
+}
+code {
+  font: 400 0.92em "JetBrains Mono Variable", monospace;
+}
 /* Görünmez ama ekran okuyucuda okunur. */
 .hidden-text {
   position: absolute;

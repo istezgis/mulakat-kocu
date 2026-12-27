@@ -86,7 +86,9 @@ const en: Texts = { … };
 
 `RecallQuestion.tsx` önce sana cevap kurdurur, sonra beklenen noktaları gösterir. Yazdığın metin hiçbir yere gitmez.
 
-`Explanation.tsx` önce açıklamayı, sonra öteki şıkların neden yanlış olduğunu, sonra mentorun notunu gösterir. Açılınca odağı "Sonraki"ye verir; `preventScroll` sayfayı yerinde tutar. `role="status"` sonucu ekran okuyucuya duyurur.
+`Explanation.tsx` her soruda aynı sırayı izler: sonuç ve doğru cevap, öteki şıkların neden yanlış olduğu, mentorun notu, kaynak ve video, en altta düğmeler. Her bölüm tek yüzeydir. Şıklar ekrandaki harfleriyle yazılır, kullanıcının seçtiği yanlış en üstte durur. `Clamp.tsx` iki satırı aşan şıkkı kısaltır, düğmeyle açılır. Açılınca odağı "Sonraki"ye verir; `preventScroll` sayfayı yerinde tutar. `role="status"` sonucu ekran okuyucuya duyurur.
+
+`Prose.tsx` açıklamayı ve mentorun cevabını paragraf, madde ve koda ayırır. Metin yapay zekâdan geldiği için HTML'e çevrilmez (`dangerouslySetInnerHTML` yok); içindeki etiketler yalnızca yazı olarak görünür. Razor'ın `@metin` yazınca kendiliğinden kodlaması gibi.
 
 `Summary.tsx` puanı kutlamaz; zorlandığın soruların açıklamasını yineler. Tur bitiminde bir kez daha görmek hatırlamayı güçlendirir.
 

@@ -716,3 +716,45 @@ test("konuya özel seviye Konular'da seçilir, o konunun turunda da görünür",
   await waitFor(() => expect(called("set_topic_level")).toContainEqual({ topic: "sql", level: "easy" }));
   expect(called("save_settings")).toHaveLength(0);
 });
+
+test("yanıttan sonra kendi yanlışın en üstte, harfler ekrandakiyle aynı", async () => {
+  const four = { ...choice, options: ["elma", "armut", "kiraz", "ayva"] };
+  answers.start_session = () => [four];
+  answers.answer = () => ({
+    ...feedback,
+    wrong: ["elma", "ayva", "kiraz"].map((t) => ({ t, why: `${t} gerekçesi` })),
+  });
+  render(<App />);
+  await pick("C", /kiraz/);
+  press("Enter");
+  const heading = await screen.findByRole("heading", { name: "Diğerleri neden değil?" });
+  const rows = within(heading.parentElement!).getAllByRole("listitem");
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "CkirazSenin seçiminkiraz gerekçesi",
+    "Aelmaelma gerekçesi",
+    "Dayvaayva gerekçesi",
+  ]);
+  screen.getByText("Doğru cevap: B) armut");
+});
+
+test("mentorun yanıtı paragraf, madde ve kod olarak görünür, HTML çalışmaz", async () => {
+  answers.mentor_status = () => [claude];
+  answers.ask_mentor = () => ({
+    author: "Claude",
+    answer: "Önce `await` kullan.\n\n- bir\n- **iki**\n\n```csharp\nvar x = 1;\n```\n<img src=x onerror=alert(1)>",
+    video: null,
+  });
+  render(<App />);
+  await pick("A", /elma/);
+  press("Enter");
+  await click("Mentora sor");
+  fireEvent.change(screen.getByRole("textbox", { name: "Mentora sor" }), { target: { value: "neden?" } });
+  await click("Gönder");
+  const code = await screen.findByText("var x = 1;");
+  const reply = code.parentElement!;
+  expect(code.tagName).toBe("PRE");
+  expect(within(reply).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["bir", "iki"]);
+  expect(within(reply).getByText("await").tagName).toBe("CODE");
+  within(reply).getByText("<img src=x onerror=alert(1)>");
+  expect(reply.querySelector("img")).toBeNull();
+});

@@ -33,6 +33,7 @@ export function Quiz({ questions, topics, exercise, active, onTouch, onAnswered,
   const t = useTexts();
   const [index, setIndex] = useState(0);
   const [results, setResults] = useState<Result[]>([]);
+  const [picked, setPicked] = useState<string>();
   const [feedback, setFeedback] = useState<Feedback>();
   const [failure, setFailure] = useState<Failure>();
   const [sending, setSending] = useState(false);
@@ -50,6 +51,7 @@ export function Quiz({ questions, topics, exercise, active, onTouch, onAnswered,
     setFailure(undefined);
     try {
       const result = await api.answer(question.id, answer, confident, exercise);
+      setPicked(answer.kind === "choice" ? answer.text : undefined);
       setFeedback(result);
       setResults((now) => [...now, { question, feedback: result }]);
       onAnswered();
@@ -88,6 +90,7 @@ export function Quiz({ questions, topics, exercise, active, onTouch, onAnswered,
           <Explanation
             question={question}
             feedback={feedback}
+            picked={picked}
             last={index === questions.length - 1}
             onNext={next}
             onRemoved={() => {

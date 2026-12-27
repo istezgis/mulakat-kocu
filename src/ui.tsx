@@ -133,22 +133,14 @@ export function ExternalLink({ url, children }: { url: string; children: React.R
   );
 }
 
-export function VideoList({ videos }: { videos: Video[] }) {
-  const t = useTexts();
-  if (videos.length === 0) return null;
-  return (
-    <div className="videos">
-      <h3>{t.quiz.videos}</h3>
-      <ul>
-        {videos.map((video) => (
-          <li key={video.url}>
-            <ExternalLink url={video.url}>{video.title}</ExternalLink>
-            <span className="muted"> {video.channel}, YouTube</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+/** Video satırları; başlığı ve listeyi çağıran koyar. */
+export function VideoLinks({ videos }: { videos: Video[] }) {
+  return videos.map((video) => (
+    <li key={video.url}>
+      <ExternalLink url={video.url}>{video.title}</ExternalLink>
+      <span className="muted"> {video.channel}, YouTube</span>
+    </li>
+  ));
 }
 
 /** Dosya seçme düğmesi. Aynı dosya yeniden seçilebilsin diye alan her seferinde boşaltılır. */

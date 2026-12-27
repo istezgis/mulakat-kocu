@@ -1,5 +1,6 @@
 import type { Case, CaseResult, Mark } from "../api";
 import { useTexts } from "../i18n";
+import { Prose } from "../Prose";
 import { totalOf } from "../screens/Cases";
 
 /** Puanlanmış cevap: ölçüt ölçüt puan, cevaptan alıntı, eksik ve örnek güçlü cevap. */
@@ -9,9 +10,13 @@ export function Result({ result, item, onAgain }: { result: CaseResult; item: Ca
     <section>
       <h3 className="case-total">{t.cases.total(totalOf(result), result.marks.length * 4)}</h3>
       <p className="muted">{t.cases.gradedBy(result.graded_by)}</p>
-      <Marks marks={result.marks} item={item} byMentor={result.graded_by !== null} />
-      <h3>{t.cases.strong}</h3>
-      <p className="prose">{item.strong_answer}</p>
+      <div className="panel">
+        <Marks marks={result.marks} item={item} byMentor={result.graded_by !== null} />
+      </div>
+      <section className="panel strong-answer">
+        <h3>{t.cases.strong}</h3>
+        <Prose text={item.strong_answer} />
+      </section>
       <button className="secondary" onClick={onAgain}>
         {t.cases.again}
       </button>
@@ -49,8 +54,9 @@ export function Marks({ marks, item, byMentor }: MarksProps) {
               )}
               {mark.missing && (
                 <>
-                  <dt>{t.cases.missing}</dt>
-                  <dd className={byMentor ? "mentor-text" : undefined}>{mark.missing}</dd>
+                  {/* Mentorun sözü yalnızca başlığıyla ayrılır; gövde okunur renkte kalır. */}
+                  <dt className={byMentor ? "mentor-text" : undefined}>{t.cases.missing}</dt>
+                  <dd>{mark.missing}</dd>
                 </>
               )}
             </dl>

@@ -139,42 +139,101 @@
   margin-bottom: 8px;
 }
 
+/*
+ * Yanıttan sonra: her bölüm tek bir yüzey, içinde kutu ya da çizgi yok. Bölümleri zemin, satırları
+ * boşluk ayırır. Şıkkın satırları arası (24px), şıkla gerekçesi arasının (4px) kat kat üstündedir.
+ */
 .explanation {
   align-self: stretch;
-  gap: 22px;
+  gap: 12px;
 }
-.explanation > div:first-child {
-  display: grid;
-  gap: 6px;
+.explanation > * {
+  align-self: stretch;
+}
+.explanation > .panel {
+  gap: 12px;
+}
+.right-answer {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-weight: 600;
 }
 .why-not {
   display: grid;
-  gap: 12px;
+  gap: 24px;
 }
-.why-not strong {
-  display: block;
+.why-not > li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 11px;
 }
-.mentor-note {
+.why-not > li > div {
+  display: grid;
+  gap: 4px;
+}
+.why-not .key {
+  color: var(--soft);
+  font-weight: 600;
+}
+.why-option {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  font-weight: 600;
+}
+.why-option > .bad {
+  flex: none;
+  font-size: 12.5px;
+}
+.why-not p {
+  max-width: 56ch;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.clamp {
+  min-width: 0;
+}
+.clamp-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.clamp-text.short {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.mentor-note > h3 {
   color: var(--mentor);
 }
 .videos {
   display: grid;
-  gap: 4px;
+  gap: 6px;
 }
 /* Açıklama uzunsa "Sonraki" ekranın altında kalsın, aramak gerekmesin. */
 .next {
   position: sticky;
   bottom: 0;
-  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
   padding: 12px 0;
   background: var(--ground);
 }
-.ask {
+.next-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-left: auto;
+}
+.ask,
+.turn {
   display: grid;
-  gap: 18px;
+  gap: 12px;
 }
 .asked {
-  margin-bottom: 4px;
   font-weight: 600;
 }
 .summary section {

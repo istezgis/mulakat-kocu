@@ -3,23 +3,32 @@ import { api, type Failure, type Feedback, type Question, toFailure, type Video 
 import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import { useMentor } from "../mentor/MentorContext";
-import { ExternalLink, VideoList } from "../ui";
+import { inline, Prose } from "../Prose";
+import { ExternalLink, VideoLinks } from "../ui";
+import { Clamp } from "./Clamp";
+import { letter } from "./keys";
 
 type Props = {
   question: Question;
   feedback: Feedback;
+  /** Seçilen şık; sıralama ve açık uçlu soruda yoktur. */
+  picked: string | undefined;
   last: boolean;
   onNext: () => void;
   onRemoved: () => void;
 };
 
-/** Yanıttan sonra açılan öğretici bölüm: sonuç, gerekçe, mentorun notu, video ve "Mentora sor". */
-export function Explanation({ question, feedback, last, onNext, onRemoved }: Props) {
+/**
+ * Yanıttan sonra açılan öğretici bölüm. Her soruda aynı sıra: sonuç, diğer şıklar, mentorun notu,
+ * kaynaklar, en altta düğmeler. Olmayan bölüm yazılmaz, kalanların yeri değişmez.
+ */
+export function Explanation({ question, feedback, picked, last, onNext, onRemoved }: Props) {
   const t = useTexts();
   const mentor = useMentor();
   const next = useRef<HTMLButtonElement>(null);
   const [removed, setRemoved] = useState(false);
   const [failure, setFailure] = useState<Failure>();
+  const [asking, setAsking] = useState(false);
 
   // Odak "Sonraki"ye geçer: Enter ile devam edilir, sayfa ise yerinde kalır.
   useEffect(() => next.current?.focus({ preventScroll: true }), []);
@@ -29,6 +38,13 @@ export function Explanation({ question, feedback, last, onNext, onRemoved }: Pro
     question.kind === "recall" && outcome !== "overconfident"
       ? t.quiz.recallOutcome[outcome]
       : t.quiz.outcome[outcome];
+
+  const letterOf = (option: string) => letter(question.options.indexOf(option));
+  // Kullanıcının düştüğü yanlış en üstte; ötekiler ekrandaki sırayla.
+  const wrong = [...feedback.wrong].sort(
+    (a, b) =>
+      Number(b.t === picked) - Number(a.t === picked) || question.options.indexOf(a.t) - question.options.indexOf(b.t),
+  );
 
   const remove = async () => {
     try {
@@ -42,61 +58,77 @@ export function Explanation({ question, feedback, last, onNext, onRemoved }: Pro
 
   return (
     <section className="explanation">
-      <div role="status">
+      <section className="panel" role="status">
         <h2 className={feedback.correct ? undefined : "bad"}>{title}</h2>
-        <p>{feedback.explain}</p>
-      </div>
-      {feedback.wrong.length > 0 && (
-        <section>
+        {question.kind === "choice" && feedback.answer !== null && (
+          <p className="right-answer">
+            {t.quiz.rightAnswer(letterOf(feedback.answer))} {feedback.answer}
+          </p>
+        )}
+        <Prose text={feedback.explain} />
+      </section>
+      {wrong.length > 0 && (
+        <section className="panel">
           <h3>{t.quiz.whyNot}</h3>
           <ul className="why-not">
-            {feedback.wrong.map((option) => (
+            {wrong.map((option) => (
               <li key={option.t}>
-                <strong>{option.t}</strong>
-                {option.why}
+                <span className="key">{letterOf(option.t)}</span>
+                <div>
+                  <div className="why-option">
+                    <Clamp>{option.t}</Clamp>
+                    {option.t === picked && <span className="bad">{t.quiz.yourPick}</span>}
+                  </div>
+                  <p>{inline(option.why)}</p>
+                </div>
               </li>
             ))}
           </ul>
         </section>
       )}
-      <aside className="mentor-note">
+      <section className="panel mentor-note">
         <h3>{t.quiz.mentorSays}</h3>
-        <p>{feedback.mentor}</p>
-      </aside>
-      <VideoList videos={feedback.videos} />
-      {feedback.source && (
-        <p>
-          <ExternalLink url={feedback.source}>{t.quiz.source}</ExternalLink>
-        </p>
+        <Prose text={feedback.mentor} />
+      </section>
+      {(feedback.source || feedback.videos.length > 0) && (
+        <section className="panel">
+          <h3>{t.quiz.more}</h3>
+          <ul className="videos">
+            {feedback.source && (
+              <li>
+                <ExternalLink url={feedback.source}>{t.quiz.source}</ExternalLink>
+              </li>
+            )}
+            <VideoLinks videos={feedback.videos} />
+          </ul>
+        </section>
       )}
-      <div className="row next">
+      {asking && !removed && <AskMentor questionId={question.id} />}
+      {removed && <p role="status">{t.quiz.removed}</p>}
+      {failure && <ErrorNote failure={failure} onRetry={() => void remove()} />}
+      <div className="next">
         <button ref={next} className="primary" onClick={onNext}>
           {last ? t.quiz.finish : t.quiz.next}
         </button>
-        {!removed && <span className="muted">{t.quiz.again(feedback.next_in_days)}</span>}
+        {!removed && (
+          <>
+            <span className="muted">{t.quiz.again(feedback.next_in_days)}</span>
+            <span className="next-more">
+              {/* Mentor yoksa önce bağlanma penceresi açılır, bağlanınca soru kutusu gelir. */}
+              {!asking && mentor.statuses && (
+                <button className="quiet" onClick={() => mentor.withMentor(() => setAsking(true))}>
+                  {t.quiz.ask}
+                </button>
+              )}
+              {question.author && (
+                <button className="quiet" onClick={() => void remove()}>
+                  {t.quiz.remove}
+                </button>
+              )}
+            </span>
+          </>
+        )}
       </div>
-      {!removed &&
-        (mentor.connected ? (
-          <AskMentor questionId={question.id} />
-        ) : (
-          mentor.statuses && (
-            <p className="muted">
-              {t.quiz.askOffline}{" "}
-              <button className="quiet" onClick={() => mentor.open()}>
-                {t.mentor.connectAny}
-              </button>
-            </p>
-          )
-        ))}
-      {question.author &&
-        (removed ? (
-          <p role="status">{t.quiz.removed}</p>
-        ) : (
-          <button className="quiet" onClick={() => void remove()}>
-            {t.quiz.remove}
-          </button>
-        ))}
-      {failure && <ErrorNote failure={failure} onRetry={() => void remove()} />}
     </section>
   );
 }
@@ -129,10 +161,14 @@ function AskMentor({ questionId }: { questionId: string }) {
   return (
     <div className="ask">
       {turns.map((turn, index) => (
-        <div key={index}>
+        <div key={index} className="panel turn">
           <p className="asked">{turn.asked}</p>
-          <p className="mentor-text">{turn.answer}</p>
-          {turn.video && <VideoList videos={[turn.video]} />}
+          <Prose text={turn.answer} />
+          {turn.video && (
+            <ul className="videos">
+              <VideoLinks videos={[turn.video]} />
+            </ul>
+          )}
         </div>
       ))}
       <form
@@ -144,13 +180,14 @@ function AskMentor({ questionId }: { questionId: string }) {
       >
         <input
           type="text"
+          autoFocus
           aria-label={t.quiz.ask}
           placeholder={t.quiz.askPlaceholder}
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
         <button className="secondary" disabled={thinking || text.trim() === ""}>
-          {thinking ? t.quiz.asking : t.quiz.ask}
+          {thinking ? t.quiz.asking : t.quiz.send}
         </button>
       </form>
       {failure && <ErrorNote failure={failure} onRetry={() => void ask()} />}

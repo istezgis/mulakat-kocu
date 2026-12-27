@@ -85,10 +85,11 @@
   font-weight: 550;
   letter-spacing: -0.02em;
 }
-/* Puanlardan sonra gelen örnek cevap ve düğme ayrı bölümlerdir. */
-.lines + h3,
-.prose + button {
-  margin-top: 18px;
+.strong-answer {
+  align-self: stretch;
+}
+.strong-answer + button {
+  margin-top: 8px;
 }
 .mark-row {
   display: grid;
@@ -103,9 +104,15 @@
   grid-template-columns: 84px minmax(0, 1fr);
   gap: 4px 14px;
 }
+.panel > .lines {
+  gap: 30px;
+}
 .facts dt {
   color: var(--soft);
   font-size: 13px;
+}
+.facts dt.mentor-text {
+  color: var(--mentor);
 }
 /* Satır içi kalmalı; kutu olursa açma işareti ayrı satıra düşer. */
 .summary-line > * + * {
