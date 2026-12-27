@@ -1,0 +1,131 @@
+{
+ "topic": {
+  "id": "kubernetes",
+  "name": "Docker, Kubernetes ve CI/CD"
+ },
+ "questions": [
+  {
+   "id": "k8s-probes",
+   "topic": "kubernetes",
+   "kind": "choice",
+   "q": "Veritabanı 2 dakika erişilemez oldu ve bütün pod'lar aynı anda yeniden başladı. En olası hata nedir?",
+   "answer": "Veritabanı kontrolü liveness probe'a konmuş",
+   "wrong": [
+    {
+     "t": "Readiness probe tanımlanmamış",
+     "why": "Readiness eksikse trafik hazır olmayan pod'a gider ama pod yeniden başlamaz."
+    },
+    {
+     "t": "Replica sayısı çok az",
+     "why": "Sayı artsa da hepsi aynı kontrolden geçemez, hepsi yeniden başlardı."
+    },
+    {
+     "t": "Service tipi yanlış seçilmiş",
+     "why": "Service trafiği yönlendirir, pod yeniden başlatmaz."
+    }
+   ],
+   "explain": "Liveness \"süreç takıldı mı, yeniden başlat\" sorusudur. Readiness \"şu an trafik alabilir mi\" sorusudur. Dış bağımlılık liveness'a girerse sorun uygulamada olmadığı hâlde uygulama öldürülür.",
+   "mentor": "Akılda tutma yolu: liveness = nabız, readiness = \"müsait misin?\". ASP.NET Core'da /health/live ve /health/ready diye iki endpoint açıp yalnızca ikincisine bağımlılık koyarsın."
+  },
+  {
+   "id": "k8s-requests",
+   "topic": "kubernetes",
+   "kind": "choice",
+   "q": "Pod OOMKilled ile kapanıyor. Bu ne anlama gelir?",
+   "answer": "Konteyner bellek limitini aştı",
+   "wrong": [
+    {
+     "t": "Konteyner CPU limitini aştı",
+     "why": "CPU limiti aşılınca pod öldürülmez, yavaşlatılır (throttling)."
+    },
+    {
+     "t": "Node'da disk doldu",
+     "why": "Disk baskısında pod Evicted olur, sebebi de DiskPressure yazar."
+    },
+    {
+     "t": "İmaj indirilemedi",
+     "why": "O durumda ImagePullBackOff görürsün, konteyner hiç başlamaz."
+    }
+   ],
+   "explain": "request, zamanlayıcının pod'u yerleştirirken ayırdığı paydır. limit ise üst sınırdır. Bellek geri alınamadığı için sınırı aşan süreç öldürülür, CPU ise kısılabilir.",
+   "mentor": ".NET konteyner limitini görür ve GC heap'i varsayılan olarak limitin yaklaşık yüzde 75'iyle sınırlar. Yine de öldürülüyorsa kaçak ya da heap dışı bellek ara: dotnet-counters ve dotnet-dump isimlerini an."
+  },
+  {
+   "id": "k8s-dockerfile",
+   "topic": "kubernetes",
+   "kind": "choice",
+   "q": "Dockerfile'da neden önce yalnızca .csproj kopyalanıp restore yapılır?",
+   "code": "COPY *.csproj .\nRUN dotnet restore\nCOPY . .\nRUN dotnet publish -c Release -o /app",
+   "answer": "Kod değişince restore katmanı önbellekten gelsin diye",
+   "wrong": [
+    {
+     "t": "Son imaj daha küçük olsun diye",
+     "why": "İmajı küçülten şey multi-stage build'dir, kopyalama sırası değil."
+    },
+    {
+     "t": "Kaynak kod imajda gizli kalsın diye",
+     "why": "Bir sonraki satır bütün kodu zaten kopyalıyor."
+    },
+    {
+     "t": "Restore, kod varken çalışmadığı için",
+     "why": "Çalışır. Yalnızca her kod değişikliğinde baştan yapılır."
+    }
+   ],
+   "explain": "Docker her komutu bir katman olarak saklar. Bir katman değişirse ondan sonrakiler yeniden kurulur. Seyrek değişeni üste, sık değişeni alta koyarsan derleme hızlanır.",
+   "mentor": "Tamamlayıcı cümle: \"SDK imajında derler, sonucu küçük aspnet runtime imajına kopyalarım.\" İmaj küçülür, saldırı yüzeyi de daralır."
+  },
+  {
+   "id": "k8s-rolling",
+   "topic": "kubernetes",
+   "kind": "order",
+   "q": "maxSurge: 1, maxUnavailable: 0 olan bir rolling update'te bir pod'un değişimini sırala.",
+   "steps": [
+    "Yeni sürümle ek bir pod oluşturulur",
+    "Yeni pod'un readiness probe'u başarılı olur",
+    "Yeni pod trafik almaya başlar",
+    "Eski pod'a SIGTERM gönderilir",
+    "Eski pod elindeki istekleri bitirip kapanır"
+   ],
+   "explain": "maxUnavailable: 0 \"kapasite hiç düşmesin\" demektir, bu yüzden önce yenisi hazır olur. Readiness yoksa Kubernetes pod'u hemen hazır sayar ve bu güvence boşa çıkar.",
+   "mentor": "SIGTERM anında yeni istekler kısa süre daha gelebilir, çünkü uç noktaların güncellenmesi anlık değildir. Kesintisiz yayın için kısa bir preStop beklemesi ve düzgün kapanış (graceful shutdown) birlikte gerekir."
+  },
+  {
+   "id": "k8s-secret",
+   "topic": "kubernetes",
+   "kind": "choice",
+   "q": "Kubernetes Secret içindeki değer varsayılan olarak nasıl korunur?",
+   "answer": "Yalnızca base64 kodlanır, bu şifreleme değildir",
+   "wrong": [
+    {
+     "t": "AES-256 ile şifrelenir",
+     "why": "etcd'de şifreleme ayrıca açılmalıdır. Kendin kurduğun bir kümede varsayılan olarak yoktur."
+    },
+    {
+     "t": "Hash'lenir, geri okunamaz",
+     "why": "Pod'un parolayı kullanabilmesi için geri okunabilmesi gerekir."
+    },
+    {
+     "t": "Yalnızca pod'un belleğinde durur",
+     "why": "Secret, etcd içinde kalıcı olarak saklanır."
+    }
+   ],
+   "explain": "Base64 bir yazım biçimidir, herkes çözebilir. Gerçek koruma; RBAC ile erişimi daraltmak, etcd şifrelemesi ve Vault gibi bir dış kasadan gelir.",
+   "mentor": "Bankacılık mülakatlarında \"Secret'ı YAML olarak Git'e koyar mısın?\" sorusu gelir. Cevap hayır; Sealed Secrets ya da External Secrets kullanılır."
+  },
+  {
+   "id": "k8s-recall-cicd",
+   "topic": "kubernetes",
+   "kind": "recall",
+   "q": "Bir .NET servisi için kuracağın CI/CD hattını baştan sona anlat.",
+   "points": [
+    "Pull request'te derleme, birim testleri ve statik analiz çalışır",
+    "İmaj bir kez üretilir, commit SHA ile etiketlenir ve taranır",
+    "Aynı imaj test, sonra canlı ortama taşınır; yalnızca yapılandırma değişir",
+    "Canlıya kademeli geçilir, metrikler izlenir",
+    "Sorunda önceki imaja geri dönülür; veritabanı değişikliği geriye uyumludur"
+   ],
+   "explain": "\"Bir kez derle, her yere aynısını taşı\" ana fikirdir. Her ortam için yeniden derlersen test ettiğin şey ile yayınladığın şey aynı olmaz.",
+   "mentor": "Elinde hazır bir örnek var: bu uygulamanın deposundaki .github/workflows klasörü testleri çalıştırıp Mac sürümünü üretiyor. Açıp satır satır okursan bu soruya kendi projenden cevap verirsin."
+  }
+ ]
+}

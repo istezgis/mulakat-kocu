@@ -1,0 +1,130 @@
+{
+ "topic": {
+  "id": "csharp",
+  "name": "C# ve .NET çalışma zamanı"
+ },
+ "questions": [
+  {
+   "id": "cs-async-block",
+   "topic": "csharp",
+   "kind": "choice",
+   "q": "Yoğun bir ASP.NET Core API'sinde bu satır neden tehlikelidir?",
+   "code": "var user = _client.GetUserAsync(id).Result;",
+   "answer": "Thread'i bekleterek thread pool'u tüketebilir",
+   "wrong": [
+    {
+     "t": "Metodu iki kez çalıştırarak çift kayıt oluşturur",
+     "why": ".Result görevi yeniden başlatmaz, yalnızca bitmesini bekler."
+    },
+    {
+     "t": "Dönen nesneyi her zaman null yapar",
+     "why": "Sonuç doğru gelir. Sorun sonuçta değil, beklerken thread'i tutmasındadır."
+    },
+    {
+     "t": "Garbage Collector'ı devre dışı bırakır",
+     "why": "GC çalışmaya devam eder. Tükenen kaynak bellek değil thread'dir."
+    }
+   ],
+   "explain": "await beklerken thread'i havuza geri verir. .Result ise I/O bitene kadar thread'i elinde tutar. Yük artınca boşta thread kalmaz ve CPU düşük olduğu hâlde istekler sıraya girer; buna thread pool starvation denir.",
+   "mentor": "Mülakatta şu ayrımı yap: ASP.NET Core'da SynchronizationContext olmadığı için klasik deadlock görülmez, ama starvation görülür. Eski ASP.NET ve WinForms'ta ise deadlock da olur. Bu ayrımı bilen aday hemen öne çıkar."
+  },
+  {
+   "id": "cs-linq-deferred",
+   "topic": "csharp",
+   "kind": "choice",
+   "q": "Bu kod ekrana ne yazar?",
+   "code": "var list = new List<int> { 1, 2, 3 };\nvar big = list.Where(x => x > 1);\nlist.Add(4);\nConsole.WriteLine(big.Count());",
+   "answer": "3",
+   "wrong": [
+    {
+     "t": "2",
+     "why": "Where yazıldığı anda çalışsaydı 2 olurdu. LINQ sorgusu ise ancak tüketilince çalışır."
+    },
+    {
+     "t": "4",
+     "why": "1 sayısı x > 1 koşulunu sağlamaz, bu yüzden dört öğenin üçü sayılır."
+    },
+    {
+     "t": "InvalidOperationException fırlatır",
+     "why": "Bu hata, liste foreach ile gezilirken değiştirilirse çıkar. Burada gezinme Add'den sonra başlıyor."
+    }
+   ],
+   "explain": "Where bir sonuç değil, bir tarif döndürür. Tarif Count() çağrılınca çalışır ve o anda listede 4 de vardır. Buna ertelenmiş çalıştırma (deferred execution) denir.",
+   "mentor": "Aynı sorguyu iki kez gezersen iş iki kez yapılır; arkada EF Core varsa veritabanına iki kez gidersin. Sonucu birden çok kullanacaksan ToList() ile sabitle."
+  },
+  {
+   "id": "cs-struct",
+   "topic": "csharp",
+   "kind": "choice",
+   "q": "Hangi durumda class yerine struct seçmek mantıklıdır?",
+   "answer": "Küçük, değişmez ve kimliği olmayan bir değerde (ör. Money)",
+   "wrong": [
+    {
+     "t": "Çok alanlı ve metotlara sık geçirilen büyük bir nesnede",
+     "why": "Struct her geçişte kopyalanır. Büyük struct bu yüzden class'tan yavaş olabilir."
+    },
+    {
+     "t": "Kalıtımla genişletilecek bir temel tipte",
+     "why": "Struct başka bir struct'tan ya da class'tan türeyemez, yalnızca interface uygulayabilir."
+    },
+    {
+     "t": "Farklı servislerin aynı örneği güncellemesi gerektiğinde",
+     "why": "Struct kopyalandığı için her servis kendi kopyasını değiştirir, ortak durum oluşmaz."
+    }
+   ],
+   "explain": "Struct değer tipidir: atandığında kopyalanır ve çoğu zaman heap'te ayrı nesne açmaz. Küçük değerlerde GC yükünü azaltır. İyi başlangıç noktası readonly record struct'tır.",
+   "mentor": "\"Struct stack'te durur\" cümlesi mülakatta tuzaktır. Bir class'ın alanı olan struct, o nesneyle birlikte heap'tedir. Doğrusu: struct, içinde bulunduğu yerde durur."
+  },
+  {
+   "id": "cs-dispose",
+   "topic": "csharp",
+   "kind": "choice",
+   "q": "GC varken IDisposable'a neden ihtiyaç duyarız?",
+   "answer": "Bağlantı, dosya gibi kaynakları hemen bırakmak için",
+   "wrong": [
+    {
+     "t": "Nesnenin belleğini anında boşaltmak için",
+     "why": "Dispose belleği boşaltmaz, onu yine GC toplar. Dispose dış kaynağı bırakır."
+    },
+    {
+     "t": "GC'nin nesneyi hiç toplamamasını sağlamak için",
+     "why": "Tam tersi: iyi yazılmış Dispose, GC.SuppressFinalize ile toplamayı kolaylaştırır."
+    },
+    {
+     "t": "Nesneyi thread-safe yapmak için",
+     "why": "Dispose'un eşzamanlılıkla ilgisi yoktur. Onun için lock ya da SemaphoreSlim gerekir."
+    }
+   ],
+   "explain": "GC yalnızca yönetilen belleği bilir ve ne zaman çalışacağı belli değildir. Veritabanı bağlantısı gibi sınırlı kaynaklar o kadar bekleyemez. using bloğu, hata çıksa bile Dispose'u çağırır.",
+   "mentor": "Güzel bir istisna: HttpClient'ı her istekte using ile açıp kapatmak socket tüketir. IHttpClientFactory kullan. \"IDisposable ise hep using\" kuralının istisnasını bilmek kıdem göstergesidir."
+  },
+  {
+   "id": "cs-gc-gen",
+   "topic": "csharp",
+   "kind": "order",
+   "q": "Uzun süre yaşayan küçük bir nesnenin GC içindeki yolculuğunu sırala.",
+   "steps": [
+    "Nesne Gen 0'da oluşur",
+    "Gen 0 toplamasından sağ çıkar ve Gen 1'e geçer",
+    "Gen 1 toplamasından sağ çıkar ve Gen 2'ye geçer",
+    "Referansı kalmayınca bir Gen 2 toplamasında silinir"
+   ],
+   "explain": "GC, nesnelerin çoğunun genç öldüğünü varsayar. Bu yüzden Gen 0'ı sık ve ucuza, Gen 2'yi seyrek ve pahalıya toplar.",
+   "mentor": "En kötü nesne orta yaşta ölendir: Gen 2'ye kadar çıkar, sonra çöpe döner. 85.000 byte ve üstü nesneler ise doğrudan Large Object Heap'e gider; büyük tamponlar için ArrayPool<T> kullanılmasının sebebi budur."
+  },
+  {
+   "id": "cs-recall-async",
+   "topic": "csharp",
+   "kind": "recall",
+   "q": "Mülakatçı soruyor: \"async/await perde arkasında nasıl çalışır?\" Bir dakikada anlat.",
+   "points": [
+    "Derleyici metodu bir durum makinesine (state machine) çevirir",
+    "await noktasında iş bitmemişse metot çağırana döner, thread serbest kalır",
+    "İş bitince metot kaldığı yerden, gerekirse başka bir thread'de devam eder",
+    "I/O işlerinde bekleyen bir thread yoktur; CPU işini kendiliğinden hızlandırmaz"
+   ],
+   "explain": "async kodu hızlandırmaz, ölçeklendirir. Tek istek aynı sürede biter, ama aynı thread sayısıyla çok daha fazla istek karşılanır.",
+   "mentor": "Garson benzetmesi işe yarar: iyi garson siparişi mutfağa verip başka masaya gider, mutfağın önünde beklemez. .Result ise mutfak kapısında bekleyen garsondur."
+  }
+ ]
+}

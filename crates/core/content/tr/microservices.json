@@ -1,0 +1,131 @@
+{
+ "topic": {
+  "id": "microservices",
+  "name": "Mikroservis ve mesajlaşma"
+ },
+ "questions": [
+  {
+   "id": "ms-outbox",
+   "topic": "microservices",
+   "kind": "choice",
+   "q": "Sipariş veritabanına yazıldı ama mesaj RabbitMQ'ya gitmeden uygulama çöktü. Hangi kalıp bunu çözer?",
+   "answer": "Transactional Outbox",
+   "wrong": [
+    {
+     "t": "Circuit Breaker",
+     "why": "Çalışmayan servisi sürekli çağırmayı önler, kaybolan mesajı geri getirmez."
+    },
+    {
+     "t": "API Gateway",
+     "why": "Dış istekleri yönlendirir, veritabanı ile mesajın tutarlılığını sağlamaz."
+    },
+    {
+     "t": "Sidecar",
+     "why": "Servisin yanına yardımcı süreç koyar, bu tutarsızlığı çözmez."
+    }
+   ],
+   "explain": "Mesaj, siparişle aynı transaction içinde bir outbox tablosuna yazılır. Ayrı bir süreç tabloyu okuyup mesajı yayınlar. Ya ikisi de vardır ya hiçbiri.",
+   "mentor": "Devamını sen söyle: yayınlayan süreç göndermeden sonra çökerse mesaj iki kez gider. Bu yüzden outbox \"en az bir kez\" teslim eder ve tüketici idempotent olmak zorundadır."
+  },
+  {
+   "id": "ms-kafka-rabbit",
+   "topic": "microservices",
+   "kind": "choice",
+   "q": "Geçen haftanın olaylarını yeni bir servise baştan okutman gerekiyor. Hangi seçim bunu doğal olarak sağlar?",
+   "answer": "Kafka, çünkü mesajlar okununca silinmez",
+   "wrong": [
+    {
+     "t": "RabbitMQ klasik kuyruk, çünkü mesajları süresiz saklar",
+     "why": "Klasik kuyrukta onaylanan mesaj silinir, geriye dönük okunamaz."
+    },
+    {
+     "t": "Redis Pub/Sub, çünkü bellektedir",
+     "why": "O anda dinlemeyen abone mesajı kaçırır, geçmiş tutulmaz."
+    },
+    {
+     "t": "HTTP webhook, çünkü basittir",
+     "why": "Webhook anlıktır. Tekrar okutmak için geçmişi kendin saklaman gerekir."
+    }
+   ],
+   "explain": "Kafka bir günlük (log) gibidir: mesajlar saklama süresi boyunca durur, her tüketici grubu kendi konumunu (offset) tutar. Yeni grup en baştan başlayabilir.",
+   "mentor": "Tek cümlelik ayrım: RabbitMQ iş dağıtır, Kafka olay geçmişi tutar. Dengeyi de bil: RabbitMQ Streams geçmişi tekrar okutabilir, yani çizgi eskisi kadar keskin değil."
+  },
+  {
+   "id": "ms-order",
+   "topic": "microservices",
+   "kind": "choice",
+   "q": "Kafka'da aynı siparişin olaylarının sırayla işlenmesini nasıl sağlarsın?",
+   "answer": "Mesaj anahtarı olarak sipariş numarasını kullanarak",
+   "wrong": [
+    {
+     "t": "Partition sayısını artırarak",
+     "why": "Paralelliği artırır. Anahtar yoksa aynı siparişin olayları farklı partition'lara dağılır."
+    },
+    {
+     "t": "Her tüketiciyi ayrı consumer group'a koyarak",
+     "why": "Bu durumda her grup bütün mesajları alır, sıra değil tekrar elde edersin."
+    },
+    {
+     "t": "Mesajlara zaman damgası ekleyerek",
+     "why": "Damga sırayı gösterir ama tüketicinin o sırayla almasını sağlamaz."
+    }
+   ],
+   "explain": "Kafka sırayı yalnızca partition içinde garanti eder. Aynı anahtar aynı partition'a gider ve o partition'ı grupta tek tüketici okur.",
+   "mentor": "Tuzak devam sorusu: sonradan partition eklersen ne olur? Anahtarların düştüğü partition değişir, geçiş anında sıra bozulabilir. Bu yüzden partition sayısı baştan paylı seçilir."
+  },
+  {
+   "id": "ms-saga",
+   "topic": "microservices",
+   "kind": "order",
+   "q": "Orchestration ile yönetilen bir siparişte kargo adımı başarısız oldu. Olayları sırala.",
+   "steps": [
+    "Orkestratör siparişi oluşturur",
+    "Stok ayrılır",
+    "Ödeme alınır",
+    "Kargo oluşturma başarısız olur",
+    "Ödeme iade edilir",
+    "Ayrılan stok bırakılır",
+    "Sipariş iptal edildi olarak işaretlenir"
+   ],
+   "explain": "Servisler arasında ortak bir transaction yoktur. Saga her adıma bir telafi işlemi tanımlar ve hata olunca telafileri ters sırayla çalıştırır.",
+   "mentor": "Telafi, rollback değildir: iade edilen ödeme müşterinin ekstresinde görünür. Bu farkı söylemek sahada saga yazdığını hissettirir. Telafi adımları da idempotent olmalıdır."
+  },
+  {
+   "id": "ms-dlq",
+   "topic": "microservices",
+   "kind": "choice",
+   "q": "Bozuk bir mesaj her işlenişte hata veriyor ve sürekli kuyruğa dönüyor. Ne yapmalısın?",
+   "answer": "Sınırlı denemeden sonra dead letter queue'ya almak",
+   "wrong": [
+    {
+     "t": "Mesajı hata almadan önce onaylamak (ack)",
+     "why": "Döngü biter ama geçici bir hatada sağlam mesajları da kaybedersin."
+    },
+    {
+     "t": "Tüketici sayısını artırmak",
+     "why": "Aynı bozuk mesaj daha çok tüketiciyi meşgul eder."
+    },
+    {
+     "t": "Kuyruğun saklama süresini uzatmak",
+     "why": "Bozuk mesajın kuyrukta kalma süresini uzatmaktan başka işe yaramaz."
+    }
+   ],
+   "explain": "Buna poison message denir. Birkaç denemeden sonra kenara alınır, böylece akış devam eder ve mesaj incelenmek üzere kaybolmadan bekler.",
+   "mentor": "DLQ bir çöp kutusu değildir. İzlenmiyorsa kaybolan siparişler orada birikir. \"DLQ'da mesaj olunca alarm çalar\" cümlesini ekle."
+  },
+  {
+   "id": "ms-recall-split",
+   "topic": "microservices",
+   "kind": "recall",
+   "q": "\"Monolitimizi mikroservislere bölelim mi?\" diye soran bir yöneticiye ne dersin?",
+   "points": [
+    "Önce hangi sorunu çözmek istediğimizi sorarım: yayın hızı mı, ölçek mi, ekip bağımlılığı mı?",
+    "Mikroservis; ağ hatası, dağıtık veri ve izleme maliyeti getirir",
+    "Ara yol modüler monolittir: sınırları önce kod içinde netleştiririz",
+    "Bölünecekse iş sınırından ve tek bir servisle başlarız"
+   ],
+   "explain": "Mikroservis teknik olduğu kadar organizasyonel bir karardır. Sınırlar belirsizken bölmek, dağıtık monolit üretir: iki dünyanın da kötü yanları.",
+   "mentor": "Kıdemli roller için bu soru teknik bilgi değil muhakeme ölçer. \"Duruma bağlı\" de ama orada bırakma, neye bağlı olduğunu say."
+  }
+ ]
+}

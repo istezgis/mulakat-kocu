@@ -1,0 +1,197 @@
+//! Arayüze giden veriler (DTO). Arayüz, soru yanıtlanmadan doğru cevabı görmez.
+
+use std::collections::HashMap;
+
+use rand::Rng;
+use rand::seq::SliceRandom;
+use serde::{Deserialize, Serialize};
+
+use crate::model::{Body, Job, Lang, Outcome, Question, Video, WrongOption};
+use crate::session::Reason;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct QuestionView {
+    pub id: String,
+    pub topic: String,
+    pub reason: Reason,
+    pub q: String,
+    pub code: Option<String>,
+    pub kind: &'static str,
+    /// Karıştırılmış şıklar ya da adımlar. Açık uçlu soruda beklenen noktalar:
+    /// arayüz bunları kullanıcı kendi cevabını düşündükten sonra açar.
+    pub options: Vec<String>,
+    /// Soruyu yapay zekâ ürettiyse adı.
+    pub author: Option<String>,
+}
+
+impl QuestionView {
+    pub fn new(question: &Question, topic: &str, reason: Reason, rng: &mut impl Rng) -> Self {
+        let (kind, options) = match &question.body {
+            Body::Choice { answer, wrong } => {
+                let mut options: Vec<_> = wrong.iter().map(|option| option.t.clone()).collect();
+                options.push(answer.clone());
+                options.shuffle(rng);
+                ("choice", options)
+            }
+            Body::Order { steps } => {
+                let mut options = steps.clone();
+                // Karışım tesadüfen doğru sıraya denk gelirse yeniden karıştır.
+                while options == *steps {
+                    options.shuffle(rng);
+                }
+                ("order", options)
+            }
+            Body::Recall { points } => ("recall", points.clone()),
+        };
+        Self {
+            id: question.id.clone(),
+            topic: topic.to_string(),
+            reason,
+            q: question.q.clone(),
+            code: question.code.clone(),
+            kind,
+            options,
+            author: question.origin.as_ref().map(|origin| origin.author.clone()),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Feedback {
+    pub outcome: Outcome,
+    pub correct: bool,
+    /// Doğru şık; sıralamada boş.
+    pub answer: Option<String>,
+    /// Yanlış şıkların gerekçeleri.
+    pub wrong: Vec<WrongOption>,
+    /// Sıralamada doğru sıra.
+    pub steps: Vec<String>,
+    pub explain: String,
+    pub mentor: String,
+    /// Kaç gün sonra yeniden sorulacak.
+    pub next_in_days: f64,
+    pub source: Option<String>,
+    pub videos: Vec<Video>,
+}
+
+impl Feedback {
+    pub fn new(question: &Question, outcome: Outcome, next_in_days: f64, topic_videos: &[Video]) -> Self {
+        let (answer, wrong, steps) = match &question.body {
+            Body::Choice { answer, wrong } => (Some(answer.clone()), wrong.clone(), Vec::new()),
+            Body::Order { steps } => (None, Vec::new(), steps.clone()),
+            Body::Recall { .. } => (None, Vec::new(), Vec::new()),
+        };
+        let origin = question.origin.as_ref();
+        let own_video = origin.and_then(|origin| origin.video.clone());
+        // Sorunun kendi videosu varsa o; yoksa yalnızca zorlanılan soruda konu videoları.
+        let videos = match own_video {
+            Some(video) => vec![video],
+            None if outcome == Outcome::Solid => Vec::new(),
+            None => topic_videos.to_vec(),
+        };
+        Self {
+            outcome,
+            correct: outcome.is_correct(),
+            answer,
+            wrong,
+            steps,
+            explain: question.explain.clone(),
+            mentor: question.mentor.clone(),
+            next_in_days,
+            source: origin.and_then(|origin| origin.source.clone()),
+            videos,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TopicView {
+    pub id: String,
+    pub name: String,
+    /// `None`: hüküm vermek için yeterli yanıt yok.
+    pub score: Option<f64>,
+    pub seen: usize,
+    pub total: usize,
+    pub jobs: usize,
+}
+
+impl TopicView {
+    /// Küçük değer = daha riskli.
+    pub(crate) fn risk_order(&self) -> (u8, f64) {
+        match self.score {
+            Some(score) if score < crate::mastery::WEAK_BELOW => (0, score),
+            None => (1, -(self.jobs as f64)),
+            Some(score) => (2, score),
+        }
+    }
+}
+
+/// Emin olunup yanlış yapılan soru.
+#[derive(Debug, Clone, Serialize)]
+pub struct Trap {
+    pub topic: String,
+    pub question: String,
+    pub explain: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct JobView {
+    #[serde(flatten)]
+    pub job: Job,
+    /// Ölçülmüş konuların ortalaması.
+    pub score: Option<f64>,
+    pub measured: usize,
+}
+
+impl JobView {
+    pub fn new(job: &Job, mastery: &HashMap<String, f64>) -> Self {
+        let scores: Vec<f64> = job.topics.iter().filter_map(|topic| mastery.get(topic).copied()).collect();
+        Self {
+            job: job.clone(),
+            measured: scores.len(),
+            score: (!scores.is_empty()).then(|| scores.iter().sum::<f64>() / scores.len() as f64),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Overview {
+    pub due: usize,
+    pub answered: usize,
+    pub streak: usize,
+    /// Son 7 gün, 0 = bugün.
+    pub recent_days: Vec<bool>,
+    pub topics: Vec<TopicView>,
+    pub traps: Vec<Trap>,
+    pub jobs: Vec<JobView>,
+}
+
+/// Kullanıcının tercihleri.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Settings {
+    pub lang: Lang,
+    pub theme: String,
+    /// "auto", "claude", "chatgpt" ya da "off".
+    pub mentor: String,
+    /// Mentora verilecek kısa özgeçmiş. Yalnızca bu bilgisayarda durur ve mentora gönderilir.
+    pub profile: String,
+}
+
+/// Mentorun yeni soru yazmak için bilmesi gerekenler.
+#[derive(Debug, Clone, Serialize)]
+pub struct Brief {
+    pub lang: Lang,
+    pub profile: String,
+    /// Başvurulan roller; şirket adları bilerek gönderilmez.
+    pub roles: Vec<String>,
+    pub topics: Vec<BriefTopic>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BriefTopic {
+    pub id: String,
+    pub name: String,
+    pub score: Option<f64>,
+    /// Aynısı yazılmasın diye var olan sorular.
+    pub existing: Vec<String>,
+}

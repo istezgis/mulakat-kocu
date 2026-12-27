@@ -1,0 +1,133 @@
+{
+ "topic": {
+  "id": "sql",
+  "name": "SQL ve performans"
+ },
+ "questions": [
+  {
+   "id": "sql-sargable",
+   "topic": "sql",
+   "kind": "choice",
+   "q": "OrderDate üzerinde indeks var ama bu sorgu tabloyu baştan sona tarıyor. Neden?",
+   "code": "SELECT * FROM Orders\nWHERE YEAR(OrderDate) = 2026;",
+   "answer": "Sütun fonksiyona sokulduğu için indeks aranamıyor",
+   "wrong": [
+    {
+     "t": "Tarih sütunlarında indeks çalışmaz",
+     "why": "Çalışır, hatta aralık sorgularında çok etkilidir."
+    },
+    {
+     "t": "WHERE'den önce ORDER BY gerekir",
+     "why": "ORDER BY sonucu sıralar, indeksle arama yapılmasını sağlamaz."
+    },
+    {
+     "t": "YEAR fonksiyonu yalnızca SELECT içinde kullanılabilir",
+     "why": "WHERE içinde de kullanılabilir. Sorgu çalışır, sadece yavaştır."
+    }
+   ],
+   "explain": "İndeks OrderDate değerine göre sıralıdır, YEAR(OrderDate) değerine göre değil. Veritabanı her satırda fonksiyonu hesaplamak zorunda kalır. Çözüm aralık yazmaktır: OrderDate >= '20260101' AND OrderDate < '20270101'.",
+   "mentor": "Bu özelliğin adı SARGable'dır. Telefon rehberi benzetmesi kalıcıdır: soyada göre sıralı rehberde \"soyadı A ile başlayan\" kolaydır, \"soyadının üçüncü harfi A olan\" için hepsini okursun."
+  },
+  {
+   "id": "sql-composite",
+   "topic": "sql",
+   "kind": "choice",
+   "q": "(CustomerId, OrderDate) indeksi hangi sorguda arama (seek) için kullanılamaz?",
+   "answer": "WHERE OrderDate = '20260501'",
+   "wrong": [
+    {
+     "t": "WHERE CustomerId = 42",
+     "why": "Kullanılır: indeksin ilk sütunu verilmiş."
+    },
+    {
+     "t": "WHERE CustomerId = 42 AND OrderDate > '20260501'",
+     "why": "En ideal durum: önce eşitlik, sonra aralık."
+    },
+    {
+     "t": "WHERE OrderDate = '20260501' AND CustomerId = 42",
+     "why": "Koşulların yazılış sırası önemsizdir, optimizer kendisi düzenler. Önemli olan indeksteki sıradır."
+    }
+   ],
+   "explain": "Birleşik indeks önce ilk sütuna, onun içinde ikinciye göre sıralıdır. İlk sütun verilmezse aranan tarihler indeksin her yanına dağılmıştır.",
+   "mentor": "Sütun sırası için pratik kural: eşitlikle aranan önce, aralıkla aranan sonra. Sorgunun kalan sütunlarını INCLUDE ile eklersen tabloya hiç gidilmez; buna covering index denir."
+  },
+  {
+   "id": "sql-window",
+   "topic": "sql",
+   "kind": "choice",
+   "q": "Her müşterinin en son siparişini tek sorguda almak istiyorsun. Boşluğa ne gelmeli?",
+   "code": "WITH x AS (\n  SELECT *, ____ OVER (\n    PARTITION BY CustomerId ORDER BY OrderDate DESC) AS n\n  FROM Orders)\nSELECT * FROM x WHERE n = 1;",
+   "answer": "ROW_NUMBER()",
+   "wrong": [
+    {
+     "t": "COUNT(*)",
+     "why": "O ana kadarki satırları sayar. Tarih eşitliğinde iki satır da 2 alır, n = 1 hiç çıkmayabilir."
+    },
+    {
+     "t": "MAX(OrderDate)",
+     "why": "Tarih döndürür, 1 ile karşılaştırılamaz."
+    },
+    {
+     "t": "NTILE(2)",
+     "why": "Satırları iki gruba böler. n = 1, müşterinin siparişlerinin ilk yarısını getirir."
+    }
+   ],
+   "explain": "PARTITION BY her müşteriyi ayrı pencereye alır, ORDER BY en yeniyi başa koyar, ROW_NUMBER 1'den başlayarak numara verir. n = 1 en son sipariştir.",
+   "mentor": "RANK ile farkı sorulur: aynı tarihte iki sipariş varsa RANK ikisine de 1 verir, ROW_NUMBER yalnızca birine. Sonuç hep aynı olsun diye ORDER BY'a OrderId de ekle."
+  },
+  {
+   "id": "sql-deadlock",
+   "topic": "sql",
+   "kind": "choice",
+   "q": "A işlemi önce Hesap 1'i sonra 2'yi, B işlemi önce 2'yi sonra 1'i güncelliyor ve arada deadlock oluyor. En temel çözüm nedir?",
+   "answer": "Her işlemin hesapları aynı sırayla güncellemesi",
+   "wrong": [
+    {
+     "t": "Zaman aşımını uzatmak",
+     "why": "İkisi de sonsuza dek birbirini bekler. Süreyi uzatmak yalnızca bekleyişi uzatır."
+    },
+    {
+     "t": "Isolation level'ı SERIALIZABLE yapmak",
+     "why": "Daha çok ve daha uzun kilit tutulur, deadlock ihtimali artabilir."
+    },
+    {
+     "t": "Sorgulara NOLOCK eklemek",
+     "why": "NOLOCK okuma içindir, güncellemeler yine kilit alır. Üstelik kirli veri okutur."
+    }
+   ],
+   "explain": "Deadlock dairesel beklemedir. Herkes kaynakları aynı sırayla (ör. küçük Id önce) kilitlerse daire kurulamaz: ikinci gelen baştan bekler ve sırası gelince geçer.",
+   "mentor": "Deadlock'u sıfırlayamazsın, bu yüzden SQL Server'ın 1205 hatasında işlemi baştan denemek de gerekir. İki parçayı birlikte söyle: sıralamayla azalt, retry ile tolere et."
+  },
+  {
+   "id": "sql-exec-order",
+   "topic": "sql",
+   "kind": "order",
+   "q": "Bir SELECT sorgusunun mantıksal işlenme sırasını diz.",
+   "steps": [
+    "FROM ve JOIN",
+    "WHERE",
+    "GROUP BY",
+    "HAVING",
+    "SELECT",
+    "ORDER BY"
+   ],
+   "explain": "SELECT en üstte yazılır ama sonlara doğru işlenir. Bu yüzden SELECT'te verdiğin takma adı WHERE'de kullanamaz, ORDER BY'da kullanabilirsin.",
+   "mentor": "WHERE ile HAVING farkı da buradan çıkar: WHERE satırları gruplamadan önce, HAVING grupları gruplamadan sonra eler. Mümkünse WHERE'de ele, gruplanacak veri azalsın."
+  },
+  {
+   "id": "sql-recall-isolation",
+   "topic": "sql",
+   "kind": "recall",
+   "q": "Transaction isolation level'larını bir bankacılık örneğiyle anlat.",
+   "points": [
+    "Read Uncommitted: onaylanmamış veriyi okuyabilir (dirty read)",
+    "Read Committed: yalnızca onaylanmış veri; ama aynı satır iki okumada değişebilir",
+    "Repeatable Read: okunan satır değişmez, yeni satırlar (phantom) belirebilir",
+    "Serializable: işlemler sırayla çalışmış gibi olur, bedeli eşzamanlılıktır",
+    "Snapshot: okuyan yazanı beklemez, satırın eski sürümünü okur"
+   ],
+   "explain": "Seviye yükseldikçe tutarlılık artar, eşzamanlılık azalır. Doğru seviye işin riskine göre seçilir, her yerde en yükseği kullanılmaz.",
+   "mentor": "Bakiye örneği ver: önce bakiyeyi okuyup sonra düşmek yerine UPDATE ... SET Balance = Balance - @x WHERE Balance >= @x yazmak, çoğu durumda isolation level'ı yükseltmeden sorunu çözer."
+  }
+ ]
+}

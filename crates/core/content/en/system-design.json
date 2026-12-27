@@ -1,0 +1,130 @@
+{
+ "topic": {
+  "id": "system-design",
+  "name": "System design and observability"
+ },
+ "questions": [
+  {
+   "id": "sd-first",
+   "topic": "system-design",
+   "kind": "order",
+   "q": "Order the steps to follow in a system design interview.",
+   "steps": [
+    "Clarify the need and scope with questions",
+    "Estimate the load roughly",
+    "Sketch the API and data model",
+    "Draw the high-level architecture",
+    "Go deep on bottlenecks and failure cases"
+   ],
+   "explain": "The question is deliberately incomplete. Drawing boxes straight away risks solving the wrong problem.",
+   "mentor": "In the first five minutes ask: how many users, is it read or write heavy, how much inconsistency is acceptable? These three answers decide half of the architecture."
+  },
+  {
+   "id": "sd-ratelimit",
+   "topic": "system-design",
+   "kind": "choice",
+   "q": "An API runs as three instances and you need a limit of 100 requests per user per minute. Where should the counter live?",
+   "answer": "In a shared place such as Redis, incremented atomically",
+   "wrong": [
+    {
+     "t": "In each instance's own memory",
+     "why": "A user spread over three instances could reach 300 requests."
+    },
+    {
+     "t": "In the browser's localStorage",
+     "why": "A counter in the client's hands can be deleted or changed."
+    },
+    {
+     "t": "In a file written on every request",
+     "why": "It isn't shared between instances and it is slow."
+    }
+   ],
+   "explain": "Instances should be stateless and shared state kept outside. INCR is atomic, so two concurrent requests never see the same number.",
+   "mentor": "Next comes \"What if Redis goes down?\" Choose between fail-open (let everyone through) and fail-closed (stop everyone) and justify it: the first suits a public listing, the second a login attempt limit."
+  },
+  {
+   "id": "sd-percentile",
+   "topic": "system-design",
+   "kind": "choice",
+   "q": "Average response time is 120 ms but users complain that it is slow. Which measure should you look at?",
+   "answer": "p95 and p99 response times",
+   "wrong": [
+    {
+     "t": "Median (p50) response time",
+     "why": "The median shows the typical user and still hides the slow tail."
+    },
+    {
+     "t": "The shortest response time",
+     "why": "It shows the best case, not the source of the complaints."
+    },
+    {
+     "t": "Requests per minute",
+     "why": "It shows traffic and doesn't explain slowness on its own."
+    }
+   ],
+   "explain": "p99 = 4 s means one in every 100 requests takes 4 seconds or longer. The average hides it among 99 fast ones.",
+   "mentor": "A striking calculation: if a page makes 20 service calls, the chance of hitting at least one p99 delay is about 18 percent (1 - 0.99^20)."
+  },
+  {
+   "id": "sd-trace",
+   "topic": "system-design",
+   "kind": "choice",
+   "q": "A request passes through five services and is sometimes slow. What shows fastest which service is to blame?",
+   "answer": "Distributed tracing",
+   "wrong": [
+    {
+     "t": "A CPU chart of each service",
+     "why": "If the delay comes from waiting for a response, CPU looks low."
+    },
+    {
+     "t": "Searching the error logs as text",
+     "why": "A slow but successful request writes no error log."
+    },
+    {
+     "t": "Uptime checks",
+     "why": "They tell you the service is up, not where the time goes."
+    }
+   ],
+   "explain": "Each request gets a trace id that is carried between services. A waterfall chart shows which step took the time.",
+   "mentor": "Separate the three by question: metrics tell you if there is a problem, traces where, logs why. In .NET, OpenTelemetry collects all three with one standard."
+  },
+  {
+   "id": "sd-cap",
+   "topic": "system-design",
+   "kind": "choice",
+   "q": "According to the CAP theorem, what do you choose between when the network partitions?",
+   "answer": "Consistency and availability",
+   "wrong": [
+    {
+     "t": "Speed and cost",
+     "why": "A real trade-off, but not what CAP is about."
+    },
+    {
+     "t": "Consistency and partition tolerance",
+     "why": "In a distributed system partitions aren't your choice, they happen. You have to tolerate them."
+    },
+    {
+     "t": "Security and usability",
+     "why": "CAP says nothing about security."
+    }
+   ],
+   "explain": "During a partition the two sides can't agree. Either you refuse to answer (stay consistent) or you give an answer that may be stale (stay available).",
+   "mentor": "One system can have both: consistency when debiting a balance, availability when showing product reviews. \"This operation should be CP\" is a more mature answer than \"our system is CP\"."
+  },
+  {
+   "id": "sd-recall-notify",
+   "topic": "system-design",
+   "kind": "recall",
+   "q": "Design a system that sends 10 million notifications a day (email, SMS, push).",
+   "points": [
+    "Estimate the load: about 116 per second on average, several times that at peak",
+    "Requests go to a queue and separate workers per channel send them",
+    "Provider errors get retries with growing intervals and a DLQ",
+    "A unique key stops the same notification from going out twice",
+    "User preferences, quiet hours and priority: an OTP doesn't wait for a campaign"
+   ],
+   "explain": "The queue decouples incoming load from the provider's speed. Separating channels keeps an SMS provider's problem from stopping email.",
+   "mentor": "The detail that sets you apart is priority: if login codes and campaigns share a queue, nobody can sign in on campaign day. A real scenario like this impresses more than naming technologies."
+  }
+ ]
+}

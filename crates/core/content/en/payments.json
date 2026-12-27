@@ -1,0 +1,131 @@
+{
+ "topic": {
+  "id": "payments",
+  "name": "Payment systems"
+ },
+ "questions": [
+  {
+   "id": "pay-3ds",
+   "topic": "payments",
+   "kind": "order",
+   "q": "Order the flow of a card payment with 3D Secure.",
+   "steps": [
+    "The customer enters the card details",
+    "The merchant starts the 3D authentication request",
+    "The card issuer authenticates the customer",
+    "The result returns to the merchant, which verifies its signature",
+    "Payment authorization is requested with this result",
+    "The bank approves the authorization"
+   ],
+   "explain": "Authentication and charging are two separate things. A customer entering the SMS code doesn't mean the money was taken; authorization has to follow.",
+   "mentor": "The classic real-life mistake: trusting the \"success\" value on the return page without verifying the signature. Anything from the browser can be altered. Compare the amount and order number with your own record too."
+  },
+  {
+   "id": "pay-auth-capture",
+   "topic": "payments",
+   "kind": "choice",
+   "q": "A hotel blocked an amount on the guest's card at check-in and collected it at check-out. What are these two steps called, in order?",
+   "answer": "Authorization and capture",
+   "wrong": [
+    {
+     "t": "Sale and refund",
+     "why": "A sale takes the money directly, a refund gives it back."
+    },
+    {
+     "t": "Authorization and void",
+     "why": "A void lifts the block and no money is ever taken."
+    },
+    {
+     "t": "Tokenization and reconciliation",
+     "why": "One creates a value that stands for the card, the other compares records."
+    }
+   ],
+   "explain": "Authorization reserves the limit, capture takes the money. Used when the amount isn't known up front or goods ship later.",
+   "mentor": "An authorization expires; if it isn't captured, the block falls away and you can't collect. The period depends on the card scheme and the bank. \"I'd build a job that watches uncaptured authorizations\" sets you apart."
+  },
+  {
+   "id": "pay-void-refund",
+   "topic": "payments",
+   "kind": "choice",
+   "q": "What is the basic difference between a void and a refund?",
+   "answer": "A void happens before settlement, a refund after it",
+   "wrong": [
+    {
+     "t": "A void is partial, a refund is always the full amount",
+     "why": "Closer to the reverse: refunds can be partial, while a void usually covers the whole transaction."
+    },
+    {
+     "t": "The customer starts a void, the bank starts a refund",
+     "why": "The merchant normally starts both."
+    },
+    {
+     "t": "Voids are for debit cards, refunds for credit cards",
+     "why": "The distinction is timing, not card type."
+    }
+   ],
+   "explain": "The end-of-day batch sends transactions to clearing. Before that a transaction can be voided; after it, a new transaction in the opposite direction is needed.",
+   "mentor": "For the customer the difference is big: a void may never show on the statement, a refund takes days. A good system doesn't ask the user which one to do, it picks for them."
+  },
+  {
+   "id": "pay-timeout",
+   "topic": "payments",
+   "kind": "choice",
+   "q": "You sent a payment request to the bank and it timed out. What should you do first?",
+   "answer": "Query the transaction status with the same order number",
+   "wrong": [
+    {
+     "t": "Treat the payment as failed and tell the customer",
+     "why": "The money may have been taken. A timeout means \"I don't know\", not \"no\"."
+    },
+    {
+     "t": "Resend immediately with a new order number",
+     "why": "The bank sees a separate transaction and may charge the customer twice."
+    },
+    {
+     "t": "Treat the payment as successful and ship the goods",
+     "why": "The money may not have been taken, and the merchant bears the loss."
+    }
+   ],
+   "explain": "A timeout has a third state: unknown. You keep the record pending, query the bank and settle it when the answer comes. If the query fails too, end-of-day reconciliation has the final say.",
+   "mentor": "Explain it as a state machine: Started, Unknown, Approved, Declined. The candidate who puts \"Unknown\" in the table is the one who has seen payments in production."
+  },
+  {
+   "id": "pay-pci",
+   "topic": "payments",
+   "kind": "choice",
+   "q": "Under PCI DSS, which data may not be stored after authorization, even encrypted?",
+   "answer": "The CVV (card security code)",
+   "wrong": [
+    {
+     "t": "The card number (PAN)",
+     "why": "It can be stored, but must be unreadable: strong encryption, truncation or a token."
+    },
+    {
+     "t": "The expiry date",
+     "why": "It can be stored if protected along with the card number."
+    },
+    {
+     "t": "The cardholder's name",
+     "why": "It can be stored under the protection requirements."
+    }
+   ],
+   "explain": "The CVV exists to show that the customer has the card at that moment. Storing it defeats the purpose. Apart from very narrow exceptions such as card issuers, it is prohibited.",
+   "mentor": "The real trap in practice is logging: a middleware that logs the raw request body writes the CVV to disk. Be sure to say \"I mask card data in logs.\""
+  },
+  {
+   "id": "pay-recall-recon",
+   "topic": "payments",
+   "kind": "recall",
+   "q": "What is reconciliation and how would you set it up?",
+   "points": [
+    "Our records are compared with the bank's report, transaction by transaction",
+    "The shared key is the order or transaction reference number",
+    "Differences are sorted by type: only ours, only the bank's, different amount",
+    "Safe differences are fixed automatically, the rest go to a person",
+    "Commission and value date differences aren't errors and are calculated separately"
+   ],
+   "explain": "In a distributed system the two sides will drift apart sooner or later. Reconciliation is how you notice before the customer does.",
+   "mentor": "Payments are your strong side, so treat this question as your stage. Prepare one true story about a difference: how did you notice, what was the root cause, and what did you add so it wouldn't recur?"
+  }
+ ]
+}

@@ -1,0 +1,129 @@
+{
+ "topic": {
+  "id": "aspnet",
+  "name": "ASP.NET Core and API design"
+ },
+ "questions": [
+  {
+   "id": "asp-captive",
+   "topic": "aspnet",
+   "kind": "choice",
+   "q": "What happens if you inject a Scoped DbContext into the constructor of a Singleton service?",
+   "answer": "The DbContext lives as long as the app and is shared across requests",
+   "wrong": [
+    {
+     "t": "Each request automatically gets a new DbContext",
+     "why": "A singleton is built once, so its constructor runs once. New requests don't bring a new context."
+    },
+    {
+     "t": "The DbContext starts to behave as Transient",
+     "why": "The opposite: its life isn't shortened, it is stretched to that of the singleton."
+    },
+    {
+     "t": "Nothing, DbContext is thread-safe",
+     "why": "DbContext is not thread-safe. Concurrent requests cause errors or mixed-up data."
+    }
+   ],
+   "explain": "The short-lived service is held captive by the long-lived one, hence the name captive dependency. Scope validation catches it at startup in Development, but it is off by default in Production.",
+   "mentor": "The rule: a service should never take a shorter-lived one in its constructor. In a BackgroundService, open a scope with IServiceScopeFactory or use IDbContextFactory."
+  },
+  {
+   "id": "asp-pipeline",
+   "topic": "aspnet",
+   "kind": "order",
+   "q": "Put these middleware in the recommended order for an API.",
+   "steps": [
+    "UseExceptionHandler",
+    "UseRouting",
+    "UseAuthentication",
+    "UseAuthorization",
+    "MapControllers"
+   ],
+   "explain": "The exception handler sits outermost so it sees every inner error. Authorization has to know both the endpoint and who the user is, so it comes after both.",
+   "mentor": "Picture middleware as nested envelopes: the request goes in, the response comes back out. A line to remember: \"Who are you, then are you allowed?\" Authentication first, then authorization."
+  },
+  {
+   "id": "asp-idempotent",
+   "topic": "aspnet",
+   "kind": "choice",
+   "q": "The client timed out and sent POST /payments again. What best prevents a double charge?",
+   "answer": "Storing the client's Idempotency-Key as a unique value",
+   "wrong": [
+    {
+     "t": "Using GET instead of POST",
+     "why": "GET must be free of side effects. Intermediaries may retry GET on their own, so the risk grows."
+    },
+    {
+     "t": "Increasing the server timeout",
+     "why": "It lowers the odds but doesn't remove them. If the response is lost, the client still retries."
+    },
+    {
+     "t": "Rejecting a second payment of the same amount",
+     "why": "A customer can make two purchases of the same amount. The amount doesn't identify the request."
+    }
+   ],
+   "explain": "The client creates one unique key per operation. The server processes the first request and stores the result, then returns that result for repeats. A unique constraint on the key prevents races.",
+   "mentor": "A favourite in payment interviews. Add an example from your own gateway work: \"What did we do when the bank didn't answer?\" is idempotency in real life."
+  },
+  {
+   "id": "asp-status",
+   "topic": "aspnet",
+   "kind": "choice",
+   "q": "The user is signed in but isn't allowed to see this record. Which status code fits?",
+   "answer": "403 Forbidden",
+   "wrong": [
+    {
+     "t": "401 Unauthorized",
+     "why": "The name misleads: 401 means \"I don't know you, sign in\". Here the user is known."
+    },
+    {
+     "t": "400 Bad Request",
+     "why": "The request is well formed. The issue is permission."
+    },
+    {
+     "t": "409 Conflict",
+     "why": "409 is for clashes with the current state of the resource, such as updating a stale version."
+    }
+   ],
+   "explain": "401 is an authentication problem, 403 an authorization one. A client that gets 401 can sign in and retry; retrying after 403 is pointless.",
+   "mentor": "One step further: if even the existence of the record is secret, returning 404 is a deliberate choice. GitHub does this for private repositories you can't access."
+  },
+  {
+   "id": "asp-cancel",
+   "topic": "aspnet",
+   "kind": "choice",
+   "q": "What do you gain by accepting a CancellationToken in an action and passing it to the EF Core query?",
+   "answer": "The query can be cancelled when the client disconnects",
+   "wrong": [
+    {
+     "t": "The query runs in parallel and finishes faster",
+     "why": "The token adds no speed, it only carries a signal to give up."
+    },
+    {
+     "t": "A failed query is retried automatically",
+     "why": "Retries are a separate feature: EnableRetryOnFailure or Polly."
+    },
+    {
+     "t": "The response is cached automatically",
+     "why": "Caching needs its own mechanism, such as output caching."
+    }
+   ],
+   "explain": "ASP.NET Core binds this parameter to HttpContext.RequestAborted. When the user closes the page, the signal travels down to the database and work nobody is waiting for stops.",
+   "mentor": "Be careful with writes: once a payment has gone to the bank, you don't want to drop the record because the client left. Passing CancellationToken.None after the point of no return is a deliberate decision."
+  },
+  {
+   "id": "asp-recall-version",
+   "topic": "aspnet",
+   "kind": "recall",
+   "q": "You need to make a breaking change to an API used by mobile apps. How do you proceed?",
+   "points": [
+    "Old app versions stay on phones, so the old contract must live for a while",
+    "First try not to break anything: add a new field, don't remove the old one yet",
+    "If you must, add a new version (e.g. /v2) and run both side by side",
+    "Measure usage of the old version, announce an end date, and retire it once traffic stops"
+   ],
+   "explain": "On the web everyone moves to the new version at once; on mobile they don't. API versioning is more about communication and measurement than technology.",
+   "mentor": "Very likely in roles that build the backend of a mobile app. Use the term \"expand and contract\": widen first, let clients move, then narrow. The same pattern applies to database changes."
+  }
+ ]
+}

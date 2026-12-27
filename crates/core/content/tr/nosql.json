@@ -1,0 +1,139 @@
+{
+ "topic": {
+  "id": "nosql",
+  "name": "Redis, MongoDB ve Elasticsearch"
+ },
+ "questions": [
+  {
+   "id": "no-stampede",
+   "topic": "nosql",
+   "kind": "choice",
+   "q": "Çok okunan bir önbellek anahtarının süresi doldu ve binlerce istek aynı anda veritabanına gitti. Buna ne denir ve ne önler?",
+   "answer": "Cache stampede; değeri tek isteğin yenilemesi önler",
+   "wrong": [
+    {
+     "t": "Cache penetration; süreyi uzatmak önler",
+     "why": "Penetration, hiç var olmayan anahtarların sürekli sorgulanmasıdır. Çözümü boş sonucu da saklamaktır."
+    },
+    {
+     "t": "Split brain; replika eklemek önler",
+     "why": "Split brain, kümede iki ayrı liderin oluşmasıdır. Süre dolmasıyla ilgisi yoktur."
+    },
+    {
+     "t": "Eviction; belleği artırmak önler",
+     "why": "Eviction bellek dolunca anahtar atılmasıdır. Burada anahtarın süresi doldu."
+    }
+   ],
+   "explain": "Bir istek kilit alıp değeri yenilerken diğerleri bekler ya da kısa süre eski değeri kullanır. Sürelere rastgele pay eklemek de çok sayıda anahtarın aynı anda dolmasını önler.",
+   "mentor": ".NET'te hazır cevabın var: HybridCache, uygulama örneği başına aynı anahtar için yalnızca bir çağrının veri kaynağına gitmesini sağlar."
+  },
+  {
+   "id": "no-aside",
+   "topic": "nosql",
+   "kind": "choice",
+   "q": "Cache-aside kullanıyorsun ve bir ürünü güncelliyorsun. En güvenli yaklaşım hangisi?",
+   "answer": "Veritabanını güncelle, sonra önbellek anahtarını sil",
+   "wrong": [
+    {
+     "t": "Önbelleği güncelle, veritabanını sonra güncelle",
+     "why": "Veritabanı yazması başarısız olursa önbellek hiç var olmamış bir değeri gösterir."
+    },
+    {
+     "t": "Anahtarı sil, sonra veritabanını güncelle",
+     "why": "Arada gelen bir okuma eski değeri tekrar önbelleğe koyar ve orada bırakır."
+    },
+    {
+     "t": "Yalnızca veritabanını güncelle, süre dolmasını bekle",
+     "why": "Süre boyunca eski fiyat görünür. Bazı verilerde kabul edilebilir, ama güvenli seçenek değildir."
+    }
+   ],
+   "explain": "Silmek güncellemekten güvenlidir: iki eşzamanlı güncellemede eski değerin üste yazılma ihtimali kalkar. Sonraki okuma taze değeri kendisi yükler.",
+   "mentor": "Bu da kusursuz değildir, çok küçük bir yarış penceresi kalır. O yüzden silmenin yanında her zaman bir TTL koy. \"Kusuru bu, sigortası şu\" demek kıdemli cevaptır."
+  },
+  {
+   "id": "no-embed",
+   "topic": "nosql",
+   "kind": "choice",
+   "q": "MongoDB'de sipariş satırlarını sipariş belgesinin içine gömmek ne zaman doğrudur?",
+   "answer": "Birlikte okunuyor ve sayıları sınırlıysa",
+   "wrong": [
+    {
+     "t": "Satır sayısı sınırsız büyüyebiliyorsa",
+     "why": "Bir belge en fazla 16 MB olabilir. Sınırsız büyüyen liste ayrı koleksiyona konur."
+    },
+    {
+     "t": "Satırlar çoğunlukla siparişten bağımsız sorgulanıyorsa",
+     "why": "O zaman her sorguda gereksiz sipariş verisi taşırsın, referans daha uygundur."
+    },
+    {
+     "t": "Her zaman, çünkü MongoDB'de birleştirme yoktur",
+     "why": "$lookup ile birleştirme vardır. Karar erişim şekline göre verilir."
+    }
+   ],
+   "explain": "İlişkisel modelde veriye göre, belge modelinde sorguya göre tasarlarsın. Birlikte okunan veri birlikte durursa tek okuma yeter ve tek belge güncellemesi atomiktir.",
+   "mentor": "Kısa kural: \"Birlikte erişilen, birlikte saklanır.\" Sipariş satırında ürünün o anki fiyatını kopyalamak da hata değil, bilinçli tasarımdır: fiyat sonra değişse de fatura değişmemeli."
+  },
+  {
+   "id": "no-elastic",
+   "topic": "nosql",
+   "kind": "choice",
+   "q": "Elasticsearch'te bir alan \"text\", diğeri \"keyword\" tipinde. Fark nedir?",
+   "answer": "text parçalanıp aranır, keyword bütün olarak eşleşir",
+   "wrong": [
+    {
+     "t": "text kısa, keyword uzun metin içindir",
+     "why": "Uzunlukla ilgisi yok, hatta uzun metinler genelde text olur."
+    },
+    {
+     "t": "text disktedir, keyword bellektedir",
+     "why": "İkisi de diskteki indekste durur."
+    },
+    {
+     "t": "text Türkçe'yi destekler, keyword desteklemez",
+     "why": "Dil desteği analyzer işidir. keyword ise hiç analiz edilmez."
+    }
+   ],
+   "explain": "text alanı analyzer ile kelimelere ayrılır, ters indekste aranır. keyword filtreleme, sıralama ve gruplama içindir: durum kodu, e-posta, kategori.",
+   "mentor": "Türkçe tuzağı: \"İ\" ve \"I\" harfleri. Varsayılan küçük harfe çevirme \"IĞDIR\" kelimesini yanlış çevirir. turkish analyzer kullanmak gerektiğini söylersen gerçekten arama yapmış biri gibi konuşursun."
+  },
+  {
+   "id": "no-redis-lock",
+   "topic": "nosql",
+   "kind": "choice",
+   "q": "Redis ile dağıtık kilit alırken NX ile birlikte neden süre (PX) de verilir?",
+   "code": "SET lock:order:42 <rastgele-değer> NX PX 30000",
+   "answer": "Kilidi alan çökerse kilit sonsuza dek kalmasın diye",
+   "wrong": [
+    {
+     "t": "Kilit daha hızlı alınsın diye",
+     "why": "Süre vermek hızı değiştirmez."
+    },
+    {
+     "t": "Aynı anda birden çok istemci kilidi alabilsin diye",
+     "why": "Tam tersi: NX yalnızca birinin almasını sağlar."
+    },
+    {
+     "t": "Değer diske yazılsın diye",
+     "why": "Kalıcılık RDB ve AOF ayarlarıyla olur, bu komutla değil."
+    }
+   ],
+   "explain": "NX \"yoksa yaz\" demektir. Rastgele değer ise kilidin sahibini tanır: süresi dolmuş bir istemci, artık başkasının olan kilidi yanlışlıkla silmesin.",
+   "mentor": "Derin soru: iş 30 saniyeden uzun sürerse iki istemci kendini kilit sahibi sanabilir. Para gibi kritik işlerde Redis kilidine tek başına güvenme, veritabanında unique constraint ya da sürüm kontrolü de olsun."
+  },
+  {
+   "id": "no-recall-choose",
+   "topic": "nosql",
+   "kind": "recall",
+   "q": "Bir e-ticaret sitesinde SQL Server, Redis, MongoDB ve Elasticsearch'i hangi işler için kullanırsın? Nedenini söyle.",
+   "points": [
+    "SQL Server: sipariş ve ödeme, çünkü transaction ve kısıtlar gerekir",
+    "Redis: sepet, oturum ve sık okunan veriler, çünkü bellektedir ve hızlıdır",
+    "MongoDB: özellikleri kategoriye göre değişen ürün kataloğu, çünkü şema esnektir",
+    "Elasticsearch: ürün araması ve filtreleme; asıl kaynak değil, kopyadır",
+    "Her yeni teknolojinin bakım ve eşitleme maliyeti vardır, gerekmedikçe eklenmez"
+   ],
+   "explain": "Soru \"hangisi daha iyi\" değil, \"hangi iş için\" sorusudur. Asıl veri tek yerde durur, diğerleri ondan beslenen kopyalardır.",
+   "mentor": "Bitirişi şöyle yap: \"Küçük bir projede yalnızca SQL Server ile başlarım.\" Teknoloji sayısını azaltmayı savunmak, dördünü de bilmek kadar etkileyicidir."
+  }
+ ]
+}

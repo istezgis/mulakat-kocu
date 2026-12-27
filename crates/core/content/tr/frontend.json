@@ -1,0 +1,140 @@
+{
+ "topic": {
+  "id": "frontend",
+  "name": "React, TypeScript ve Angular"
+ },
+ "questions": [
+  {
+   "id": "fe-stale",
+   "topic": "frontend",
+   "kind": "choice",
+   "q": "Butona bir kez basınca sayaç kaç artar?",
+   "code": "function add3() {\n  setCount(count + 1);\n  setCount(count + 1);\n  setCount(count + 1);\n}",
+   "answer": "1",
+   "wrong": [
+    {
+     "t": "3",
+     "why": "3 olması için setCount(c => c + 1) yazılmalıydı."
+    },
+    {
+     "t": "0",
+     "why": "Güncelleme bir kez uygulanır, sayaç yerinde kalmaz."
+    },
+    {
+     "t": "Sonsuz döngüye girer",
+     "why": "Döngü, setCount doğrudan render sırasında çağrılsaydı oluşurdu."
+    }
+   ],
+   "explain": "count o render'ın fotoğrafıdır ve fonksiyon boyunca değişmez. Üç satır da aynı değeri, örneğin 0 + 1'i yazar. Fonksiyon biçimi ise sıradaki güncel değeri alır.",
+   "mentor": "Kural: yeni değer eskisine bağlıysa fonksiyon biçimini kullan. setCount hemen değiştirmez, \"bir sonraki render'da şu olsun\" diye not bırakır."
+  },
+  {
+   "id": "fe-effect",
+   "topic": "frontend",
+   "kind": "choice",
+   "q": "Bu bileşendeki sorun nedir?",
+   "code": "const [full, setFull] = useState('');\nuseEffect(() => {\n  setFull(first + ' ' + last);\n}, [first, last]);",
+   "answer": "Türetilen değer için gereksiz state ve effect kullanılmış",
+   "wrong": [
+    {
+     "t": "Bağımlılık dizisi eksik",
+     "why": "Kullanılan iki değer de dizide, eksik yok."
+    },
+    {
+     "t": "useEffect içinde state güncellenemez",
+     "why": "Güncellenebilir. Burada yalnızca gereksizdir."
+    },
+    {
+     "t": "Sonsuz döngü oluşur",
+     "why": "full bağımlılıklarda olmadığı için döngü oluşmaz."
+    }
+   ],
+   "explain": "const full = first + ' ' + last; yeterlidir. Effect'li sürüm önce eski değerle, sonra yenisiyle iki kez render eder. Effect dış dünyayla eşitleme içindir: abonelik, zamanlayıcı, ağ.",
+   "mentor": "Kod incelemede sorulacak altın soru: \"Bu değeri var olanlardan hesaplayabilir miyim?\" Cevap evetse state değildir."
+  },
+  {
+   "id": "fe-key",
+   "topic": "frontend",
+   "kind": "choice",
+   "q": "Silinebilen bir listede key olarak index kullanmak neye yol açar?",
+   "answer": "Satırların iç durumu yanlış satıra kayabilir",
+   "wrong": [
+    {
+     "t": "Uygulama derlenmez",
+     "why": "Derlenir ve çalışır, hata bu yüzden geç fark edilir."
+    },
+    {
+     "t": "Liste her seferinde ters sırada çizilir",
+     "why": "Sıra dizinin sırasıdır, key onu değiştirmez."
+    },
+    {
+     "t": "Satırlar hiç güncellenmez",
+     "why": "Güncellenirler, ama React hangisinin hangisi olduğunu karıştırır."
+    }
+   ],
+   "explain": "İlk satırı silince ikinci satır onun index'ini alır. React aynı key'i görünce aynı bileşen sanır ve input içindeki yazıyı orada bırakır. Kalıcı bir kimlik kullan.",
+   "mentor": "Key'i bilinçli değiştirmek de bir tekniktir: <Form key={userId} /> kullanıcı değişince formu tertemiz baştan kurar."
+  },
+  {
+   "id": "fe-unknown",
+   "topic": "frontend",
+   "kind": "choice",
+   "q": "Dış API'den gelen veri için any yerine unknown kullanmak ne sağlar?",
+   "answer": "Kullanmadan önce tipini kontrol etmeye zorlar",
+   "wrong": [
+    {
+     "t": "Veriyi çalışma anında otomatik doğrular",
+     "why": "TypeScript tipleri derlemeden sonra silinir. Çalışma anı için zod gibi bir araç gerekir."
+    },
+    {
+     "t": "Kodun daha hızlı çalışmasını sağlar",
+     "why": "Tipler üretilen JavaScript'i hızlandırmaz."
+    },
+    {
+     "t": "Hiçbir fark yaratmaz, ikisi eş anlamlıdır",
+     "why": "any denetimi kapatır, unknown ise tersine açık tutar."
+    }
+   ],
+   "explain": "any \"karışma\" der ve hatayı üretime taşır. unknown \"önce kanıtla\" der: typeof ya da bir doğrulama şemasıyla daraltmadan özelliğine erişemezsin.",
+   "mentor": "C# karşılığıyla düşün: any dynamic gibidir, unknown ise cast etmeden kullanamadığın object gibi."
+  },
+  {
+   "id": "fe-angular",
+   "topic": "frontend",
+   "kind": "choice",
+   "q": "React biliyorsun, Angular ekibine gireceksin. Hangi eşleme doğrudur?",
+   "answer": "Angular'ın signal'i, React'in useState'ine yakındır",
+   "wrong": [
+    {
+     "t": "Angular'ın service'i, React'in JSX'ine karşılık gelir",
+     "why": "Service iş mantığı ve paylaşılan durumdur. JSX'in karşılığı template'tir."
+    },
+    {
+     "t": "Angular'ın template'i, React'in useEffect'ine karşılık gelir",
+     "why": "Template görünümü tanımlar. useEffect'e yakın olan effect() fonksiyonudur."
+    },
+    {
+     "t": "Angular'ın DI sistemi, React'in key özelliğine karşılık gelir",
+     "why": "DI nesneleri sağlar; React'te en yakın karşılığı Context'tir."
+    }
+   ],
+   "explain": "signal() değeri tutar ve okuyanlar değişince güncellenir. computed() ise useMemo'ya benzer, ama bağımlılıkları kendisi bulur.",
+   "mentor": "Senin için iyi haber: Angular'ın constructor injection ve servis yapısı ASP.NET Core'a React'ten çok daha yakındır. Mülakatta \"DI'ı zaten her gün kullanıyorum\" diyerek köprü kur."
+  },
+  {
+   "id": "fe-recall-slow",
+   "topic": "frontend",
+   "kind": "recall",
+   "q": "10.000 satırlık bir React tablosu yazarken takılıyor. Nasıl bulur ve düzeltirsin?",
+   "points": [
+    "React DevTools Profiler ile neyin neden render olduğunu ölçerim",
+    "Yalnızca görünen satırları çizerim (virtualization)",
+    "Arama kutusunun state'ini tablodan ayırır ya da useDeferredValue kullanırım",
+    "Gerekirse memo eklerim, ama önce ölçerim",
+    "Filtreleme ve sayfalamayı sunucuya taşımayı değerlendiririm"
+   ],
+   "explain": "Sorun çoğu zaman React'in yavaşlığı değil, her tuşta 10.000 satırın yeniden çizilmesidir. En büyük kazanç işi hızlandırmaktan değil, hiç yapmamaktan gelir.",
+   "mentor": "React Compiler memo'nun çoğunu otomatikleştiriyor, ama fazla DOM düğümü sorununu çözmez. Bu ayrımı yapman, aracı ezbere değil anlayarak kullandığını gösterir."
+  }
+ ]
+}

@@ -1,0 +1,132 @@
+{
+ "topic": {
+  "id": "rust",
+  "name": "Rust: this app's own code"
+ },
+ "questions": [
+  {
+   "id": "rs-ownership",
+   "topic": "rust",
+   "kind": "choice",
+   "q": "Why doesn't this code compile?",
+   "code": "let a = String::from(\"hello\");\nlet b = a;\nprintln!(\"{a}\");",
+   "answer": "Ownership of the text moved to b, so a can't be used any more",
+   "wrong": [
+    {
+     "t": "String is immutable, so it can't be assigned",
+     "why": "The assignment is fine. The problem is using a on the next line."
+    },
+    {
+     "t": "The type of b isn't written",
+     "why": "Rust infers the type, like var in C#."
+    },
+    {
+     "t": "println! needs two variables",
+     "why": "println! works with a single value too."
+    }
+   ],
+   "explain": "In Rust every value has one owner, and its memory is freed when the owner goes out of scope. That is why no garbage collector is needed. let b = a moves the ownership.",
+   "mentor": "In C# the same line would make two variables point to one object. Write a.clone() for a copy, or &a just to read. Wherever you see & in this project, read it as \"I'm borrowing\"."
+  },
+  {
+   "id": "rs-result",
+   "topic": "rust",
+   "kind": "choice",
+   "q": "What does the ? do in this line from store.rs?",
+   "code": "let tx = self.db.transaction()?;",
+   "answer": "If there is an error, it returns from the function with that error at once",
+   "wrong": [
+    {
+     "t": "It skips the line if the value is null",
+     "why": "That is C#'s ?. operator. Rust has no null."
+    },
+    {
+     "t": "It ignores the error and continues",
+     "why": "The opposite: it keeps errors from being ignored."
+    },
+    {
+     "t": "It runs the operation in the background",
+     "why": "That needs .await or a thread."
+    }
+   ],
+   "explain": "transaction() returns a Result: either Ok(value) or Err(error). On success ? unwraps the value, otherwise it passes the error to the caller.",
+   "mentor": "Unlike exceptions, it is visible: the function's signature shows that it can fail, and the line shows where."
+  },
+  {
+   "id": "rs-match",
+   "topic": "rust",
+   "kind": "choice",
+   "q": "What happens if you add a fifth variant to the Outcome enum and don't touch schedule.rs?",
+   "answer": "It won't compile, the compiler catches the missing case",
+   "wrong": [
+    {
+     "t": "The new variant silently falls into the first arm",
+     "why": "match never redirects a case to another arm by itself."
+    },
+    {
+     "t": "The app crashes when that variant shows up",
+     "why": "A C# switch expression with a missing case would fail at run time. Rust never gets that far."
+    },
+    {
+     "t": "Nothing, the new variant is ignored",
+     "why": "For that you would have to write a _ => arm."
+    }
+   ],
+   "explain": "match must cover every possibility. When you add a new case, the compiler hands you a list of the places to fix.",
+   "mentor": "Trying it takes two minutes: add Skipped to Outcome in model.rs and run cargo check. Read the messages and you will see what a good teacher the Rust compiler is."
+  },
+  {
+   "id": "rs-borrow",
+   "topic": "rust",
+   "kind": "choice",
+   "q": "Which one is Rust's borrowing rule?",
+   "answer": "At any moment there are either many readers or one writer",
+   "wrong": [
+    {
+     "t": "Many writers are allowed, a lock is taken automatically",
+     "why": "Rust adds no locks, it prevents this by refusing to compile."
+    },
+    {
+     "t": "A value can be borrowed only once",
+     "why": "&T allows any number of readers."
+    },
+    {
+     "t": "A borrowed value is always copied",
+     "why": "It isn't, and avoiding the copy is the whole point of borrowing."
+    }
+   ],
+   "explain": "&T is permission to read, &mut T to write. They can't exist at the same time, so \"someone changed it while I was reading\" is ruled out at compile time.",
+   "mentor": "In C#, changing a list while iterating throws InvalidOperationException. Rust reports the same mistake before the program runs. Look again at &self and &mut self in lib.rs with this in mind."
+  },
+  {
+   "id": "rs-flow",
+   "topic": "rust",
+   "kind": "order",
+   "q": "Order what happens in the app when you press \"I'm sure\".",
+   "steps": [
+    "React calls the Rust answer command through Tauri",
+    "grading.rs evaluates the answer",
+    "schedule.rs calculates the next review date",
+    "store.rs writes the answer and the date to SQLite",
+    "React shows the feedback it received"
+   ],
+   "explain": "All decisions are made in the Rust core and React only displays them. That is how the MCP server can use the same core.",
+   "mentor": "You can use this flow for \"describe a feature end to end\" in an interview. Opening the files in this order is the shortest way to learn the code."
+  },
+  {
+   "id": "rs-recall-why",
+   "topic": "rust",
+   "kind": "recall",
+   "q": "Answer this: \"Why did you build this app with Rust and Tauri instead of Electron?\"",
+   "points": [
+    "Tauri uses the operating system's web view and doesn't ship Chromium",
+    "So the installer and memory use are smaller",
+    "Business rules are in Rust, with memory safety and no garbage collector",
+    "The cost: the web view differs per operating system, so both need testing",
+    "Rust has a learning curve, even for someone coming from C#"
+   ],
+   "explain": "A good technology answer names the gain and the price together. Without the price it sounds like an advert.",
+   "mentor": "Keep the framing honest: say you developed the code together with AI, then be able to open any file and explain it. That second part is exactly what interviews look for today."
+  }
+ ]
+}

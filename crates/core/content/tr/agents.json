@@ -1,0 +1,138 @@
+{
+ "topic": {
+  "id": "agents",
+  "name": "Yapay zekâ ajanları ve MCP"
+ },
+ "questions": [
+  {
+   "id": "ag-loop",
+   "topic": "agents",
+   "kind": "choice",
+   "q": "Bir LLM uygulamasını \"ajan\" yapan temel özellik nedir?",
+   "answer": "Sonraki adıma araç sonuçlarına bakarak kendisinin karar vermesi",
+   "wrong": [
+    {
+     "t": "Birden çok dil modelini sırayla çağırması",
+     "why": "Sıra kodda sabitse bu bir iş akışıdır (workflow), ajan değildir."
+    },
+    {
+     "t": "Yanıtları JSON biçiminde üretmesi",
+     "why": "Yapılandırılmış çıktı kullanışlıdır ama karar verme yetkisi değildir."
+    },
+    {
+     "t": "Sohbet geçmişini hatırlaması",
+     "why": "Hafıza, basit bir sohbet botunda da olabilir."
+    }
+   ],
+   "explain": "Ajan bir döngüdür: düşün, araç çağır, sonucu gör, devam mı bitir mi karar ver. İş akışında ise yolu programcı önceden çizer.",
+   "mentor": "Kıdemli cevap: \"Adımlar belliyse ajan değil iş akışı kurarım; daha ucuz, hızlı ve test edilebilirdir.\" Ajanı her yere koymamayı savunmak bu mülakatlarda seni öne çıkarır."
+  },
+  {
+   "id": "ag-mcp-prim",
+   "topic": "agents",
+   "kind": "choice",
+   "q": "MCP sunucusunda modelin çağırıp iş yaptırabildiği yapı hangisidir?",
+   "answer": "Tool",
+   "wrong": [
+    {
+     "t": "Resource",
+     "why": "Resource okunacak veridir (dosya, kayıt). Onu bağlama katmaya genelde uygulama karar verir."
+    },
+    {
+     "t": "Prompt",
+     "why": "Prompt, kullanıcının seçtiği hazır şablondur."
+    },
+    {
+     "t": "Transport",
+     "why": "Transport mesajların taşınma biçimidir: stdio ya da Streamable HTTP."
+    }
+   ],
+   "explain": "MCP üç yapı sunar. Tool'u model, resource'u uygulama, prompt'u kullanıcı yönetir. Kimin tetiklediğini bilirsen hangisini seçeceğini de bilirsin.",
+   "mentor": "Bu projede crates/mcp klasöründe çalışan bir örnek var. Tool açıklamasını modelin okuduğunu unutma: iyi açıklama, iyi bir metot adından daha önemlidir."
+  },
+  {
+   "id": "ag-mcp-stateless",
+   "topic": "agents",
+   "kind": "choice",
+   "q": "MCP'nin 2026-07-28 sürümünde protokol düzeyinde ne değişti?",
+   "answer": "Oturum ve initialize el sıkışması kalktı, istekler durumsuz oldu",
+   "wrong": [
+    {
+     "t": "JSON-RPC yerine gRPC'ye geçildi",
+     "why": "Mesajlar JSON-RPC olarak kaldı."
+    },
+    {
+     "t": "stdio taşıması kaldırıldı",
+     "why": "stdio duruyor. Kullanımdan kaldırılma sürecinde olan, eski HTTP+SSE taşımasıdır."
+    },
+    {
+     "t": "Tool'lar kaldırıldı, yalnızca resource kaldı",
+     "why": "Tool'lar protokolün merkezinde duruyor."
+    }
+   ],
+   "explain": "Artık her istek protokol sürümünü ve istemci yeteneklerini kendi içinde taşır. Çağrılar arası durum gerekiyorsa sunucu bir kimlik üretir ve bu, normal bir araç parametresi olarak geri gelir.",
+   "mentor": "Ölçekleme sonucunu sen söyle: oturum olmayınca istek herhangi bir sunucu örneğine gidebilir, yük dengeleyicide sticky session gerekmez. REST'in durumsuzluğuyla aynı kazanç."
+  },
+  {
+   "id": "ag-loop-guard",
+   "topic": "agents",
+   "kind": "choice",
+   "q": "Ajan aynı hatalı araç çağrısını sürekli tekrarlıyor. Hangi önlem en temelidir?",
+   "answer": "Adım ve bütçe sınırı koymak, hatayı açıkça modele döndürmek",
+   "wrong": [
+    {
+     "t": "Bağlam penceresini büyütmek",
+     "why": "Döngü daha uzun ve daha pahalı sürer."
+    },
+    {
+     "t": "Hatayı modelden gizleyip boş sonuç dönmek",
+     "why": "Model neyi düzelteceğini bilemez, aynı şeyi yeniden dener."
+    },
+    {
+     "t": "Araç sayısını artırmak",
+     "why": "Seçenek arttıkça yanlış seçim ihtimali de artar."
+    }
+   ],
+   "explain": "\"Tarih YYYY-AA-GG olmalı\" gibi anlaşılır bir hata, modelin kendini düzeltmesini sağlar. Sınır ise düzelmediği durumda zararı durdurur.",
+   "mentor": "Buna bir de tekrar tespiti ekle: aynı araç aynı parametreyle üçüncü kez çağrılıyorsa dur ve insana sor. Mikroservislerdeki circuit breaker'ın ajan dünyasındaki karşılığıdır."
+  },
+  {
+   "id": "ag-approval",
+   "topic": "agents",
+   "kind": "choice",
+   "q": "Müşteri hizmetleri ajanı iade başlatabiliyor. Hangi tasarım en doğrusudur?",
+   "answer": "Limit ve yetki kontrolünü aracın kendi kodunda yapmak",
+   "wrong": [
+    {
+     "t": "Prompt'a \"1.000 TL üstünü iade etme\" yazmak",
+     "why": "Prompt bir ricadır, kural değildir. Model yanılabilir ya da kandırılabilir."
+    },
+    {
+     "t": "Ajana veritabanına doğrudan yazma yetkisi vermek",
+     "why": "Bütün iş kurallarını atlar ve hatanın etkisini sınırsız yapar."
+    },
+    {
+     "t": "Her iadeden sonra modele emin misin diye sormak",
+     "why": "Aynı model aynı hatayı onaylar. Para da zaten gitmiştir."
+    }
+   ],
+   "explain": "Ajanı, güvenmediğin bir istemci gibi düşün: API'nde nasıl sunucu tarafı doğrulaması yapıyorsan araçta da öyle yaparsın. Limit üstü işlem insan onayına düşer.",
+   "mentor": "Bu cümle akılda kalır: \"Model önerir, kod karar verir.\" Ödeme geçmişinle birleşince seni sıradan bir AI adayından ayıran nokta burasıdır."
+  },
+  {
+   "id": "ag-recall-demo",
+   "topic": "agents",
+   "kind": "recall",
+   "q": "\"Geliştirdiğin bir yapay zekâ projesini anlat.\" Mülakatçı 2 dakika veriyor.",
+   "points": [
+    "Problemi ve kullanıcıyı tek cümlede söylerim",
+    "Mimariyi anlatırım: model, araçlar, veri akışı",
+    "Zor bir kararı ve vazgeçtiğim seçeneği açıklarım",
+    "Nasıl ölçtüğümü ve neyin bozulduğunu söylerim",
+    "Bugün olsa neyi farklı yapacağımı eklerim"
+   ],
+   "explain": "Mülakatçı proje listesini değil, karar verme biçimini dinler. Bozulan bir şeyi ve ondan ne öğrendiğini anlatmak güven verir.",
+   "mentor": "Bu soruya hazır bir malzemen daha oldu: bu uygulama Claude ya da ChatGPT ile soru üretiyor, ikinci bir geçişle cevabı denetliyor ve uyuşmayanı atıyor. Yapay zekâ çıktısına neden körü körüne güvenmediğini bununla göster."
+  }
+ ]
+}

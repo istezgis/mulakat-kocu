@@ -1,0 +1,132 @@
+{
+ "topic": {
+  "id": "python",
+  "name": "C# bilenler için Python"
+ },
+ "questions": [
+  {
+   "id": "py-default",
+   "topic": "python",
+   "kind": "choice",
+   "q": "İkinci çağrı ne yazdırır?",
+   "code": "def add(item, items=[]):\n    items.append(item)\n    return items\n\nadd(1)\nprint(add(2))",
+   "answer": "[1, 2]",
+   "wrong": [
+    {
+     "t": "[2]",
+     "why": "Her çağrıda yeni liste oluşsaydı böyle olurdu. Varsayılan değer yalnızca bir kez oluşturulur."
+    },
+    {
+     "t": "[1]",
+     "why": "İkinci çağrı 2'yi de ekler."
+    },
+    {
+     "t": "TypeError",
+     "why": "Kod geçerlidir, zaten tuzak olan da hata vermemesidir."
+    }
+   ],
+   "explain": "Varsayılan parametre, fonksiyon tanımlanırken bir kez hesaplanır ve bütün çağrılar aynı listeyi paylaşır. Doğrusu items=None yazıp içeride if items is None: items = [] demektir.",
+   "mentor": "C#'ta varsayılan parametre derleme anında sabit olmak zorundadır, bu yüzden bu tuzak orada yoktur. İki dil arasındaki farkı böyle anlatmak \"Python bilmiyorum\" demekten çok daha iyidir."
+  },
+  {
+   "id": "py-gil",
+   "topic": "python",
+   "kind": "choice",
+   "q": "Standart CPython'da ağır bir hesabı 4 thread'e böldün ama hızlanmadı. Neden?",
+   "answer": "GIL aynı anda tek thread'in Python kodu çalıştırmasına izin verir",
+   "wrong": [
+    {
+     "t": "Python thread desteklemez",
+     "why": "Destekler. Ağ ve dosya beklerken işe de yarar."
+    },
+    {
+     "t": "Thread'ler belleği paylaşamaz",
+     "why": "Paylaşırlar. Belleği ayrı olan process'lerdir."
+    },
+    {
+     "t": "asyncio kapalı olduğu için",
+     "why": "asyncio da tek thread'de çalışır, CPU işini hızlandırmaz."
+    }
+   ],
+   "explain": "I/O beklerken GIL bırakılır, bu yüzden ağ işlerinde thread faydalıdır. CPU işinde multiprocessing ya da NumPy gibi hesabı C tarafında yapan kütüphaneler kullanılır.",
+   "mentor": "Güncel bilgi puan kazandırır: GIL'siz (free-threaded) CPython 3.13'te deneysel geldi, 3.14'te resmen destekleniyor ama varsayılan değil."
+  },
+  {
+   "id": "py-comp",
+   "topic": "python",
+   "kind": "choice",
+   "q": "Bu C# satırının Python karşılığı hangisidir?",
+   "code": "users.Where(u => u.Active).Select(u => u.Name).ToList();",
+   "answer": "[u.name for u in users if u.active]",
+   "wrong": [
+    {
+     "t": "[u.active for u in users if u.name]",
+     "why": "Ters: başta seçilen değer, sonda koşul yazılır."
+    },
+    {
+     "t": "(u.name for u in users if u.active)",
+     "why": "Yuvarlak parantez generator üretir. ToList() değil, henüz tüketilmemiş IEnumerable gibidir."
+    },
+    {
+     "t": "{u.name for u in users if u.active}",
+     "why": "Süslü parantez set üretir: tekrarları atar ve sıra garanti etmez."
+    }
+   ],
+   "explain": "Buna list comprehension denir. Baş kısım Select, if kısmı Where'dir. Parantez türü sonucun tipini belirler.",
+   "mentor": "Ezber haritası: LINQ → comprehension, yield return → generator, using → with, IEnumerable → iterable. Bu dört eşleme Python kodunun yarısını okutur."
+  },
+  {
+   "id": "py-pydantic",
+   "topic": "python",
+   "kind": "choice",
+   "q": "FastAPI'de bu sınıf ne sağlar?",
+   "code": "class Order(BaseModel):\n    id: int\n    amount: Decimal",
+   "answer": "Gelen veriyi çalışma anında doğrular ve dönüştürür",
+   "wrong": [
+    {
+     "t": "Veritabanında tablo oluşturur",
+     "why": "Bu ORM işidir, örneğin SQLAlchemy. Pydantic yalnızca veriyi doğrular."
+    },
+    {
+     "t": "Kodu derleyip hızlandırır",
+     "why": "Sınıf tanımı kodu derlemez."
+    },
+    {
+     "t": "Yalnızca editöre ipucu verir, çalışırken etkisizdir",
+     "why": "Düz tip ipuçları için doğru olurdu. BaseModel ise onları okuyup uygular."
+    }
+   ],
+   "explain": "Python tip ipuçlarını kendisi denetlemez. Pydantic onları okuyup gelen JSON'u doğrular, uymayan istekte FastAPI 422 döner.",
+   "mentor": "ASP.NET Core'daki karşılığı model binding ile DataAnnotations'dır. LLM işlerinde ayrıca yapılandırılmış çıktı şeması için kullanılır, AI ilanlarında bu yüzden sık görürsün."
+  },
+  {
+   "id": "py-venv",
+   "topic": "python",
+   "kind": "order",
+   "q": "Yeni bir Python projesini temiz biçimde ayağa kaldırma adımlarını sırala.",
+   "steps": [
+    "Proje klasörünü oluştur",
+    "Sanal ortam oluştur: python -m venv .venv",
+    "Sanal ortamı etkinleştir: source .venv/bin/activate",
+    "Bağımlılıkları kur: pip install -r requirements.txt",
+    "Uygulamayı çalıştır"
+   ],
+   "explain": "Sanal ortam paketleri projeye özel tutar. NuGet zaten proje bazlı çalıştığı için .NET'te bu adıma ihtiyaç duymazsın. Etkinleştirmeden kurarsan paketler sistem Python'una gider.",
+   "mentor": "Güncel ekiplerin çoğu bunların hepsini uv ile yapıyor: uv sync ve uv run. Mülakatta ikisini de anman, hem temeli hem güncel aracı bildiğini gösterir."
+  },
+  {
+   "id": "py-recall-honest",
+   "topic": "python",
+   "kind": "recall",
+   "q": "İlan Python istiyor, sen işte kullanmadın. \"Python deneyiminiz nedir?\" sorusuna nasıl cevap verirsin?",
+   "points": [
+    "Dürüst başlarım: üretimde ana dilim C#, Python'u işte kullanmadım",
+    "Aktarılabilir olanı söylerim: async, OOP, API tasarımı, test",
+    "Somut bir kanıt veririm: yaptığım küçük bir proje ya da script",
+    "Kısa bir öğrenme planı sunarım: ilk ay neyi teslim ederim"
+   ],
+   "explain": "Abartılan deneyim ilk teknik soruda ortaya çıkar ve her şeye olan güveni zedeler. Dürüst cevap, kanıtla birlikte verilirse eksik değil öğrenme hızı gösterir.",
+   "mentor": "Kanıtı bu hafta üret: FastAPI ile tek endpoint'li, bir LLM çağıran küçük bir servis yaz ve GitHub'a koy. \"Şunu yaptım, linki burada\" cümlesi on dakikalık açıklamadan güçlüdür."
+  }
+ ]
+}

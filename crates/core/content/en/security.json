@@ -1,0 +1,139 @@
+{
+ "topic": {
+  "id": "security",
+  "name": "Application security"
+ },
+ "questions": [
+  {
+   "id": "sec-jwt",
+   "topic": "security",
+   "kind": "choice",
+   "q": "Why is it wrong to put a customer's national ID number in a JWT payload?",
+   "answer": "The payload isn't encrypted, anyone who sees the token can read it",
+   "wrong": [
+    {
+     "t": "A JWT can only carry English characters",
+     "why": "It is JSON, so it can carry any character."
+    },
+    {
+     "t": "The signature would become invalid",
+     "why": "The signature is computed over any content and stays valid."
+    },
+    {
+     "t": "The server couldn't read that field",
+     "why": "Both the server and the client can read it. That is exactly the problem."
+    }
+   ],
+   "explain": "The signature proves the content wasn't changed, it doesn't hide it. The payload is only Base64Url encoded. Keep an Id in the token and read sensitive data on the server.",
+   "mentor": "\"Signed or encrypted?\" is an interview favourite. JWS is signed, JWE is encrypted; in everyday use, JWT almost always means JWS."
+  },
+  {
+   "id": "sec-idor",
+   "topic": "security",
+   "kind": "choice",
+   "q": "A signed-in user changes 1042 to 1043 in the address and sees someone else's invoice. What is missing?",
+   "code": "GET /api/invoices/1042",
+   "answer": "A server-side check that the record belongs to that user",
+   "wrong": [
+    {
+     "t": "Using a GUID instead of a numeric Id",
+     "why": "It makes guessing harder but doesn't replace authorization. A shared link would still work."
+    },
+    {
+     "t": "Adding the [Authorize] attribute",
+     "why": "The user is already signed in. [Authorize] checks identity, not who owns the record."
+    },
+    {
+     "t": "Using HTTPS",
+     "why": "HTTPS stops eavesdropping, it doesn't block a request that looks legitimate."
+    }
+   ],
+   "explain": "This flaw is called IDOR or BOLA and is number one on the OWASP API list. Include the user in the query: WHERE Id = @id AND CustomerId = @me.",
+   "mentor": "In a multi-tenant system, writing this by hand in every query gets forgotten. EF Core's global query filters apply the rule in one place."
+  },
+  {
+   "id": "sec-pkce",
+   "topic": "security",
+   "kind": "choice",
+   "q": "Which OAuth flow is recommended for a React or mobile app?",
+   "answer": "Authorization Code + PKCE",
+   "wrong": [
+    {
+     "t": "Implicit",
+     "why": "It returns the token in the address bar, where it leaks easily. No longer recommended."
+    },
+    {
+     "t": "Client Credentials",
+     "why": "It is for service-to-service calls with no user."
+    },
+    {
+     "t": "Resource Owner Password",
+     "why": "It hands the user's password to the app, against the point of OAuth. No longer recommended."
+    }
+   ],
+   "explain": "These apps can't keep a secret, since anyone can open the code. PKCE creates a one-time proof for each sign-in; whoever steals the authorization code can't get a token without it.",
+   "mentor": "In short: the client first sends the hash of a secret, then the secret itself. An eavesdropper saw only the hash. For finance, also mention the BFF pattern, which keeps tokens out of the browser entirely."
+  },
+  {
+   "id": "sec-password",
+   "topic": "security",
+   "kind": "choice",
+   "q": "Which one is suitable for storing user passwords?",
+   "answer": "Argon2id with a separate salt for each user",
+   "wrong": [
+    {
+     "t": "SHA-256 with a separate salt for each user",
+     "why": "SHA-256 was designed to be fast. An attacker can try billions per second."
+    },
+    {
+     "t": "Encryption with AES-256",
+     "why": "Encryption is reversible. If the key leaks, all passwords are exposed."
+    },
+    {
+     "t": "Base64 encoding",
+     "why": "That is no protection, anyone can reverse it instantly."
+    }
+   ],
+   "explain": "A password hash should be slow and memory-hungry on purpose. The salt stops equal passwords from looking equal and makes precomputed tables useless.",
+   "mentor": "ASP.NET Core Identity uses PBKDF2 by default, which is acceptable too. \"I don't invent my own, I use a proven library\" gets full marks here."
+  },
+  {
+   "id": "sec-csrf",
+   "topic": "security",
+   "kind": "choice",
+   "q": "Which kind of API is a natural target for CSRF?",
+   "answer": "One that carries identity in an automatically sent cookie",
+   "wrong": [
+    {
+     "t": "One that carries identity in the Authorization header",
+     "why": "The browser doesn't add this header by itself, and the attacker's page doesn't know the token."
+    },
+    {
+     "t": "One that accepts only GET requests",
+     "why": "CSRF targets operations that change state. A properly designed GET changes nothing."
+    },
+    {
+     "t": "One that doesn't use HTTPS",
+     "why": "HTTPS doesn't prevent CSRF, since the request comes from the user's own browser."
+    }
+   ],
+   "explain": "The browser may attach the cookie whichever site started the request. The SameSite setting and antiforgery tokens close this gap.",
+   "mentor": "State the difference from XSS in one line: in CSRF the attacker makes requests in the user's name, in XSS they run code in the user's page. With XSS, the CSRF token can be read too, so XSS is fixed first."
+  },
+  {
+   "id": "sec-recall-breach",
+   "topic": "security",
+   "kind": "recall",
+   "q": "The production database password was pushed to Git by mistake. What do you do?",
+   "points": [
+    "First I change the password; deleting the commit isn't enough, it counts as leaked",
+    "I check access logs to see whether it was used",
+    "I tell the people concerned and don't try to hide it",
+    "I clean the history and move the secret to a vault (Vault, Key Vault)",
+    "I add secret scanning before commit and in CI to prevent a repeat"
+   ],
+   "explain": "The order matters. Stop the damage, then understand the scope, and clean the traces last. A value removed from Git history lives on in clones and caches.",
+   "mentor": "This measures character more than skill. Don't skip \"I report the mistake straight away\"; that is the trust a senior role needs."
+  }
+ ]
+}

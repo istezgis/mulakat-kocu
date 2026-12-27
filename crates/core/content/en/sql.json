@@ -1,0 +1,133 @@
+{
+ "topic": {
+  "id": "sql",
+  "name": "SQL and performance"
+ },
+ "questions": [
+  {
+   "id": "sql-sargable",
+   "topic": "sql",
+   "kind": "choice",
+   "q": "OrderDate is indexed, yet this query scans the whole table. Why?",
+   "code": "SELECT * FROM Orders\nWHERE YEAR(OrderDate) = 2026;",
+   "answer": "The column is wrapped in a function, so the index can't be searched",
+   "wrong": [
+    {
+     "t": "Indexes don't work on date columns",
+     "why": "They do, and they are very effective for range queries."
+    },
+    {
+     "t": "WHERE needs an ORDER BY before it",
+     "why": "ORDER BY sorts the result, it doesn't enable an index seek."
+    },
+    {
+     "t": "The YEAR function can only be used in SELECT",
+     "why": "It works in WHERE too. The query runs, it is just slow."
+    }
+   ],
+   "explain": "The index is sorted by OrderDate, not by YEAR(OrderDate), so the database has to compute the function for every row. Write a range instead: OrderDate >= '20260101' AND OrderDate < '20270101'.",
+   "mentor": "This property is called SARGable. The phone book analogy sticks: in a book sorted by surname, \"surnames starting with A\" is easy, but \"surnames whose third letter is A\" means reading it all."
+  },
+  {
+   "id": "sql-composite",
+   "topic": "sql",
+   "kind": "choice",
+   "q": "Which query can't use the (CustomerId, OrderDate) index for a seek?",
+   "answer": "WHERE OrderDate = '20260501'",
+   "wrong": [
+    {
+     "t": "WHERE CustomerId = 42",
+     "why": "It can: the first column of the index is given."
+    },
+    {
+     "t": "WHERE CustomerId = 42 AND OrderDate > '20260501'",
+     "why": "The ideal case: equality first, then a range."
+    },
+    {
+     "t": "WHERE OrderDate = '20260501' AND CustomerId = 42",
+     "why": "The order you write conditions in doesn't matter, the optimizer sorts that out. The order in the index does."
+    }
+   ],
+   "explain": "A composite index is sorted by the first column, then by the second within it. Without the first column, the dates you want are scattered across the whole index.",
+   "mentor": "A practical rule for column order: equality columns first, range columns last. Add the remaining columns with INCLUDE and the table isn't touched at all; that is a covering index."
+  },
+  {
+   "id": "sql-window",
+   "topic": "sql",
+   "kind": "choice",
+   "q": "You want each customer's latest order in a single query. What goes in the blank?",
+   "code": "WITH x AS (\n  SELECT *, ____ OVER (\n    PARTITION BY CustomerId ORDER BY OrderDate DESC) AS n\n  FROM Orders)\nSELECT * FROM x WHERE n = 1;",
+   "answer": "ROW_NUMBER()",
+   "wrong": [
+    {
+     "t": "COUNT(*)",
+     "why": "It counts the rows so far. If two dates tie, both rows get 2 and n = 1 may never appear."
+    },
+    {
+     "t": "MAX(OrderDate)",
+     "why": "It returns a date, which can't be compared with 1."
+    },
+    {
+     "t": "NTILE(2)",
+     "why": "It splits the rows into two groups. n = 1 returns the first half of the customer's orders."
+    }
+   ],
+   "explain": "PARTITION BY gives each customer a window, ORDER BY puts the newest first, and ROW_NUMBER counts from 1. n = 1 is the latest order.",
+   "mentor": "Expect to be asked how RANK differs: with two orders on the same date, RANK gives both 1 while ROW_NUMBER gives it to only one. Add OrderId to the ORDER BY so the result is always the same."
+  },
+  {
+   "id": "sql-deadlock",
+   "topic": "sql",
+   "kind": "choice",
+   "q": "Transaction A updates Account 1 then 2, transaction B updates 2 then 1, and they sometimes deadlock. What is the most fundamental fix?",
+   "answer": "Have every transaction update the accounts in the same order",
+   "wrong": [
+    {
+     "t": "Increase the timeout",
+     "why": "They would wait for each other forever. A longer timeout only prolongs the wait."
+    },
+    {
+     "t": "Raise the isolation level to SERIALIZABLE",
+     "why": "More locks are held for longer, so deadlocks can become more likely."
+    },
+    {
+     "t": "Add NOLOCK to the queries",
+     "why": "NOLOCK is for reads, updates still take locks. It also exposes dirty data."
+    }
+   ],
+   "explain": "A deadlock is a circular wait. If everyone locks resources in the same order (say, lowest Id first), the circle can't form: the second one waits at the start and then proceeds.",
+   "mentor": "You can't get deadlocks to zero, so you also need to retry the transaction on SQL Server error 1205. Say both parts together: reduce with ordering, tolerate with retries."
+  },
+  {
+   "id": "sql-exec-order",
+   "topic": "sql",
+   "kind": "order",
+   "q": "Order the logical processing steps of a SELECT query.",
+   "steps": [
+    "FROM and JOIN",
+    "WHERE",
+    "GROUP BY",
+    "HAVING",
+    "SELECT",
+    "ORDER BY"
+   ],
+   "explain": "SELECT is written first but processed near the end. That is why an alias from SELECT can't be used in WHERE but can be used in ORDER BY.",
+   "mentor": "The difference between WHERE and HAVING follows from this: WHERE filters rows before grouping, HAVING filters groups after it. Filter in WHERE when you can, so there is less to group."
+  },
+  {
+   "id": "sql-recall-isolation",
+   "topic": "sql",
+   "kind": "recall",
+   "q": "Explain transaction isolation levels with a banking example.",
+   "points": [
+    "Read Uncommitted: can read uncommitted data (dirty read)",
+    "Read Committed: only committed data, but a row can change between two reads",
+    "Repeatable Read: rows you read don't change, but new rows (phantoms) can appear",
+    "Serializable: as if transactions ran one by one, at the cost of concurrency",
+    "Snapshot: readers don't wait for writers, they read an earlier version of the row"
+   ],
+   "explain": "Higher levels give more consistency and less concurrency. You choose the level by the risk of the operation instead of using the highest everywhere.",
+   "mentor": "Use the balance example: instead of reading the balance and then subtracting, write UPDATE ... SET Balance = Balance - @x WHERE Balance >= @x. In most cases that solves it without raising the isolation level."
+  }
+ ]
+}

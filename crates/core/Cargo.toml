@@ -1,0 +1,18 @@
+[package]
+name = "coach-core"
+description = "Uygulamanın iş kuralları: içerik, tekrar planı, zayıf yön analizi, kayıt"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+rand = "0.10"
+# "bundled": SQLite'ı uygulamanın içine gömer, Mac'te ayrıca kurulum gerekmez.
+rusqlite = { version = "0.44", features = ["bundled"] }
+
+[dev-dependencies]
+tempfile = "3"

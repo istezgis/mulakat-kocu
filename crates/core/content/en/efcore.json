@@ -1,0 +1,130 @@
+{
+ "topic": {
+  "id": "efcore",
+  "name": "EF Core"
+ },
+ "questions": [
+  {
+   "id": "ef-nplus1",
+   "topic": "efcore",
+   "kind": "choice",
+   "q": "With lazy loading on, how many queries does this code run when 100 orders come back?",
+   "code": "var orders = db.Orders.ToList();\nforeach (var o in orders)\n    Console.WriteLine(o.Customer.Name); // every order has a different customer",
+   "answer": "101",
+   "wrong": [
+    {
+     "t": "1",
+     "why": "For a single query you would have to ask for the customer up front with Include or Select."
+    },
+    {
+     "t": "2",
+     "why": "You would see something like that with collections loaded by AsSplitQuery, not with lazy loading."
+    },
+    {
+     "t": "100",
+     "why": "Don't forget the first query that fetches the orders."
+    }
+   ],
+   "explain": "One query gets the list and one more per row gets the customer: the N+1 problem. With 5 rows in development nobody notices; in production it locks up the page.",
+   "mentor": "If you only read, the best fix is often Select rather than Include: you fetch just the columns you need. If asked how you'd spot it: turn on SQL logging and look for the same query repeating."
+  },
+  {
+   "id": "ef-notracking",
+   "topic": "efcore",
+   "kind": "choice",
+   "q": "Which query is a good fit for AsNoTracking()?",
+   "answer": "A list that is only displayed on screen",
+   "wrong": [
+    {
+     "t": "A record you will load, change and save",
+     "why": "EF Core isn't tracking the change, so SaveChanges writes nothing."
+    },
+    {
+     "t": "Every query, because it is always faster",
+     "why": "If the same entity repeats a lot in the results, each repeat becomes a new object and the gain can vanish."
+    },
+    {
+     "t": "One that must lock rows against concurrent updates",
+     "why": "It has nothing to do with locks. For concurrency use a token such as RowVersion."
+    }
+   ],
+   "explain": "EF Core keeps a snapshot of every tracked entity and compares it on SaveChanges. For reads, that memory and CPU is wasted.",
+   "mentor": "A fine point: if you project to a non-entity DTO with Select, nothing is tracked anyway, so AsNoTracking is redundant."
+  },
+  {
+   "id": "ef-concurrency",
+   "topic": "efcore",
+   "kind": "choice",
+   "q": "Two operators opened the same stock record, both saved, and the first change was lost. How do you prevent this without holding a lock?",
+   "answer": "Make RowVersion a concurrency token",
+   "wrong": [
+    {
+     "t": "Use SaveChangesAsync",
+     "why": "Async only changes how threads are used. The last writer still wins."
+    },
+    {
+     "t": "Make DbContext a Singleton",
+     "why": "It doesn't solve this and adds a new problem: DbContext isn't built for concurrent use."
+    },
+    {
+     "t": "Read the record with AsNoTracking",
+     "why": "That only turns tracking off, it doesn't detect the clash."
+    }
+   ],
+   "explain": "EF Core adds the RowVersion you read to the UPDATE's WHERE clause. If someone else wrote in between, 0 rows are affected and DbUpdateConcurrencyException is thrown. This is optimistic concurrency.",
+   "mentor": "Catching the exception is half the job. Say what happens next: show the user the current state and let them decide, or reload and reapply? That is a business decision."
+  },
+  {
+   "id": "ef-bulk",
+   "topic": "efcore",
+   "kind": "choice",
+   "q": "You need to update one column in 200,000 rows. What is the best fit in EF Core 7 and later?",
+   "answer": "Run a single UPDATE with ExecuteUpdateAsync",
+   "wrong": [
+    {
+     "t": "Load everything with ToListAsync and change it in a loop",
+     "why": "It loads and tracks 200,000 objects. Slow and memory hungry."
+    },
+    {
+     "t": "Call SaveChangesAsync once per row",
+     "why": "That is 200,000 round trips and transactions, the slowest option."
+    },
+    {
+     "t": "Insert them again with AddRange",
+     "why": "AddRange is for inserts. With existing keys you get a conflict."
+    }
+   ],
+   "explain": "ExecuteUpdateAsync translates the filter and the assignment straight to SQL without loading the rows. The work happens in the database, next to the data.",
+   "mentor": "It has a price: the change tracker is bypassed, so SaveChanges interceptors and objects in memory know nothing about it. If your audit log lives in an interceptor, these rows won't appear in it."
+  },
+  {
+   "id": "ef-migration",
+   "topic": "efcore",
+   "kind": "order",
+   "q": "You want to split a live FullName column into FirstName and LastName with no downtime. Order the steps.",
+   "steps": [
+    "Add the new columns as nullable",
+    "Release an app version that writes to both old and new columns",
+    "Copy existing records into the new columns",
+    "Release an app version that reads from the new columns",
+    "Stop writing to the old column and drop it"
+   ],
+   "explain": "During a release the old and new versions run side by side, so each step must work with both. Double writing has to start first, otherwise records created after the copy would be missing.",
+   "mentor": "This is expand and contract. Add the line \"I can roll back from every step\"; because deletion comes last, the way back stays open."
+  },
+  {
+   "id": "ef-recall-slow",
+   "topic": "efcore",
+   "kind": "recall",
+   "q": "An EF Core query is slow in production. What do you do in the first 10 minutes?",
+   "points": [
+    "Look at the generated SQL and its duration in the logs or with ToQueryString",
+    "Check for N+1, unnecessary Includes and extra columns",
+    "Run the query on realistic data and read the execution plan",
+    "Fix it with an index or with Select/paging, and measure before and after"
+   ],
+   "explain": "Measure before adding indexes on a hunch. Often the problem isn't one slow query but too many queries, or ones that fetch too much.",
+   "mentor": "Answer in the order \"measure, narrow down, fix, measure again\". Here the interviewer scores your method more than your fix."
+  }
+ ]
+}

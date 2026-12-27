@@ -1,0 +1,139 @@
+{
+ "topic": {
+  "id": "security",
+  "name": "Uygulama güvenliği"
+ },
+ "questions": [
+  {
+   "id": "sec-jwt",
+   "topic": "security",
+   "kind": "choice",
+   "q": "JWT'nin payload kısmına müşterinin TC kimlik numarasını koymak neden yanlıştır?",
+   "answer": "Payload şifreli değildir, token'ı gören herkes okur",
+   "wrong": [
+    {
+     "t": "JWT yalnızca İngilizce karakter taşıyabildiği için",
+     "why": "JSON olduğu için her karakteri taşır."
+    },
+    {
+     "t": "İmza geçersiz hâle geleceği için",
+     "why": "İmza içerik ne olursa olsun hesaplanır, geçerli kalır."
+    },
+    {
+     "t": "Sunucu bu alanı okuyamayacağı için",
+     "why": "Sunucu da istemci de okuyabilir. Sorun tam olarak budur."
+    }
+   ],
+   "explain": "İmza, içeriğin değiştirilmediğini kanıtlar, gizlemez. Payload yalnızca Base64Url ile kodlanır. Token'da kimliği belirten bir Id tut, hassas veriyi sunucudan oku.",
+   "mentor": "\"İmzalı mı, şifreli mi?\" ayrımı mülakatın gözdesidir. JWS imzalıdır, JWE şifrelidir; günlük hayatta JWT denince neredeyse her zaman JWS kastedilir."
+  },
+  {
+   "id": "sec-idor",
+   "topic": "security",
+   "kind": "choice",
+   "q": "Giriş yapmış kullanıcı adresteki 1042'yi 1043 yapınca başkasının faturasını görüyor. Eksik olan nedir?",
+   "code": "GET /api/invoices/1042",
+   "answer": "Kaydın o kullanıcıya ait olduğunun sunucuda kontrolü",
+   "wrong": [
+    {
+     "t": "Id yerine GUID kullanılması",
+     "why": "Tahmini zorlaştırır ama yetki kontrolünün yerini tutmaz. Bağlantı paylaşılınca açık sürer."
+    },
+    {
+     "t": "[Authorize] özniteliğinin eklenmesi",
+     "why": "Kullanıcı zaten giriş yapmış. [Authorize] kimliği sorar, kaydın sahibini değil."
+    },
+    {
+     "t": "Bağlantının HTTPS olması",
+     "why": "HTTPS yolda dinlemeyi önler, yetkili görünen isteği engellemez."
+    }
+   ],
+   "explain": "Bu açığın adı IDOR ya da BOLA'dır ve OWASP API listesinin ilk sırasındadır. Sorguya kullanıcıyı da koy: WHERE Id = @id AND CustomerId = @me.",
+   "mentor": "Çok kiracılı (multi-tenant) sistemde bunu her sorguya elle yazmak unutulur. EF Core'un global query filter'ı kuralı tek yerde uygular."
+  },
+  {
+   "id": "sec-pkce",
+   "topic": "security",
+   "kind": "choice",
+   "q": "React ya da mobil uygulama için önerilen OAuth akışı hangisidir?",
+   "answer": "Authorization Code + PKCE",
+   "wrong": [
+    {
+     "t": "Implicit",
+     "why": "Token'ı adres çubuğunda döndürür, sızması kolaydır. Artık önerilmez."
+    },
+    {
+     "t": "Client Credentials",
+     "why": "Kullanıcısız, servisten servise iletişim içindir."
+    },
+    {
+     "t": "Resource Owner Password",
+     "why": "Kullanıcının parolasını uygulamaya verir. OAuth'un amacına aykırıdır, artık önerilmez."
+    }
+   ],
+   "explain": "Bu uygulamalar sır saklayamaz, kodu herkes açıp bakabilir. PKCE her girişte tek kullanımlık bir kanıt üretir; yetki kodunu çalan biri kanıt olmadan token alamaz.",
+   "mentor": "Kısaca anlat: istemci önce sırrın hash'ini gönderir, sonra sırrın kendisini. Araya giren yalnızca hash'i görmüştür. Finans tarafında token'ı tarayıcıda hiç tutmayan BFF kalıbını da an."
+  },
+  {
+   "id": "sec-password",
+   "topic": "security",
+   "kind": "choice",
+   "q": "Kullanıcı parolalarını saklamak için hangisi uygundur?",
+   "answer": "Argon2id, her kullanıcıya ayrı salt ile",
+   "wrong": [
+    {
+     "t": "SHA-256, her kullanıcıya ayrı salt ile",
+     "why": "SHA-256 hızlı olsun diye tasarlandı. Saldırgan saniyede milyarlarca deneme yapabilir."
+    },
+    {
+     "t": "AES-256 ile şifreleme",
+     "why": "Şifreleme geri çevrilebilir. Anahtar sızarsa bütün parolalar açılır."
+    },
+    {
+     "t": "Base64 kodlama",
+     "why": "Bu bir koruma değildir, herkes anında geri çevirir."
+    }
+   ],
+   "explain": "Parola hash'i bilerek yavaş ve bellek tüketen bir işlem olmalıdır. Salt da aynı parolanın iki kullanıcıda aynı görünmesini ve hazır tabloların kullanılmasını önler.",
+   "mentor": "ASP.NET Core Identity varsayılan olarak PBKDF2 kullanır, bu da kabul edilebilir. \"Kendi yöntemimi yazmam, denenmiş kütüphane kullanırım\" cümlesi burada tam puandır."
+  },
+  {
+   "id": "sec-csrf",
+   "topic": "security",
+   "kind": "choice",
+   "q": "CSRF saldırısı hangi API'yi doğal olarak hedef alır?",
+   "answer": "Kimliği otomatik gönderilen cookie ile taşıyanı",
+   "wrong": [
+    {
+     "t": "Kimliği Authorization başlığında taşıyanı",
+     "why": "Tarayıcı bu başlığı kendiliğinden eklemez, saldırgan sayfa da token'ı bilemez."
+    },
+    {
+     "t": "Yalnızca GET isteği kabul edeni",
+     "why": "CSRF durum değiştiren işlemleri hedefler. GET doğru tasarlandıysa hiçbir şey değiştirmez."
+    },
+    {
+     "t": "HTTPS kullanmayanı",
+     "why": "HTTPS CSRF'yi önlemez, istek zaten kullanıcının kendi tarayıcısından çıkar."
+    }
+   ],
+   "explain": "Tarayıcı cookie'yi isteği hangi sitenin başlattığına bakmadan ekleyebilir. SameSite ayarı ve antiforgery token bunu kapatır.",
+   "mentor": "XSS ile farkı tek cümlede söyle: CSRF'de saldırgan kullanıcının adına istek attırır, XSS'te kullanıcının sayfasında kod çalıştırır. XSS varsa CSRF token'ı da okunabilir, yani önce XSS kapatılır."
+  },
+  {
+   "id": "sec-recall-breach",
+   "topic": "security",
+   "kind": "recall",
+   "q": "Canlıdaki veritabanı bağlantı parolası yanlışlıkla Git'e gönderildi. Ne yaparsın?",
+   "points": [
+    "Önce parolayı değiştiririm; commit'i silmek yetmez, sızmış sayılır",
+    "Erişim loglarından parolanın kullanılıp kullanılmadığına bakarım",
+    "İlgili kişilere haber veririm, saklamaya çalışmam",
+    "Geçmişi temizlerim, sırrı kasaya (Vault, Key Vault) taşırım",
+    "Tekrarı önlemek için commit öncesi ve CI'da secret taraması eklerim"
+   ],
+   "explain": "Sıra önemlidir. Önce etkisini durdur, sonra kapsamı anla, en son izi temizle. Git geçmişinden silinen bir değer klonlarda ve önbelleklerde yaşamaya devam eder.",
+   "mentor": "Bu soru teknikten çok karakter ölçer. \"Hatayı hemen söylerim\" kısmını atlama; kıdemli rolde aranan güven budur."
+  }
+ ]
+}

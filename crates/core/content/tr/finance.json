@@ -1,0 +1,139 @@
+{
+ "topic": {
+  "id": "finance",
+  "name": "Hazine, fintek ve blokzincir"
+ },
+ "questions": [
+  {
+   "id": "fin-decimal",
+   "topic": "finance",
+   "kind": "choice",
+   "q": "C#'ta para tutarı için neden double yerine decimal kullanılır?",
+   "code": "Console.WriteLine(0.1 + 0.2 == 0.3);   // False\nConsole.WriteLine(0.1m + 0.2m == 0.3m); // True",
+   "answer": "decimal ondalık kesirleri tam temsil eder",
+   "wrong": [
+    {
+     "t": "decimal daha hızlı hesaplanır",
+     "why": "Tersi: double donanımda hesaplanır ve çok daha hızlıdır."
+    },
+    {
+     "t": "decimal daha büyük sayılar tutar",
+     "why": "double'ın aralığı çok daha geniştir. Fark aralıkta değil, ondalık kesinliktedir."
+    },
+    {
+     "t": "decimal yuvarlama hatasını tamamen yok eder",
+     "why": "1m / 3m de yuvarlanır. decimal yalnızca 0,1 gibi ondalık değerleri tam tutar."
+    }
+   ],
+   "explain": "double ikilik tabandadır. Ondalıkta 1/3 nasıl tam yazılamazsa, ikilikte 0,1 de tam yazılamaz. Tek işlemde görünmeyen fark milyonlarca satırda mutabakatı bozar.",
+   "mentor": "Devam sorusu yuvarlamadır: Math.Round varsayılan olarak bankacı yuvarlaması yapar, 2,5 sonucu 2 olur. Fatura kuralın farklıysa MidpointRounding'i açıkça yaz."
+  },
+  {
+   "id": "fin-ledger",
+   "topic": "finance",
+   "kind": "choice",
+   "q": "Çift taraflı kayıt (double-entry) tutan bir sistemde hangi kural her zaman geçerlidir?",
+   "answer": "Her işlemde borç ve alacak toplamı eşittir",
+   "wrong": [
+    {
+     "t": "Her hesabın bakiyesi sıfırdır",
+     "why": "Hesapların bakiyesi olur. Sıfır olan, bütün borç ve alacakların farkıdır."
+    },
+    {
+     "t": "Her kayıt iki kez saklanır, biri yedektir",
+     "why": "Yedekle ilgisi yok: biri paranın çıktığı, diğeri girdiği hesaptır."
+    },
+    {
+     "t": "Hatalı kayıt silinir ve doğrusu yazılır",
+     "why": "Defterde kayıt silinmez, ters kayıtla düzeltilir. Yoksa denetim izi kaybolur."
+    }
+   ],
+   "explain": "Para yoktan var olmaz, bir hesaptan diğerine geçer. Eşitlik bozulursa hata olduğunu hemen anlarsın; sistem kendi kendini denetler.",
+   "mentor": "Tasarım sorusuna taşı: bakiyeyi tek sütunda güncellemek yerine değişmez hareketler yazıp bakiyeyi onlardan türet. Hız için bakiye önbelleği tutulur ama gerçek kaynak hareketlerdir."
+  },
+  {
+   "id": "fin-valor",
+   "topic": "finance",
+   "kind": "choice",
+   "q": "Hazine ekranında bir döviz işlemi için T+2 yazıyor. Ne demektir?",
+   "answer": "Takas, işlem tarihinden iki iş günü sonra olur",
+   "wrong": [
+    {
+     "t": "İşlem iki gün boyunca iptal edilebilir",
+     "why": "İşlem yapıldığı anda bağlayıcıdır. Süre iptal için değil, teslim içindir."
+    },
+    {
+     "t": "İşleme iki baz puan komisyon eklenir",
+     "why": "T, trade date yani işlem tarihidir, komisyonla ilgisi yoktur."
+    },
+    {
+     "t": "Kur iki gün sonra belirlenir",
+     "why": "Kur işlem anında sabitlenir, yalnızca paralar sonra el değiştirir."
+    }
+   ],
+   "explain": "Spot döviz işlemlerinin çoğunda valör T+2'dir. İşlem tarihi ile paranın el değiştirdiği valör tarihi ayrıdır, faiz ve pozisyon hesapları valöre göre yapılır.",
+   "mentor": "Yazılım tarafındaki tuzak \"iş günü\"dür: iki para biriminin de tatil takvimi hesaba katılır. AddDays(2) yazan kod ilk bayramda yanlış sonuç verir. Bunu söylersen alanı bildiğin anlaşılır."
+  },
+  {
+   "id": "fin-star",
+   "topic": "finance",
+   "kind": "choice",
+   "q": "Veri ambarında yıldız şema (star schema) neyi anlatır?",
+   "answer": "Ortada ölçümler, çevresinde onları açıklayan boyutlar",
+   "wrong": [
+    {
+     "t": "Her tablonun diğer bütün tablolara bağlanması",
+     "why": "Boyutlar birbirine değil, ortadaki fact tablosuna bağlanır."
+    },
+    {
+     "t": "Tekrarı sıfırlayan tam normalize bir model",
+     "why": "Boyutlar bilerek denormalize tutulur. Normalize edilirse snowflake şema olur."
+    },
+    {
+     "t": "Verinin birden çok bölgeye kopyalanması",
+     "why": "Bu replikasyondur, modelleme değil."
+    }
+   ],
+   "explain": "Fact tablosu sayıları tutar: tutar, adet. Dimension tabloları \"kim, ne, ne zaman\" sorularını yanıtlar. Raporlama sorguları basit ve hızlı olur.",
+   "mentor": "Hazine yazılımı ilanlarında veri ambarı ve raporlama geçiyor. Bir adım ötesi SCD Type 2: müşteri şube değiştirirse eski işlemler eski şubede kalsın diye boyutta yeni satır açılır."
+  },
+  {
+   "id": "fin-confirm",
+   "topic": "finance",
+   "kind": "choice",
+   "q": "Bir borsa, blokzincirden gelen para yatırmayı neden birkaç blok bekledikten sonra hesaba geçirir?",
+   "answer": "Son bloklar geri alınabileceği için (reorg)",
+   "wrong": [
+    {
+     "t": "Karşı tarafın işlemi onaylaması gerektiği için",
+     "why": "Zincirde alıcının onayı yoktur, imzalı işlem bloğa girince gerçekleşir."
+    },
+    {
+     "t": "İşlem ücreti ancak o zaman hesaplanabildiği için",
+     "why": "Ücret, işlem bloğa girdiğinde bellidir."
+    },
+    {
+     "t": "Bloktaki veri önce şifreli olduğu için",
+     "why": "Açık zincirlerde işlem verisi herkese açıktır, şifreli değildir."
+    }
+   ],
+   "explain": "Kısa süreliğine iki geçerli zincir oluşabilir ve biri terk edilir. Terk edilen bloktaki işlem yok olur. Üstüne blok eklendikçe bu ihtimal hızla azalır.",
+   "mentor": "Bunu bildiğin dünyaya bağla: onay sayısı beklemek, bankadan gelen \"belirsiz\" yanıtı kesinleştirmeye benzer. Yatırma kaydında işlem hash'ini unique tutmak da aynı parayı iki kez yazmayı önler."
+  },
+  {
+   "id": "fin-recall-wallet",
+   "topic": "finance",
+   "kind": "recall",
+   "q": "Bir dijital cüzdanda iki kullanıcı arasında para transferini nasıl tasarlarsın?",
+   "points": [
+    "Tek transaction'da iki hareket yazılır: birinden çıkış, diğerine giriş",
+    "Aynı istek tekrar gelirse idempotency anahtarı ikinci transferi önler",
+    "Bakiye kontrolü ile düşme atomik yapılır, eksiye düşülmez",
+    "Hesaplar hep aynı sırayla kilitlenir ki deadlock olmasın",
+    "Hareketler değişmezdir; bildirim gibi yan işler outbox ile sonradan yapılır"
+   ],
+   "explain": "Transfer küçük görünür ama eşzamanlılık, tekrar ve denetlenebilirlik konularının hepsini içerir. Bu yüzden fintek mülakatlarının klasiğidir.",
+   "mentor": "Çizerken önce mutlu yolu anlat, sonra sen sor: \"Tam burada çökerse ne olur?\" Hata senaryosunu mülakatçıdan önce açmak bu sorudaki en güçlü hamledir."
+  }
+ ]
+}

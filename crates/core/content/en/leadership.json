@@ -1,0 +1,128 @@
+{
+ "topic": {
+  "id": "leadership",
+  "name": "Leadership and behavioural questions"
+ },
+ "questions": [
+  {
+   "id": "ld-star",
+   "topic": "leadership",
+   "kind": "order",
+   "q": "Order an answer to \"Tell me about a difficult project\" using the STAR method.",
+   "steps": [
+    "Situation: what was the context",
+    "Task: what was expected of me",
+    "Action: what I did",
+    "Result: what changed, in numbers"
+   ],
+   "explain": "The listener doesn't know the context, and without a result the story hangs in the air. Most of your time should go to Action.",
+   "mentor": "Don't stop at \"we did it\". Credit the team, but separate out \"my part was this\". They are hiring you, not the team."
+  },
+  {
+   "id": "ld-estimate",
+   "topic": "leadership",
+   "kind": "choice",
+   "q": "Management wants in 3 weeks what the team says takes 6. What is the best first step?",
+   "answer": "Present scope options showing what fits in 3 weeks",
+   "wrong": [
+    {
+     "t": "Accept and ask the team for overtime",
+     "why": "Quality drops, trust erodes, and it may still be late."
+    },
+    {
+     "t": "Say it can't be under 6 weeks and close the subject",
+     "why": "Honest but a dead end. You miss the chance to learn the real need."
+    },
+    {
+     "t": "Drop testing from the plan",
+     "why": "It doesn't shorten the work, it moves the bugs to production."
+    }
+   ],
+   "explain": "If the date is fixed, scope is what can move. First ask \"why do 3 weeks matter?\" Often it turns out that a single feature is all that must be ready by then.",
+   "mentor": "Bring three options: reduced scope on time, full scope in 6 weeks, and a middle way with an extra person and its risk. They make the decision, you supply the information."
+  },
+  {
+   "id": "ld-review",
+   "topic": "leadership",
+   "kind": "choice",
+   "q": "A new developer's PR works but the design is weak. Which comment helps them grow most?",
+   "answer": "\"How would this change if we added a new bank? Shall we look together?\"",
+   "wrong": [
+    {
+     "t": "\"This isn't right, use Strategy.\"",
+     "why": "It says what to do without teaching why. They will ask again next time."
+    },
+    {
+     "t": "\"It works, approved.\"",
+     "why": "A chance to learn is lost and the problem stays in the codebase."
+    },
+    {
+     "t": "Closing the PR and rewriting it yourself",
+     "why": "Looks fast, but takes away their ownership and confidence and makes you the bottleneck."
+    }
+   ],
+   "explain": "A good question lets people see the problem themselves. A solution they find sticks and carries over to the next PR.",
+   "mentor": "Labelling comments helps: \"blocking\", \"suggestion\", \"nit\". A newcomer then knows what is required, and reviews stay relaxed."
+  },
+  {
+   "id": "ld-conflict",
+   "topic": "leadership",
+   "kind": "choice",
+   "q": "Two senior developers have disagreed on a technology choice for two weeks. What do you do?",
+   "answer": "Agree on criteria together and decide with a short trial",
+   "wrong": [
+    {
+     "t": "Go with whoever is more senior",
+     "why": "Decisions become tied to rank and the other person stops speaking up."
+    },
+    {
+     "t": "Wait for them to sort it out",
+     "why": "Two weeks have passed. The whole team is paying for the uncertainty."
+    },
+    {
+     "t": "Use both technologies",
+     "why": "The argument moves into the code and maintenance doubles."
+    }
+   ],
+   "explain": "The dispute usually comes from different priorities, not the technology. Once criteria are written down (performance, team knowledge, cost), it stops being personal.",
+   "mentor": "Record the decision in a short ADR: what was chosen, why, and when to revisit it. People can only \"disagree and commit\" if they saw that they were heard."
+  },
+  {
+   "id": "ld-why-leave",
+   "topic": "leadership",
+   "kind": "choice",
+   "q": "What is the strongest approach to \"Why do you want to change jobs?\"",
+   "answer": "Say what you are looking for and connect it to this role",
+   "wrong": [
+    {
+     "t": "Honestly list your current company's problems",
+     "why": "Even if you are right, they remember the complaint rather than you, and imagine being next."
+    },
+    {
+     "t": "Say only that the pay isn't enough",
+     "why": "A legitimate reason, but as the only one it suggests you'd leave for the next good offer."
+    },
+    {
+     "t": "Say \"personal reasons\" and move on",
+     "why": "It leaves a gap, and the interviewer fills it with the worst case."
+    }
+   ],
+   "explain": "The question measures fit, not the past. \"I learned this, now I want to do that, and this role is exactly it\" is both true and positive.",
+   "mentor": "Write a two-sentence version and say it aloud three times. Hard questions mostly go badly because you form the sentence for the first time in the room, not because you lack knowledge."
+  },
+  {
+   "id": "ld-recall-failure",
+   "topic": "leadership",
+   "kind": "recall",
+   "q": "\"Tell me about a mistake you made.\" How do you answer?",
+   "points": [
+    "I choose a real mistake in which I had a part",
+    "I state its impact without playing it down",
+    "I explain how I noticed and fixed it",
+    "I say what I changed so it wouldn't happen again"
+   ],
+   "explain": "\"I'm too much of a perfectionist\" now counts against you. They are looking for ownership and improving the system, not for flawlessness.",
+   "mentor": "The best stories end in a lasting change: an alert, a test, a checklist you added. \"It hasn't happened since\" is a strong finish."
+  }
+ ]
+}

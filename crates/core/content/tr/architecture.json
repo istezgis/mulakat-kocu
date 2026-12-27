@@ -1,0 +1,138 @@
+{
+ "topic": {
+  "id": "architecture",
+  "name": "SOLID, tasarım kalıpları ve test"
+ },
+ "questions": [
+  {
+   "id": "arc-ocp",
+   "topic": "architecture",
+   "kind": "choice",
+   "q": "Her yeni banka için bu switch'e satır ekleniyor. Hangi ilke ve kalıp öneri olarak uyar?",
+   "code": "switch (bank) {\n  case \"A\": return PayWithA(req);\n  case \"B\": return PayWithB(req);\n}",
+   "answer": "Open/Closed ilkesi, Strategy kalıbı",
+   "wrong": [
+    {
+     "t": "Liskov ilkesi, Singleton kalıbı",
+     "why": "Singleton örnek sayısını sınırlar, davranış çeşitliliğini çözmez."
+    },
+    {
+     "t": "Interface Segregation ilkesi, Observer kalıbı",
+     "why": "Observer olay duyurmak içindir. Burada tek bir davranış seçiliyor."
+    },
+    {
+     "t": "Dependency Inversion ilkesi, Builder kalıbı",
+     "why": "Builder karmaşık nesne kurar, çalışma anında banka seçmez."
+    }
+   ],
+   "explain": "Her banka IPaymentProvider uygulayan ayrı bir sınıf olur. Yeni banka eklemek yeni sınıf eklemektir; çalışan ve test edilmiş koda dokunulmaz.",
+   "mentor": "Kendi Sanal POS entegrasyonlarını bu soruya bağla. Bir de denge kur: iki sabit seçenek için switch daha okunaklıdır, kalıp değişim beklentisi varsa kazandırır. YAGNI ilanlarda açıkça geçiyor."
+  },
+  {
+   "id": "arc-lsp",
+   "topic": "architecture",
+   "kind": "choice",
+   "q": "Hangisi Liskov Substitution ilkesini bozar?",
+   "answer": "Alt sınıfın Refund() içinde NotSupportedException fırlatması",
+   "wrong": [
+    {
+     "t": "Alt sınıfın fazladan yeni bir metot eklemesi",
+     "why": "Üst sınıfı kullanan kod bundan etkilenmez, yerine geçebilirlik korunur."
+    },
+    {
+     "t": "Bir sınıfın iki interface uygulaması",
+     "why": "Bu serbesttir, hatta küçük interface'ler önerilir."
+    },
+    {
+     "t": "Alt sınıfın aynı sonucu daha hızlı hesaplaması",
+     "why": "Söz verilen davranış aynıysa hız farkı sorun değildir."
+    }
+   ],
+   "explain": "Üst tipi bekleyen kod, alt tiple çalışınca şaşırmamalıdır. Refund sözü veren tipin yerine sözü tutmayan biri geçerse her çağıran ayrıca kontrol yazmak zorunda kalır.",
+   "mentor": "Çözüm çoğu zaman interface'i bölmektir: iade yapabilenler ayrıca IRefundable uygular. Gördüğün gibi LSP ihlali çoğu zaman Interface Segregation ile düzelir."
+  },
+  {
+   "id": "arc-cqrs",
+   "topic": "architecture",
+   "kind": "choice",
+   "q": "CQRS'in zorunlu parçası hangisidir?",
+   "answer": "Okuma ve yazma modellerinin ayrılması",
+   "wrong": [
+    {
+     "t": "İki ayrı veritabanı kullanılması",
+     "why": "Mümkündür ama şart değildir. Aynı veritabanıyla da CQRS yapılır."
+    },
+    {
+     "t": "Event Sourcing uygulanması",
+     "why": "Sık birlikte anılırlar ama bağımsızdırlar."
+    },
+    {
+     "t": "MediatR kütüphanesinin kullanılması",
+     "why": "MediatR bir araçtır. Düz sınıflarla da CQRS yazılır."
+    }
+   ],
+   "explain": "Yazma tarafı iş kurallarını korur, okuma tarafı ekranın istediği şekli hızlıca verir. İkisini tek modele sığdırmak ikisini de zorlaştırır.",
+   "mentor": "Kıdemli cevap ne zaman kullanmayacağını da içerir: basit CRUD ekranında CQRS yalnızca dosya sayısını artırır."
+  },
+  {
+   "id": "arc-ddd",
+   "topic": "architecture",
+   "kind": "choice",
+   "q": "DDD'de Aggregate Root'un görevi nedir?",
+   "answer": "Kümesindeki kuralları korumak ve dışarıya tek giriş olmak",
+   "wrong": [
+    {
+     "t": "Tüm veritabanı tablolarının ortak temel sınıfı olmak",
+     "why": "Bu teknik bir base entity'dir. Aggregate Root iş kuralı sınırıdır."
+    },
+    {
+     "t": "Servisler arası mesajları yönlendirmek",
+     "why": "Bu message broker'ın işidir."
+    },
+    {
+     "t": "Tüm repository'leri tek sınıfta toplamak",
+     "why": "Tersi doğrudur: genelde her aggregate root'un bir repository'si olur."
+    }
+   ],
+   "explain": "Sipariş ile satırlarını düşün: satır doğrudan değil Order.AddLine() ile eklenir. Böylece \"toplam limit aşılamaz\" kuralı tek kapıdan geçer ve atlanamaz.",
+   "mentor": "İki pratik kural: aggregate'i küçük tut ve bir transaction'da tek aggregate değiştir. Başka aggregate'e nesneyle değil Id ile bağlan."
+  },
+  {
+   "id": "arc-mock",
+   "topic": "architecture",
+   "kind": "choice",
+   "q": "İndirim hesaplayan saf bir fonksiyonu nasıl test etmek en değerlidir?",
+   "answer": "Gerçek girdiler verip çıktıyı doğrulamak",
+   "wrong": [
+    {
+     "t": "İçindeki her private metodu ayrı ayrı test etmek",
+     "why": "Test iç yapıya bağlanır; davranış aynıyken bile refactoring testi kırar."
+    },
+    {
+     "t": "Fonksiyonu mock'layıp çağrıldığını doğrulamak",
+     "why": "Mock'lanan şeyin kendisi test edilmez. Hesap yanlış olsa da test geçer."
+    },
+    {
+     "t": "Yalnızca uçtan uca arayüz testiyle kapsamak",
+     "why": "Yavaştır ve hata çıktığında yerini göstermez."
+    }
+   ],
+   "explain": "İyi test davranışı doğrular, uygulamayı değil. Mock, senin denetiminde olmayan sınırlar içindir: banka API'si, saat, e-posta.",
+   "mentor": "İsimlendirme de puan kazandırır: Indirim_SepetBosken_SifirDoner gibi durum ve beklentiyi söyleyen bir ad, testin belgesi olur."
+  },
+  {
+   "id": "arc-recall-legacy",
+   "topic": "architecture",
+   "kind": "recall",
+   "q": "Testi olmayan 10 yıllık bir uygulamayı modernleştireceksin. Yaklaşımını anlat.",
+   "points": [
+    "Baştan yazmam, çalışan sistemi parça parça değiştiririm (Strangler Fig)",
+    "Önce mevcut davranışı sabitleyen karakterizasyon testleri yazarım",
+    "En çok değişen ya da en çok sorun çıkaran parçadan başlarım",
+    "Her adımı küçük tutar, izler ve geri alınabilir yaparım"
+   ],
+   "explain": "Büyük yeniden yazımlar uzar, bu sırada eski sistem de değişmeye devam eder. Parça parça geçiş her adımda değer üretir ve riski böler.",
+   "mentor": "Bu sorunun cevabı senin geçmişinde var: aynı şirkette uzun süre bir sistemi yaşatmak tam olarak budur. Bir gerçek örnek hazırla: neydi, ne yaptın, sayıyla ne değişti?"
+  }
+ ]
+}

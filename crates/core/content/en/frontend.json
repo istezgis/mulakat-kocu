@@ -1,0 +1,140 @@
+{
+ "topic": {
+  "id": "frontend",
+  "name": "React, TypeScript and Angular"
+ },
+ "questions": [
+  {
+   "id": "fe-stale",
+   "topic": "frontend",
+   "kind": "choice",
+   "q": "By how much does the counter grow with one click?",
+   "code": "function add3() {\n  setCount(count + 1);\n  setCount(count + 1);\n  setCount(count + 1);\n}",
+   "answer": "1",
+   "wrong": [
+    {
+     "t": "3",
+     "why": "For 3 you would have to write setCount(c => c + 1)."
+    },
+    {
+     "t": "0",
+     "why": "The update is applied once, so the counter does move."
+    },
+    {
+     "t": "It loops forever",
+     "why": "That would happen if setCount were called directly during render."
+    }
+   ],
+   "explain": "count is a snapshot of that render and doesn't change inside the function. All three lines write the same value, say 0 + 1. The function form receives the latest queued value.",
+   "mentor": "The rule: if the new value depends on the old one, use the function form. setCount doesn't change things immediately, it leaves a note: \"make it this at the next render\"."
+  },
+  {
+   "id": "fe-effect",
+   "topic": "frontend",
+   "kind": "choice",
+   "q": "What is wrong in this component?",
+   "code": "const [full, setFull] = useState('');\nuseEffect(() => {\n  setFull(first + ' ' + last);\n}, [first, last]);",
+   "answer": "It uses needless state and an effect for a derived value",
+   "wrong": [
+    {
+     "t": "The dependency array is incomplete",
+     "why": "Both values used are in the array, nothing is missing."
+    },
+    {
+     "t": "State can't be updated inside useEffect",
+     "why": "It can. Here it is just unnecessary."
+    },
+    {
+     "t": "It causes an infinite loop",
+     "why": "full isn't a dependency, so no loop occurs."
+    }
+   ],
+   "explain": "const full = first + ' ' + last; is enough. The effect version renders twice, first with the old value and then with the new. Effects are for syncing with the outside world: subscriptions, timers, network.",
+   "mentor": "The golden code review question: \"Can I compute this from what I already have?\" If yes, it isn't state."
+  },
+  {
+   "id": "fe-key",
+   "topic": "frontend",
+   "kind": "choice",
+   "q": "What can go wrong when the index is used as key in a list with deletable rows?",
+   "answer": "Row state can end up on the wrong row",
+   "wrong": [
+    {
+     "t": "The app won't compile",
+     "why": "It compiles and runs, which is why the bug is noticed late."
+    },
+    {
+     "t": "The list is drawn in reverse each time",
+     "why": "The order is that of the array, key doesn't change it."
+    },
+    {
+     "t": "Rows never update",
+     "why": "They do, but React mixes up which is which."
+    }
+   ],
+   "explain": "Delete the first row and the second one takes over its index. React sees the same key, assumes it is the same component, and leaves the typed text there. Use a stable id.",
+   "mentor": "Changing a key on purpose is a technique too: <Form key={userId} /> rebuilds the form from scratch when the user changes."
+  },
+  {
+   "id": "fe-unknown",
+   "topic": "frontend",
+   "kind": "choice",
+   "q": "What does using unknown instead of any give you for data from an external API?",
+   "answer": "It forces you to check the type before using it",
+   "wrong": [
+    {
+     "t": "It validates the data automatically at run time",
+     "why": "TypeScript types disappear after compilation. For run time you need a tool such as zod."
+    },
+    {
+     "t": "It makes the code run faster",
+     "why": "Types don't speed up the generated JavaScript."
+    },
+    {
+     "t": "Nothing, the two are synonyms",
+     "why": "any switches checking off, unknown keeps it on."
+    }
+   ],
+   "explain": "any says \"stay out of it\" and carries the bug to production. unknown says \"prove it first\": you can't access a property until you narrow it with typeof or a validation schema.",
+   "mentor": "Think of the C# equivalents: any is like dynamic, unknown is like an object you can't use without a cast."
+  },
+  {
+   "id": "fe-angular",
+   "topic": "frontend",
+   "kind": "choice",
+   "q": "You know React and are joining an Angular team. Which mapping is right?",
+   "answer": "Angular's signal is close to React's useState",
+   "wrong": [
+    {
+     "t": "Angular's service corresponds to React's JSX",
+     "why": "A service holds business logic and shared state. JSX corresponds to the template."
+    },
+    {
+     "t": "Angular's template corresponds to React's useEffect",
+     "why": "A template defines the view. The function close to useEffect is effect()."
+    },
+    {
+     "t": "Angular's DI corresponds to React's key prop",
+     "why": "DI provides objects; the closest thing in React is Context."
+    }
+   ],
+   "explain": "signal() holds a value and its readers update when it changes. computed() resembles useMemo but finds its dependencies by itself.",
+   "mentor": "Good news for you: Angular's constructor injection and services are much closer to ASP.NET Core than React is. Build the bridge in the interview: \"I already use DI every day.\""
+  },
+  {
+   "id": "fe-recall-slow",
+   "topic": "frontend",
+   "kind": "recall",
+   "q": "A React table with 10,000 rows lags while typing. How do you find and fix it?",
+   "points": [
+    "Measure what renders and why with the React DevTools Profiler",
+    "Draw only the visible rows (virtualization)",
+    "Separate the search box state from the table, or use useDeferredValue",
+    "Add memo if needed, but measure first",
+    "Consider moving filtering and paging to the server"
+   ],
+   "explain": "Usually React isn't slow; 10,000 rows are redrawn on every keystroke. The biggest win comes from not doing the work, not from doing it faster.",
+   "mentor": "React Compiler automates most memo usage, but it doesn't fix having too many DOM nodes. Making that distinction shows you understand the tool."
+  }
+ ]
+}

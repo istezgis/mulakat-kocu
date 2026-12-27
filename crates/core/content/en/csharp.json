@@ -1,0 +1,130 @@
+{
+ "topic": {
+  "id": "csharp",
+  "name": "C# and the .NET runtime"
+ },
+ "questions": [
+  {
+   "id": "cs-async-block",
+   "topic": "csharp",
+   "kind": "choice",
+   "q": "Why is this line dangerous in a busy ASP.NET Core API?",
+   "code": "var user = _client.GetUserAsync(id).Result;",
+   "answer": "It blocks a thread and can exhaust the thread pool",
+   "wrong": [
+    {
+     "t": "It runs the method twice and creates duplicate records",
+     "why": ".Result doesn't restart the task, it only waits for it to finish."
+    },
+    {
+     "t": "It always turns the returned object into null",
+     "why": "The result is correct. The problem is the thread it holds while waiting."
+    },
+    {
+     "t": "It switches off the garbage collector",
+     "why": "The GC keeps running. The resource that runs out is threads, not memory."
+    }
+   ],
+   "explain": "await returns the thread to the pool while it waits. .Result holds on to it until the I/O completes. Under load there are no free threads left and requests queue up while the CPU sits idle. This is called thread pool starvation.",
+   "mentor": "Make this distinction in the interview: ASP.NET Core has no SynchronizationContext, so you won't see the classic deadlock, but you will see starvation. Old ASP.NET and WinForms can deadlock too. Candidates who know the difference stand out."
+  },
+  {
+   "id": "cs-linq-deferred",
+   "topic": "csharp",
+   "kind": "choice",
+   "q": "What does this code print?",
+   "code": "var list = new List<int> { 1, 2, 3 };\nvar big = list.Where(x => x > 1);\nlist.Add(4);\nConsole.WriteLine(big.Count());",
+   "answer": "3",
+   "wrong": [
+    {
+     "t": "2",
+     "why": "It would be 2 if Where ran on the line where it is written. A LINQ query runs only when it is consumed."
+    },
+    {
+     "t": "4",
+     "why": "1 fails the x > 1 condition, so three of the four items are counted."
+    },
+    {
+     "t": "It throws InvalidOperationException",
+     "why": "That happens when a list changes during a foreach. Here enumeration starts after Add."
+    }
+   ],
+   "explain": "Where returns a recipe, not a result. The recipe runs when Count() is called, and by then the list also contains 4. This is deferred execution.",
+   "mentor": "Enumerate the same query twice and the work is done twice; with EF Core behind it, that means two database trips. If you need the result more than once, pin it with ToList()."
+  },
+  {
+   "id": "cs-struct",
+   "topic": "csharp",
+   "kind": "choice",
+   "q": "When does choosing a struct over a class make sense?",
+   "answer": "For a small, immutable value with no identity, such as Money",
+   "wrong": [
+    {
+     "t": "For a large object with many fields that is passed around often",
+     "why": "A struct is copied each time it is passed. A big one can be slower than a class."
+    },
+    {
+     "t": "For a base type that others will inherit from",
+     "why": "A struct can't inherit from another struct or class, it can only implement interfaces."
+    },
+    {
+     "t": "When several services must update the same instance",
+     "why": "Structs are copied, so each service would change its own copy."
+    }
+   ],
+   "explain": "A struct is a value type: it is copied on assignment and often needs no separate heap object, which eases GC pressure for small values. A readonly record struct is a good starting point.",
+   "mentor": "\"Structs live on the stack\" is an interview trap. A struct that is a field of a class lives on the heap with that object. The accurate version: a struct lives wherever its container lives."
+  },
+  {
+   "id": "cs-dispose",
+   "topic": "csharp",
+   "kind": "choice",
+   "q": "We have a GC, so why do we need IDisposable?",
+   "answer": "To release resources like connections and files right away",
+   "wrong": [
+    {
+     "t": "To free the object's memory immediately",
+     "why": "Dispose doesn't free memory, the GC still does. Dispose releases the external resource."
+    },
+    {
+     "t": "To stop the GC from ever collecting the object",
+     "why": "The opposite: a well-written Dispose calls GC.SuppressFinalize, which makes collection cheaper."
+    },
+    {
+     "t": "To make the object thread-safe",
+     "why": "Dispose has nothing to do with concurrency. Use lock or SemaphoreSlim for that."
+    }
+   ],
+   "explain": "The GC only knows about managed memory, and you can't predict when it runs. Scarce resources such as database connections can't wait that long. A using block calls Dispose even when an exception is thrown.",
+   "mentor": "A nice exception: creating and disposing HttpClient per request exhausts sockets. Use IHttpClientFactory. Knowing when \"IDisposable means using\" doesn't hold is a sign of seniority."
+  },
+  {
+   "id": "cs-gc-gen",
+   "topic": "csharp",
+   "kind": "order",
+   "q": "Order the GC journey of a small object that lives for a long time.",
+   "steps": [
+    "The object is created in Gen 0",
+    "It survives a Gen 0 collection and moves to Gen 1",
+    "It survives a Gen 1 collection and moves to Gen 2",
+    "Once unreferenced, it is removed by a Gen 2 collection"
+   ],
+   "explain": "The GC assumes most objects die young. So it collects Gen 0 often and cheaply, and Gen 2 rarely and at a higher cost.",
+   "mentor": "The worst object is one that dies in middle age: it reaches Gen 2, then becomes garbage. Objects of 85,000 bytes or more go straight to the Large Object Heap, which is why ArrayPool<T> is used for large buffers."
+  },
+  {
+   "id": "cs-recall-async",
+   "topic": "csharp",
+   "kind": "recall",
+   "q": "The interviewer asks: \"How does async/await work under the hood?\" Explain it in one minute.",
+   "points": [
+    "The compiler turns the method into a state machine",
+    "If the work isn't done at an await, the method returns to its caller and the thread is freed",
+    "When the work completes, the method resumes where it left off, possibly on another thread",
+    "No thread waits during I/O; async does not speed up CPU work by itself"
+   ],
+   "explain": "async doesn't make code faster, it makes it scale. One request takes the same time, but the same number of threads serves far more requests.",
+   "mentor": "The waiter analogy works: a good waiter hands the order to the kitchen and serves another table instead of standing at the kitchen door. .Result is the waiter standing at the door."
+  }
+ ]
+}

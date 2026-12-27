@@ -1,0 +1,4 @@
+[package]
+name = "coach-app"
+version.workspace = true
+edition.workspace = true

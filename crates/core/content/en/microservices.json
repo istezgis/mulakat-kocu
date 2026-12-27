@@ -1,0 +1,131 @@
+{
+ "topic": {
+  "id": "microservices",
+  "name": "Microservices and messaging"
+ },
+ "questions": [
+  {
+   "id": "ms-outbox",
+   "topic": "microservices",
+   "kind": "choice",
+   "q": "The order was saved, but the app crashed before the message reached RabbitMQ. Which pattern solves this?",
+   "answer": "Transactional Outbox",
+   "wrong": [
+    {
+     "t": "Circuit Breaker",
+     "why": "It stops you from hammering a broken service, it doesn't bring back a lost message."
+    },
+    {
+     "t": "API Gateway",
+     "why": "It routes external requests, it doesn't keep the database and the messages consistent."
+    },
+    {
+     "t": "Sidecar",
+     "why": "It puts a helper process next to the service, it doesn't fix this inconsistency."
+    }
+   ],
+   "explain": "The message is written to an outbox table in the same transaction as the order. A separate process reads the table and publishes it. Either both exist or neither does.",
+   "mentor": "Offer the follow-up yourself: if the publisher crashes right after sending, the message goes out twice. So the outbox delivers \"at least once\" and the consumer has to be idempotent."
+  },
+  {
+   "id": "ms-kafka-rabbit",
+   "topic": "microservices",
+   "kind": "choice",
+   "q": "A new service must replay last week's events from the start. Which choice supports this naturally?",
+   "answer": "Kafka, because messages aren't deleted once read",
+   "wrong": [
+    {
+     "t": "A RabbitMQ classic queue, because it keeps messages forever",
+     "why": "A classic queue deletes acknowledged messages, so you can't read back."
+    },
+    {
+     "t": "Redis Pub/Sub, because it is in memory",
+     "why": "A subscriber that isn't listening misses the message, and no history is kept."
+    },
+    {
+     "t": "HTTP webhooks, because they are simple",
+     "why": "Webhooks are instant. To replay, you would have to store the history yourself."
+    }
+   ],
+   "explain": "Kafka works like a log: messages stay for the retention period and each consumer group keeps its own position (offset). A new group can start from the beginning.",
+   "mentor": "The one-line distinction: RabbitMQ distributes work, Kafka keeps event history. Know the nuance too: RabbitMQ Streams can replay, so the line is less sharp than it used to be."
+  },
+  {
+   "id": "ms-order",
+   "topic": "microservices",
+   "kind": "choice",
+   "q": "How do you make sure events of the same order are processed in sequence in Kafka?",
+   "answer": "Use the order number as the message key",
+   "wrong": [
+    {
+     "t": "Increase the number of partitions",
+     "why": "That adds parallelism. Without a key, one order's events are spread over partitions."
+    },
+    {
+     "t": "Put each consumer in its own consumer group",
+     "why": "Then every group gets all messages: duplicates, not ordering."
+    },
+    {
+     "t": "Add a timestamp to the messages",
+     "why": "It shows the order but doesn't make the consumer receive them that way."
+    }
+   ],
+   "explain": "Kafka guarantees order only within a partition. The same key goes to the same partition, and one consumer in the group reads that partition.",
+   "mentor": "The trap follow-up: what if you add partitions later? Keys map to different partitions, so order can break around the switch. That is why the count is chosen with headroom from the start."
+  },
+  {
+   "id": "ms-saga",
+   "topic": "microservices",
+   "kind": "order",
+   "q": "In an orchestrated order, the shipping step failed. Put the events in order.",
+   "steps": [
+    "The orchestrator creates the order",
+    "Stock is reserved",
+    "Payment is taken",
+    "Creating the shipment fails",
+    "The payment is refunded",
+    "The reserved stock is released",
+    "The order is marked as cancelled"
+   ],
+   "explain": "Services share no common transaction. A saga defines a compensating action for each step and, on failure, runs them in reverse.",
+   "mentor": "Compensation isn't a rollback: a refunded payment is visible on the customer's statement. Saying this shows you have built sagas for real. Compensations must be idempotent too."
+  },
+  {
+   "id": "ms-dlq",
+   "topic": "microservices",
+   "kind": "choice",
+   "q": "A malformed message fails every time and keeps returning to the queue. What should you do?",
+   "answer": "Move it to a dead letter queue after a limited number of tries",
+   "wrong": [
+    {
+     "t": "Acknowledge the message before processing it",
+     "why": "The loop ends, but a temporary failure would make you lose good messages too."
+    },
+    {
+     "t": "Add more consumers",
+     "why": "The same bad message just keeps more consumers busy."
+    },
+    {
+     "t": "Extend the queue's retention",
+     "why": "That only keeps the bad message around for longer."
+    }
+   ],
+   "explain": "This is a poison message. After a few tries it is set aside, so the flow continues and the message waits safely for inspection.",
+   "mentor": "A DLQ isn't a bin. If nobody watches it, lost orders pile up there. Add: \"an alert fires when a message lands in the DLQ.\""
+  },
+  {
+   "id": "ms-recall-split",
+   "topic": "microservices",
+   "kind": "recall",
+   "q": "A manager asks, \"Should we split our monolith into microservices?\" What do you say?",
+   "points": [
+    "I first ask which problem we want to solve: release speed, scale or team dependencies",
+    "Microservices bring network failures, distributed data and monitoring costs",
+    "A modular monolith is a middle way: first make the boundaries clear in code",
+    "If we split, we start along a business boundary with a single service"
+   ],
+   "explain": "Microservices are as much an organizational decision as a technical one. Splitting while boundaries are unclear yields a distributed monolith: the worst of both worlds.",
+   "mentor": "For senior roles this measures judgement, not knowledge. Say \"it depends\", but don't stop there: list what it depends on."
+  }
+ ]
+}

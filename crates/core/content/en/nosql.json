@@ -1,0 +1,139 @@
+{
+ "topic": {
+  "id": "nosql",
+  "name": "Redis, MongoDB and Elasticsearch"
+ },
+ "questions": [
+  {
+   "id": "no-stampede",
+   "topic": "nosql",
+   "kind": "choice",
+   "q": "A heavily read cache key expired and thousands of requests hit the database at once. What is this called and what prevents it?",
+   "answer": "Cache stampede; let a single request refresh the value",
+   "wrong": [
+    {
+     "t": "Cache penetration; extend the expiry",
+     "why": "Penetration is repeated lookups of keys that never exist. The fix is to cache the empty result too."
+    },
+    {
+     "t": "Split brain; add a replica",
+     "why": "Split brain is two leaders forming in a cluster. It has nothing to do with expiry."
+    },
+    {
+     "t": "Eviction; add memory",
+     "why": "Eviction drops keys when memory is full. Here the key expired."
+    }
+   ],
+   "explain": "One request takes a lock and refreshes the value while the others wait or briefly use the old one. Adding random jitter to expiry times also stops many keys from expiring together.",
+   "mentor": ".NET has an answer ready: HybridCache makes sure that only one caller per key goes to the data source, within each app instance."
+  },
+  {
+   "id": "no-aside",
+   "topic": "nosql",
+   "kind": "choice",
+   "q": "You use cache-aside and are updating a product. Which approach is safest?",
+   "answer": "Update the database, then delete the cache key",
+   "wrong": [
+    {
+     "t": "Update the cache first, then the database",
+     "why": "If the database write fails, the cache shows a value that never existed."
+    },
+    {
+     "t": "Delete the key, then update the database",
+     "why": "A read in between puts the old value back in the cache and leaves it there."
+    },
+    {
+     "t": "Update only the database and wait for expiry",
+     "why": "The old price stays visible until then. Acceptable for some data, but not the safe option."
+    }
+   ],
+   "explain": "Deleting is safer than updating: with two concurrent updates, an old value can't overwrite a newer one. The next read loads the fresh value itself.",
+   "mentor": "This isn't perfect either, a tiny race window remains. So always set a TTL as well. \"Here is the flaw, and here is the safety net\" is a senior answer."
+  },
+  {
+   "id": "no-embed",
+   "topic": "nosql",
+   "kind": "choice",
+   "q": "In MongoDB, when is it right to embed order lines inside the order document?",
+   "answer": "When they are read together and their number is limited",
+   "wrong": [
+    {
+     "t": "When the number of lines can grow without limit",
+     "why": "A document can be at most 16 MB. Unbounded lists belong in their own collection."
+    },
+    {
+     "t": "When lines are mostly queried without the order",
+     "why": "Then every query drags order data along, and a reference fits better."
+    },
+    {
+     "t": "Always, because MongoDB has no joins",
+     "why": "It has $lookup. The decision depends on how the data is accessed."
+    }
+   ],
+   "explain": "In a relational model you design around the data, in a document model around the queries. When data read together lives together, one read is enough and updating one document is atomic.",
+   "mentor": "The short rule: \"What is accessed together is stored together.\" Copying the product's price at that moment into the order line is a deliberate choice, not a mistake: the invoice must not change when the price does."
+  },
+  {
+   "id": "no-elastic",
+   "topic": "nosql",
+   "kind": "choice",
+   "q": "In Elasticsearch one field is \"text\" and another is \"keyword\". What is the difference?",
+   "answer": "text is analyzed and searched, keyword is matched as a whole",
+   "wrong": [
+    {
+     "t": "text is for short content, keyword for long",
+     "why": "Length has nothing to do with it, and long content is usually text."
+    },
+    {
+     "t": "text is on disk, keyword is in memory",
+     "why": "Both live in the index on disk."
+    },
+    {
+     "t": "text supports Turkish, keyword doesn't",
+     "why": "Language support comes from the analyzer. keyword isn't analyzed at all."
+    }
+   ],
+   "explain": "A text field is split into words by an analyzer and searched in the inverted index. keyword is for filtering, sorting and grouping: status codes, emails, categories.",
+   "mentor": "A Turkish trap: the letters \"İ\" and \"I\". Default lowercasing gets \"IĞDIR\" wrong. Mentioning the turkish analyzer makes you sound like someone who has really built search."
+  },
+  {
+   "id": "no-redis-lock",
+   "topic": "nosql",
+   "kind": "choice",
+   "q": "When taking a distributed lock in Redis, why is an expiry (PX) given along with NX?",
+   "code": "SET lock:order:42 <random-value> NX PX 30000",
+   "answer": "So the lock doesn't stay forever if its owner crashes",
+   "wrong": [
+    {
+     "t": "So the lock is acquired faster",
+     "why": "An expiry doesn't change the speed."
+    },
+    {
+     "t": "So several clients can hold the lock at once",
+     "why": "The opposite: NX makes sure only one gets it."
+    },
+    {
+     "t": "So the value is written to disk",
+     "why": "Persistence is configured with RDB and AOF, not with this command."
+    }
+   ],
+   "explain": "NX means \"set only if absent\". The random value identifies the owner, so a client whose lock has expired can't delete one that now belongs to someone else.",
+   "mentor": "The deeper question: what if the work takes longer than 30 seconds? Two clients may believe they own the lock. For critical work such as money, don't rely on a Redis lock alone; add a unique constraint or version check in the database."
+  },
+  {
+   "id": "no-recall-choose",
+   "topic": "nosql",
+   "kind": "recall",
+   "q": "On an e-commerce site, what would you use SQL Server, Redis, MongoDB and Elasticsearch for? Say why.",
+   "points": [
+    "SQL Server: orders and payments, because they need transactions and constraints",
+    "Redis: carts, sessions and hot data, because it is in memory and fast",
+    "MongoDB: a product catalogue whose attributes vary by category, because the schema is flexible",
+    "Elasticsearch: product search and filtering; a copy, not the source of truth",
+    "Every new technology costs maintenance and syncing, so it isn't added without need"
+   ],
+   "explain": "The question isn't \"which is better\" but \"for which job\". The real data lives in one place and the others are copies fed from it.",
+   "mentor": "Finish with: \"On a small project I would start with SQL Server alone.\" Arguing for fewer technologies is as impressive as knowing all four."
+  }
+ ]
+}

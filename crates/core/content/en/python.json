@@ -1,0 +1,132 @@
+{
+ "topic": {
+  "id": "python",
+  "name": "Python for C# developers"
+ },
+ "questions": [
+  {
+   "id": "py-default",
+   "topic": "python",
+   "kind": "choice",
+   "q": "What does the second call print?",
+   "code": "def add(item, items=[]):\n    items.append(item)\n    return items\n\nadd(1)\nprint(add(2))",
+   "answer": "[1, 2]",
+   "wrong": [
+    {
+     "t": "[2]",
+     "why": "It would if a new list were created per call. The default value is created only once."
+    },
+    {
+     "t": "[1]",
+     "why": "The second call adds 2 as well."
+    },
+    {
+     "t": "TypeError",
+     "why": "The code is valid; the trap is precisely that it raises no error."
+    }
+   ],
+   "explain": "A default argument is evaluated once, when the function is defined, and all calls share the same list. The right way is items=None and then if items is None: items = [] inside.",
+   "mentor": "In C#, default values must be compile-time constants, so this trap doesn't exist there. Explaining the difference like this beats saying \"I don't know Python\"."
+  },
+  {
+   "id": "py-gil",
+   "topic": "python",
+   "kind": "choice",
+   "q": "In standard CPython you split a heavy calculation over 4 threads but it didn't get faster. Why?",
+   "answer": "The GIL lets only one thread run Python code at a time",
+   "wrong": [
+    {
+     "t": "Python doesn't support threads",
+     "why": "It does, and they help while waiting for network or files."
+    },
+    {
+     "t": "Threads can't share memory",
+     "why": "They can. Processes are the ones with separate memory."
+    },
+    {
+     "t": "Because asyncio is off",
+     "why": "asyncio also runs on one thread and doesn't speed up CPU work."
+    }
+   ],
+   "explain": "The GIL is released while waiting for I/O, so threads help with network work. For CPU work use multiprocessing, or libraries like NumPy that compute in C.",
+   "mentor": "Current knowledge earns points: GIL-free (free-threaded) CPython arrived as experimental in 3.13 and is officially supported in 3.14, but isn't the default."
+  },
+  {
+   "id": "py-comp",
+   "topic": "python",
+   "kind": "choice",
+   "q": "Which is the Python equivalent of this C# line?",
+   "code": "users.Where(u => u.Active).Select(u => u.Name).ToList();",
+   "answer": "[u.name for u in users if u.active]",
+   "wrong": [
+    {
+     "t": "[u.active for u in users if u.name]",
+     "why": "Reversed: the selected value goes first and the condition last."
+    },
+    {
+     "t": "(u.name for u in users if u.active)",
+     "why": "Parentheses create a generator. That is like an IEnumerable not yet consumed, not ToList()."
+    },
+    {
+     "t": "{u.name for u in users if u.active}",
+     "why": "Braces create a set: duplicates are dropped and order isn't guaranteed."
+    }
+   ],
+   "explain": "This is a list comprehension. The front is Select and the if part is Where. The type of bracket decides the type of the result.",
+   "mentor": "A map to memorize: LINQ → comprehension, yield return → generator, using → with, IEnumerable → iterable. These four let you read half of all Python code."
+  },
+  {
+   "id": "py-pydantic",
+   "topic": "python",
+   "kind": "choice",
+   "q": "What does this class give you in FastAPI?",
+   "code": "class Order(BaseModel):\n    id: int\n    amount: Decimal",
+   "answer": "It validates and converts incoming data at run time",
+   "wrong": [
+    {
+     "t": "It creates a table in the database",
+     "why": "That is an ORM's job, such as SQLAlchemy. Pydantic only validates data."
+    },
+    {
+     "t": "It compiles the code to make it faster",
+     "why": "Defining a class doesn't compile your code."
+    },
+    {
+     "t": "It only hints to the editor and does nothing at run time",
+     "why": "True for plain type hints. BaseModel reads and enforces them."
+    }
+   ],
+   "explain": "Python doesn't check type hints itself. Pydantic reads them and validates the incoming JSON; FastAPI returns 422 for a request that doesn't fit.",
+   "mentor": "The ASP.NET Core counterpart is model binding with DataAnnotations. In LLM work it also defines structured output schemas, which is why AI job ads mention it so often."
+  },
+  {
+   "id": "py-venv",
+   "topic": "python",
+   "kind": "order",
+   "q": "Order the steps to set up a new Python project cleanly.",
+   "steps": [
+    "Create the project folder",
+    "Create a virtual environment: python -m venv .venv",
+    "Activate it: source .venv/bin/activate",
+    "Install dependencies: pip install -r requirements.txt",
+    "Run the application"
+   ],
+   "explain": "A virtual environment keeps packages local to the project. NuGet already works per project, so .NET needs no such step. Install without activating and packages go to the system Python.",
+   "mentor": "Many current teams do all of this with uv: uv sync and uv run. Mentioning both in an interview shows you know the basics and the current tool."
+  },
+  {
+   "id": "py-recall-honest",
+   "topic": "python",
+   "kind": "recall",
+   "q": "The ad asks for Python and you haven't used it at work. How do you answer \"What is your Python experience?\"",
+   "points": [
+    "I start honestly: my production language is C#, I haven't used Python at work",
+    "I say what carries over: async, OOP, API design, testing",
+    "I give concrete proof: a small project or script I made",
+    "I offer a short learning plan: what I would deliver in the first month"
+   ],
+   "explain": "Exaggerated experience comes out at the first technical question and damages trust in everything else. An honest answer backed by proof shows learning speed, not a gap.",
+   "mentor": "Create the proof this week: write a small FastAPI service with one endpoint that calls an LLM and put it on GitHub. \"I built this, here is the link\" beats ten minutes of explanation."
+  }
+ ]
+}

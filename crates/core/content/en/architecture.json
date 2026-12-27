@@ -1,0 +1,138 @@
+{
+ "topic": {
+  "id": "architecture",
+  "name": "SOLID, design patterns and testing"
+ },
+ "questions": [
+  {
+   "id": "arc-ocp",
+   "topic": "architecture",
+   "kind": "choice",
+   "q": "A new case is added to this switch for every new bank. Which principle and pattern fit?",
+   "code": "switch (bank) {\n  case \"A\": return PayWithA(req);\n  case \"B\": return PayWithB(req);\n}",
+   "answer": "Open/Closed principle, Strategy pattern",
+   "wrong": [
+    {
+     "t": "Liskov principle, Singleton pattern",
+     "why": "Singleton limits the number of instances, it doesn't handle varying behaviour."
+    },
+    {
+     "t": "Interface Segregation principle, Observer pattern",
+     "why": "Observer announces events. Here a single behaviour is being selected."
+    },
+    {
+     "t": "Dependency Inversion principle, Builder pattern",
+     "why": "Builder constructs complex objects, it doesn't pick a bank at run time."
+    }
+   ],
+   "explain": "Each bank becomes a class that implements IPaymentProvider. Adding a bank means adding a class; working, tested code stays untouched.",
+   "mentor": "Tie this to your own payment gateway integrations. Add some balance: for two fixed options a switch is easier to read, and patterns pay off when change is expected. Job ads mention YAGNI by name."
+  },
+  {
+   "id": "arc-lsp",
+   "topic": "architecture",
+   "kind": "choice",
+   "q": "Which of these breaks the Liskov Substitution principle?",
+   "answer": "A subclass whose Refund() throws NotSupportedException",
+   "wrong": [
+    {
+     "t": "A subclass that adds an extra method",
+     "why": "Code using the base class isn't affected, so it can still be substituted."
+    },
+    {
+     "t": "A class that implements two interfaces",
+     "why": "That is fine, and small interfaces are encouraged."
+    },
+    {
+     "t": "A subclass that computes the same result faster",
+     "why": "If the promised behaviour is the same, speed isn't a problem."
+    }
+   ],
+   "explain": "Code that expects the base type must not be surprised by the subtype. If a type promises Refund and its replacement doesn't deliver, every caller has to add its own check.",
+   "mentor": "The fix is often to split the interface: only those that can refund implement IRefundable. So an LSP violation is often fixed by Interface Segregation."
+  },
+  {
+   "id": "arc-cqrs",
+   "topic": "architecture",
+   "kind": "choice",
+   "q": "Which part of CQRS is mandatory?",
+   "answer": "Separating the read model from the write model",
+   "wrong": [
+    {
+     "t": "Using two separate databases",
+     "why": "Possible, but not required. CQRS works with a single database."
+    },
+    {
+     "t": "Applying Event Sourcing",
+     "why": "They are often mentioned together but are independent."
+    },
+    {
+     "t": "Using the MediatR library",
+     "why": "MediatR is a tool. You can write CQRS with plain classes."
+    }
+   ],
+   "explain": "The write side protects business rules, the read side quickly returns the shape a screen needs. Squeezing both into one model makes both harder.",
+   "mentor": "A senior answer includes when not to use it: on a simple CRUD screen, CQRS only adds files."
+  },
+  {
+   "id": "arc-ddd",
+   "topic": "architecture",
+   "kind": "choice",
+   "q": "What is the job of an Aggregate Root in DDD?",
+   "answer": "Protect the rules of its cluster and be the only way in",
+   "wrong": [
+    {
+     "t": "Be the common base class of all database tables",
+     "why": "That is a technical base entity. An Aggregate Root is a business rule boundary."
+    },
+    {
+     "t": "Route messages between services",
+     "why": "That is the message broker's job."
+    },
+    {
+     "t": "Gather all repositories in one class",
+     "why": "The opposite: usually each aggregate root has its own repository."
+    }
+   ],
+   "explain": "Think of an order and its lines: a line is added with Order.AddLine(), not directly. The rule \"the total can't exceed the limit\" passes through one door and can't be skipped.",
+   "mentor": "Two practical rules: keep aggregates small and change one aggregate per transaction. Refer to other aggregates by Id, not by object."
+  },
+  {
+   "id": "arc-mock",
+   "topic": "architecture",
+   "kind": "choice",
+   "q": "What is the most valuable way to test a pure function that calculates a discount?",
+   "answer": "Give it real inputs and check the output",
+   "wrong": [
+    {
+     "t": "Test each of its private methods separately",
+     "why": "The test is tied to internals, so refactoring breaks it even when behaviour is unchanged."
+    },
+    {
+     "t": "Mock the function and verify it was called",
+     "why": "The mocked thing itself isn't tested. The test passes even if the maths is wrong."
+    },
+    {
+     "t": "Cover it only with end-to-end UI tests",
+     "why": "They are slow and don't show where the bug is."
+    }
+   ],
+   "explain": "A good test checks behaviour, not implementation. Mocks are for boundaries you don't control: a bank API, the clock, email.",
+   "mentor": "Naming earns points too: a name like Discount_WhenCartIsEmpty_ReturnsZero states the situation and the expectation, so the test doubles as documentation."
+  },
+  {
+   "id": "arc-recall-legacy",
+   "topic": "architecture",
+   "kind": "recall",
+   "q": "You will modernize a 10-year-old application that has no tests. Describe your approach.",
+   "points": [
+    "I don't rewrite it, I replace the running system piece by piece (Strangler Fig)",
+    "I first write characterization tests that pin down current behaviour",
+    "I start with the part that changes most or causes the most trouble",
+    "I keep each step small, monitored and reversible"
+   ],
+   "explain": "Big rewrites run late, and the old system keeps changing meanwhile. Moving in pieces delivers value at every step and splits the risk.",
+   "mentor": "Your own history answers this one: keeping a system alive at one company for years is exactly this. Prepare one real example: what was it, what did you do, and what changed in numbers?"
+  }
+ ]
+}

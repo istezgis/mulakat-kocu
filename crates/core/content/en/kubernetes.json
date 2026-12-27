@@ -1,0 +1,131 @@
+{
+ "topic": {
+  "id": "kubernetes",
+  "name": "Docker, Kubernetes and CI/CD"
+ },
+ "questions": [
+  {
+   "id": "k8s-probes",
+   "topic": "kubernetes",
+   "kind": "choice",
+   "q": "The database was unreachable for 2 minutes and every pod restarted at once. What is the most likely mistake?",
+   "answer": "The database check was put in the liveness probe",
+   "wrong": [
+    {
+     "t": "No readiness probe was defined",
+     "why": "Without readiness, traffic reaches pods that aren't ready, but pods don't restart."
+    },
+    {
+     "t": "There were too few replicas",
+     "why": "More replicas would all fail the same check and all restart."
+    },
+    {
+     "t": "The wrong Service type was chosen",
+     "why": "A Service routes traffic, it doesn't restart pods."
+    }
+   ],
+   "explain": "Liveness asks \"is the process stuck? Restart it.\" Readiness asks \"can it take traffic right now?\" Put an external dependency in liveness and a healthy app gets killed for someone else's fault.",
+   "mentor": "A way to remember: liveness is the pulse, readiness is \"are you available?\" In ASP.NET Core expose /health/live and /health/ready, and put dependencies only in the second."
+  },
+  {
+   "id": "k8s-requests",
+   "topic": "kubernetes",
+   "kind": "choice",
+   "q": "A pod is terminated with OOMKilled. What does that mean?",
+   "answer": "The container exceeded its memory limit",
+   "wrong": [
+    {
+     "t": "The container exceeded its CPU limit",
+     "why": "Exceeding a CPU limit doesn't kill the pod, it slows it down (throttling)."
+    },
+    {
+     "t": "The node ran out of disk",
+     "why": "Under disk pressure the pod is Evicted, and the reason shows DiskPressure."
+    },
+    {
+     "t": "The image couldn't be pulled",
+     "why": "Then you would see ImagePullBackOff and the container would never start."
+    }
+   ],
+   "explain": "A request is the share the scheduler reserves when placing the pod. A limit is the ceiling. Memory can't be taken back, so a process that exceeds it is killed, while CPU can be throttled.",
+   "mentor": ".NET sees the container limit and by default caps the GC heap at about 75 percent of it. If it still gets killed, look for a leak or memory outside the heap: mention dotnet-counters and dotnet-dump."
+  },
+  {
+   "id": "k8s-dockerfile",
+   "topic": "kubernetes",
+   "kind": "choice",
+   "q": "Why does this Dockerfile copy only the .csproj first and then restore?",
+   "code": "COPY *.csproj .\nRUN dotnet restore\nCOPY . .\nRUN dotnet publish -c Release -o /app",
+   "answer": "So the restore layer comes from cache when code changes",
+   "wrong": [
+    {
+     "t": "To make the final image smaller",
+     "why": "Multi-stage builds shrink the image, not the copy order."
+    },
+    {
+     "t": "To keep the source code hidden in the image",
+     "why": "The very next line copies all of the code."
+    },
+    {
+     "t": "Because restore doesn't work when code is present",
+     "why": "It does. It would just run again on every code change."
+    }
+   ],
+   "explain": "Docker stores each instruction as a layer. When one changes, all later ones are rebuilt. Put what rarely changes at the top and what often changes at the bottom, and builds get faster.",
+   "mentor": "A line to complete it: \"I build in the SDK image and copy the output to the small aspnet runtime image.\" The image shrinks and so does the attack surface."
+  },
+  {
+   "id": "k8s-rolling",
+   "topic": "kubernetes",
+   "kind": "order",
+   "q": "With maxSurge: 1 and maxUnavailable: 0, order the replacement of one pod in a rolling update.",
+   "steps": [
+    "An extra pod with the new version is created",
+    "The new pod's readiness probe succeeds",
+    "The new pod starts receiving traffic",
+    "SIGTERM is sent to the old pod",
+    "The old pod finishes its requests and exits"
+   ],
+   "explain": "maxUnavailable: 0 means \"capacity must never drop\", so the new pod has to be ready first. Without a readiness probe Kubernetes treats it as ready at once and this guarantee is worthless.",
+   "mentor": "New requests can still arrive for a moment after SIGTERM, because endpoint updates aren't instant. Zero-downtime releases need a short preStop wait together with a graceful shutdown."
+  },
+  {
+   "id": "k8s-secret",
+   "topic": "kubernetes",
+   "kind": "choice",
+   "q": "How is the value in a Kubernetes Secret protected by default?",
+   "answer": "It is only base64 encoded, which isn't encryption",
+   "wrong": [
+    {
+     "t": "It is encrypted with AES-256",
+     "why": "Encryption in etcd has to be turned on. In a cluster you set up yourself it is off by default."
+    },
+    {
+     "t": "It is hashed and can't be read back",
+     "why": "The pod must be able to read it back to use the password."
+    },
+    {
+     "t": "It exists only in the pod's memory",
+     "why": "Secrets are stored persistently in etcd."
+    }
+   ],
+   "explain": "Base64 is a notation anyone can decode. Real protection comes from narrowing access with RBAC, encrypting etcd, and an external vault such as HashiCorp Vault.",
+   "mentor": "Banks like to ask \"Would you commit a Secret as YAML to Git?\" The answer is no; use Sealed Secrets or External Secrets."
+  },
+  {
+   "id": "k8s-recall-cicd",
+   "topic": "kubernetes",
+   "kind": "recall",
+   "q": "Describe the CI/CD pipeline you would build for a .NET service, end to end.",
+   "points": [
+    "Pull requests run the build, unit tests and static analysis",
+    "The image is built once, tagged with the commit SHA and scanned",
+    "The same image moves to test and then production; only configuration changes",
+    "Production rollout is gradual and metrics are watched",
+    "On trouble, roll back to the previous image; database changes are backward compatible"
+   ],
+   "explain": "\"Build once, ship the same thing everywhere\" is the main idea. If you rebuild per environment, what you tested isn't what you release.",
+   "mentor": "You have an example at hand: the .github/workflows folder in this app's repository runs the tests and builds the Mac and Windows installers. Read it line by line and you can answer from your own project."
+  }
+ ]
+}

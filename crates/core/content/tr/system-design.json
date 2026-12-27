@@ -1,0 +1,130 @@
+{
+ "topic": {
+  "id": "system-design",
+  "name": "Sistem tasarımı ve izleme"
+ },
+ "questions": [
+  {
+   "id": "sd-first",
+   "topic": "system-design",
+   "kind": "order",
+   "q": "Bir sistem tasarımı mülakatında izlenecek sırayı diz.",
+   "steps": [
+    "İhtiyacı ve kapsamı sorularla netleştir",
+    "Yükü kabaca hesapla",
+    "API'yi ve veri modelini çiz",
+    "Üst düzey mimariyi çiz",
+    "Darboğazları ve hata durumlarını derinleştir"
+   ],
+   "explain": "Soru bilerek eksik verilir. Doğrudan kutu çizmeye başlamak, yanlış problemi çözme riski taşır.",
+   "mentor": "İlk beş dakikada şunu sor: kaç kullanıcı, okuma mı yazma mı ağır, tutarsızlık ne kadar kabul edilir? Bu üç cevap mimarinin yarısını belirler."
+  },
+  {
+   "id": "sd-ratelimit",
+   "topic": "system-design",
+   "kind": "choice",
+   "q": "Üç örnek çalışan API'de kullanıcı başına dakikada 100 istek sınırı koyacaksın. Sayaç nerede durmalı?",
+   "answer": "Redis gibi ortak bir yerde, atomik artırarak",
+   "wrong": [
+    {
+     "t": "Her örneğin kendi belleğinde",
+     "why": "Kullanıcı üç örneğe dağılırsa 300 isteğe kadar çıkabilir."
+    },
+    {
+     "t": "Tarayıcıdaki localStorage'da",
+     "why": "İstemcinin elindeki sayaç silinip değiştirilebilir."
+    },
+    {
+     "t": "Her istekte dosyaya yazarak",
+     "why": "Örnekler arasında paylaşılmaz ve yavaştır."
+    }
+   ],
+   "explain": "Örnekler durumsuz olmalı, ortak durum dışarıda tutulmalıdır. INCR atomik olduğu için iki eşzamanlı istek aynı sayıyı görmez.",
+   "mentor": "Sonraki soru \"Redis çökerse?\" olur. Fail-open (herkesi geçir) ile fail-closed (herkesi durdur) arasında seçim yap ve gerekçele: halka açık liste için ilki, giriş denemesi sınırı için ikincisi mantıklıdır."
+  },
+  {
+   "id": "sd-percentile",
+   "topic": "system-design",
+   "kind": "choice",
+   "q": "Ortalama yanıt süresi 120 ms ama kullanıcılar yavaşlıktan şikâyetçi. Hangi ölçüye bakmalısın?",
+   "answer": "p95 ve p99 yanıt sürelerine",
+   "wrong": [
+    {
+     "t": "Medyan (p50) yanıt süresine",
+     "why": "Medyan tipik kullanıcıyı gösterir, yavaş kuyruğu yine saklar."
+    },
+    {
+     "t": "En kısa yanıt süresine",
+     "why": "En iyi durumu gösterir, şikâyetin kaynağını değil."
+    },
+    {
+     "t": "Dakikadaki istek sayısına",
+     "why": "Trafiği gösterir, tek başına yavaşlığı açıklamaz."
+    }
+   ],
+   "explain": "p99 = 4 sn, her 100 istekten birinin 4 saniye ya da daha uzun sürdüğünü söyler. Ortalama bunu 99 hızlı isteğin arasında gizler.",
+   "mentor": "Çarpıcı hesap: bir sayfa 20 servis çağrısı yapıyorsa, kullanıcının en az bir p99 gecikmesine rastlama ihtimali yaklaşık yüzde 18'dir (1 - 0,99^20)."
+  },
+  {
+   "id": "sd-trace",
+   "topic": "system-design",
+   "kind": "choice",
+   "q": "İstek beş servisten geçiyor ve bazen yavaş. Yavaşlığın hangi serviste olduğunu en hızlı ne gösterir?",
+   "answer": "Distributed tracing",
+   "wrong": [
+    {
+     "t": "Her servisin CPU grafiği",
+     "why": "Yavaşlık bir yanıtı beklemekten geliyorsa CPU düşük görünür."
+    },
+    {
+     "t": "Hata loglarını metin olarak aramak",
+     "why": "Yavaş ama başarılı istek hata logu üretmez."
+    },
+    {
+     "t": "Uptime kontrolü",
+     "why": "Servisin ayakta olduğunu söyler, sürenin nerede geçtiğini değil."
+    }
+   ],
+   "explain": "Her isteğe bir trace kimliği verilir ve servisler arasında taşınır. Ekranda sürenin hangi adımda geçtiğini şelale grafiği olarak görürsün.",
+   "mentor": "Üçlüyü soruya göre ayır: metrik \"sorun var mı\", trace \"nerede\", log \"neden\". .NET'te OpenTelemetry ile üçü de aynı standartla toplanır."
+  },
+  {
+   "id": "sd-cap",
+   "topic": "system-design",
+   "kind": "choice",
+   "q": "CAP teoremine göre ağ bölündüğünde hangi iki şey arasında seçim yaparsın?",
+   "answer": "Tutarlılık ile erişilebilirlik",
+   "wrong": [
+    {
+     "t": "Hız ile maliyet",
+     "why": "Gerçek bir ödünleşim ama CAP'in konusu değil."
+    },
+    {
+     "t": "Tutarlılık ile bölünme dayanıklılığı",
+     "why": "Dağıtık sistemde ağ bölünmesi senin seçimin değildir, olur. Ona dayanmak zorundasın."
+    },
+    {
+     "t": "Güvenlik ile kullanılabilirlik",
+     "why": "CAP güvenlikten söz etmez."
+    }
+   ],
+   "explain": "Bölünme anında iki taraf anlaşamaz. Ya yanıt vermeyi reddedersin (tutarlı kalırsın) ya da eski olabilecek yanıtı verirsin (erişilebilir kalırsın).",
+   "mentor": "Tek sistemde ikisi birden olabilir: bakiyeden düşerken tutarlılık, ürün yorumlarını gösterirken erişilebilirlik. \"Sistemimiz CP'dir\" yerine \"bu işlem CP olmalı\" demek daha olgun bir cevaptır."
+  },
+  {
+   "id": "sd-recall-notify",
+   "topic": "system-design",
+   "kind": "recall",
+   "q": "Günde 10 milyon bildirim gönderen bir sistem tasarla (e-posta, SMS, push).",
+   "points": [
+    "Yükü hesaplarım: ortalama saniyede yaklaşık 116, tepe anı bunun birkaç katı",
+    "İstek kuyruğa yazılır, kanal başına ayrı işçiler gönderir",
+    "Sağlayıcı hatasında artan aralıklı yeniden deneme ve DLQ olur",
+    "Aynı bildirim iki kez gitmesin diye tekil anahtar tutulur",
+    "Kullanıcı tercihi, sessiz saat ve öncelik: OTP kampanyayı beklemez"
+   ],
+   "explain": "Kuyruk, gelen yük ile sağlayıcının hızını birbirinden ayırır. Kanalları ayırmak da SMS sağlayıcısındaki sorunun e-postaları durdurmasını önler.",
+   "mentor": "Seni ayıracak ayrıntı önceliktir: giriş kodu ile kampanya aynı kuyruktaysa, kampanya gününde kimse giriş yapamaz. Böyle bir gerçek hayat senaryosu, teknoloji adı saymaktan etkilidir."
+  }
+ ]
+}

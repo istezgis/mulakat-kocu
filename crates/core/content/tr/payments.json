@@ -1,0 +1,131 @@
+{
+ "topic": {
+  "id": "payments",
+  "name": "Ödeme sistemleri"
+ },
+ "questions": [
+  {
+   "id": "pay-3ds",
+   "topic": "payments",
+   "kind": "order",
+   "q": "3D Secure ile yapılan bir kart ödemesinin akışını sırala.",
+   "steps": [
+    "Müşteri kart bilgisini girer",
+    "Üye iş yeri 3D doğrulama isteğini başlatır",
+    "Kartı veren banka müşteriyi doğrular",
+    "Doğrulama sonucu iş yerine döner ve imzası kontrol edilir",
+    "Bu sonuçla ödeme yetkilendirmesi (provizyon) istenir",
+    "Banka provizyonu onaylar"
+   ],
+   "explain": "Doğrulama ile çekim iki ayrı iştir. Müşterinin SMS kodunu girmesi paranın çekildiği anlamına gelmez, ardından provizyon alınmalıdır.",
+   "mentor": "Gerçek hayattaki klasik hata: dönüş sayfasına gelen \"başarılı\" bilgisine imzayı doğrulamadan güvenmek. Tarayıcıdan gelen her şey değiştirilebilir. Tutarı ve sipariş numarasını da kendi kaydınla karşılaştır."
+  },
+  {
+   "id": "pay-auth-capture",
+   "topic": "payments",
+   "kind": "choice",
+   "q": "Müşteri otele giriş yaparken kartından tutar bloke edildi, çıkışta çekildi. Bu iki adım sırasıyla nedir?",
+   "answer": "Ön provizyon ve provizyon kapama",
+   "wrong": [
+    {
+     "t": "Satış ve iade",
+     "why": "Satışta para doğrudan çekilir, iade ise parayı geri verir."
+    },
+    {
+     "t": "Provizyon ve iptal",
+     "why": "İptal blokeyi kaldırır, para hiç çekilmez."
+    },
+    {
+     "t": "Tokenizasyon ve mutabakat",
+     "why": "Biri kartı temsil eden değer üretmek, diğeri kayıtları karşılaştırmaktır."
+    }
+   ],
+   "explain": "Ön provizyon (authorization) limiti ayırır, kapama (capture) parayı çeker. Tutar baştan belli değilse ya da ürün sonra gönderilecekse kullanılır.",
+   "mentor": "Ön provizyonun süresi sınırlıdır; kapanmazsa bloke düşer ve tahsilat yapılamaz. Süre kart şemasına ve bankaya göre değişir. \"Kapatılmamış provizyonları izleyen bir iş kurarım\" demek seni ayırır."
+  },
+  {
+   "id": "pay-void-refund",
+   "topic": "payments",
+   "kind": "choice",
+   "q": "İptal (void) ile iade (refund) arasındaki temel fark nedir?",
+   "answer": "İptal gün sonundan önce, iade sonrasında yapılır",
+   "wrong": [
+    {
+     "t": "İptal kısmi, iade ise hep tam tutar içindir",
+     "why": "Tersine yakın: kısmi olabilen iadedir, iptal genelde işlemin tamamını kapsar."
+    },
+    {
+     "t": "İptali müşteri, iadeyi banka başlatır",
+     "why": "İkisini de normalde üye iş yeri başlatır."
+    },
+    {
+     "t": "İptal banka kartında, iade kredi kartında geçerlidir",
+     "why": "Ayrım kart türüne değil zamana bağlıdır."
+    }
+   ],
+   "explain": "Gün sonu (batch kapanışı) işlemleri takasa gönderir. Ondan önce işlem geçersiz kılınabilir, sonrasında ters yönde yeni bir işlem gerekir.",
+   "mentor": "Müşteri açısından fark büyüktür: iptal ekstreye hiç yansımayabilir, iadenin yansıması günler sürer. İyi bir sistem hangisinin yapılacağını kullanıcıya sormaz, kendisi seçer."
+  },
+  {
+   "id": "pay-timeout",
+   "topic": "payments",
+   "kind": "choice",
+   "q": "Bankaya ödeme isteği gönderdin ve zaman aşımı aldın. İlk ne yapmalısın?",
+   "answer": "Aynı sipariş numarasıyla işlemin durumunu sorgulamak",
+   "wrong": [
+    {
+     "t": "Ödemeyi başarısız kabul edip müşteriye bildirmek",
+     "why": "Para çekilmiş olabilir. Zaman aşımı \"olmadı\" değil, \"bilmiyorum\" demektir."
+    },
+    {
+     "t": "Yeni sipariş numarasıyla hemen tekrar göndermek",
+     "why": "Banka bunu ayrı bir işlem sayar ve müşteriden iki kez para çekilebilir."
+    },
+    {
+     "t": "Ödemeyi başarılı sayıp ürünü göndermek",
+     "why": "Para çekilmemiş olabilir, zararı iş yeri üstlenir."
+    }
+   ],
+   "explain": "Zaman aşımında üçüncü bir durum vardır: belirsiz. Kaydı \"beklemede\" tutar, bankadan sorgular, sonuç gelince kesinleştirirsin. Sorgu da cevapsızsa gün sonu mutabakatı son sözü söyler.",
+   "mentor": "Durum makinesiyle anlat: Başladı, Belirsiz, Onaylandı, Reddedildi. \"Belirsiz\" durumunu tabloya koyan aday, canlıda ödeme sistemi görmüş adaydır."
+  },
+  {
+   "id": "pay-pci",
+   "topic": "payments",
+   "kind": "choice",
+   "q": "PCI DSS'e göre provizyondan sonra hangi veri şifreli bile olsa saklanamaz?",
+   "answer": "CVV (kartın güvenlik kodu)",
+   "wrong": [
+    {
+     "t": "Kart numarası (PAN)",
+     "why": "Saklanabilir, ama okunamaz hâle getirilmesi şarttır: güçlü şifreleme, kırpma ya da token."
+    },
+    {
+     "t": "Son kullanma tarihi",
+     "why": "Kart numarasıyla birlikte korunarak saklanabilir."
+    },
+    {
+     "t": "Kart sahibinin adı",
+     "why": "Koruma koşullarıyla saklanabilir."
+    }
+   ],
+   "explain": "CVV'nin varlık sebebi, kartın o anda müşterinin elinde olduğunu göstermektir. Saklanırsa bu anlam kaybolur. Kart çıkaran kuruluşlar gibi çok dar istisnalar dışında yasaktır.",
+   "mentor": "Uygulamadaki asıl tuzak loglardır: istek gövdesini olduğu gibi loglayan bir middleware CVV'yi diske yazar. \"Loglarda kart verisini maskelerim\" cümlesini mutlaka söyle."
+  },
+  {
+   "id": "pay-recall-recon",
+   "topic": "payments",
+   "kind": "recall",
+   "q": "Mutabakat (reconciliation) nedir ve nasıl kurgularsın?",
+   "points": [
+    "Kendi kayıtlarımızla bankanın raporu işlem işlem karşılaştırılır",
+    "Ortak anahtar sipariş ya da işlem referans numarasıdır",
+    "Farklar türlerine ayrılır: bizde var, bankada var, tutar farklı",
+    "Güvenli farklar otomatik düzeltilir, kalanı insana düşer",
+    "Komisyon ve valör farkı hata sayılmaz, ayrıca hesaplanır"
+   ],
+   "explain": "Dağıtık sistemde iki taraf er geç ayrışır. Mutabakat, bunu müşteriden önce fark etmenin yoludur.",
+   "mentor": "Ödeme deneyimin güçlü yanın, bu soruyu sahnen gibi kullan. Bir gerçek fark hikâyesi hazırla: nasıl fark ettin, kök neden neydi, bir daha olmasın diye ne ekledin?"
+  }
+ ]
+}

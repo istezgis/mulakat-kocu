@@ -1,0 +1,128 @@
+{
+ "topic": {
+  "id": "leadership",
+  "name": "Liderlik ve davranış soruları"
+ },
+ "questions": [
+  {
+   "id": "ld-star",
+   "topic": "leadership",
+   "kind": "order",
+   "q": "\"Zor bir projeyi anlat\" sorusuna STAR yöntemiyle verilecek cevabı sırala.",
+   "steps": [
+    "Durum: ortam neydi",
+    "Görev: benden ne bekleniyordu",
+    "Eylem: ben ne yaptım",
+    "Sonuç: ne değişti, sayıyla"
+   ],
+   "explain": "Dinleyen kişi bağlamı bilmez, sonucu duymazsa da hikâye havada kalır. Sürenin çoğu Eylem kısmına ayrılmalıdır.",
+   "mentor": "\"Biz yaptık\" deyip durma. Ekip başarısını söyle ama \"benim payım şuydu\" diye ayır. Mülakatçı ekibi değil, seni işe alacak."
+  },
+  {
+   "id": "ld-estimate",
+   "topic": "leadership",
+   "kind": "choice",
+   "q": "Yönetim, ekibin 6 haftada biter dediği işi 3 haftada istiyor. En iyi ilk adım nedir?",
+   "answer": "3 haftada neyin yetişeceğini kapsam seçenekleriyle sunmak",
+   "wrong": [
+    {
+     "t": "Kabul edip ekipten fazla mesai istemek",
+     "why": "Kalite düşer, güven kaybolur ve gecikme yine de olabilir."
+    },
+    {
+     "t": "6 haftadan kısa olmaz deyip konuyu kapatmak",
+     "why": "Dürüst ama çıkışsız. İşin arkasındaki asıl ihtiyacı öğrenme şansını kaçırırsın."
+    },
+    {
+     "t": "Test aşamasını plandan çıkarmak",
+     "why": "Süreyi kısaltmaz, hataları canlıya erteler."
+    }
+   ],
+   "explain": "Tarih sabitse oynatılacak şey kapsamdır. Önce \"3 hafta neden önemli?\" diye sorulur; cevap çoğu zaman tek bir özelliğin o tarihe yetişmesinin yeterli olduğunu gösterir.",
+   "mentor": "Üç seçenekle git: dar kapsam zamanında, tam kapsam 6 haftada, ek kişiyle ara çözüm ve riski. Karar onların olur, bilgi senden gelir."
+  },
+  {
+   "id": "ld-review",
+   "topic": "leadership",
+   "kind": "choice",
+   "q": "Ekipteki yeni geliştiricinin PR'ı çalışıyor ama tasarımı zayıf. En geliştirici yorum hangisi?",
+   "answer": "\"Yeni bir banka eklenince burası nasıl değişir, birlikte bakalım mı?\"",
+   "wrong": [
+    {
+     "t": "\"Bu olmamış, Strategy kullan.\"",
+     "why": "Ne yapacağını söyler, nedenini öğretmez. Bir sonrakinde yine sorar."
+    },
+    {
+     "t": "\"Çalışıyor, onaylıyorum.\"",
+     "why": "Öğrenme fırsatı kaçar ve sorun kod tabanında kalır."
+    },
+    {
+     "t": "PR'ı kapatıp kendin yeniden yazmak",
+     "why": "Hızlı görünür ama kişinin sahipliğini ve güvenini alır, seni de darboğaz yapar."
+    }
+   ],
+   "explain": "İyi soru, kişinin sorunu kendisinin görmesini sağlar. Kendi bulduğu çözüm hem kalıcı olur hem de sonraki PR'a taşınır.",
+   "mentor": "Yorumları etiketlemek işe yarar: \"engelleyici\", \"öneri\", \"küçük not\". Yeni gelen neyin şart olduğunu bilir, inceleme de gerginleşmez."
+  },
+  {
+   "id": "ld-conflict",
+   "topic": "leadership",
+   "kind": "choice",
+   "q": "İki kıdemli geliştirici teknoloji seçiminde iki haftadır anlaşamıyor. Ne yaparsın?",
+   "answer": "Ölçütleri birlikte belirleyip kısa bir denemeyle karara bağlamak",
+   "wrong": [
+    {
+     "t": "En kıdemli olanın dediğini seçmek",
+     "why": "Karar kıdeme bağlanır, diğer kişi fikrini söylemeyi bırakır."
+    },
+    {
+     "t": "Kendi aralarında çözmelerini beklemek",
+     "why": "İki hafta geçmiş. Belirsizliğin bedelini bütün ekip ödüyor."
+    },
+    {
+     "t": "İki teknolojiyi birden kullanmak",
+     "why": "Tartışmayı kodda sürdürür, bakım yükünü ikiye katlar."
+    }
+   ],
+   "explain": "Tartışma çoğu zaman teknolojiden değil, farklı önceliklerden çıkar. Ölçütler yazılınca (performans, ekip bilgisi, maliyet) konu kişisel olmaktan çıkar.",
+   "mentor": "Kararı kısa bir ADR ile yaz: ne seçildi, neden, ne zaman yeniden bakılır. \"Katılmıyorum ama destekliyorum\" diyebilmek için kişilerin dinlendiğini görmesi gerekir."
+  },
+  {
+   "id": "ld-why-leave",
+   "topic": "leadership",
+   "kind": "choice",
+   "q": "\"Neden iş değiştirmek istiyorsunuz?\" sorusuna en güçlü yaklaşım hangisi?",
+   "answer": "Gittiğin yerde ne aradığını, bu rolle bağlayarak anlatmak",
+   "wrong": [
+    {
+     "t": "Mevcut şirketin sorunlarını dürüstçe sıralamak",
+     "why": "Haklı bile olsan mülakatçı seni değil şikâyeti hatırlar ve aynı şeyi kendisi için düşünür."
+    },
+    {
+     "t": "Yalnızca maaşın yetersiz olduğunu söylemek",
+     "why": "Meşru bir sebeptir ama tek sebep olunca ilk iyi teklifte gidersin izlenimi verir."
+    },
+    {
+     "t": "\"Özel sebepler\" deyip geçmek",
+     "why": "Boşluk bırakır, mülakatçı onu en kötü ihtimalle doldurur."
+    }
+   ],
+   "explain": "Soru geçmişi değil, uyumu ölçer. \"Şunu öğrendim, şimdi şunu yapmak istiyorum, bu rol de tam o\" yapısı hem doğru hem olumludur.",
+   "mentor": "İki cümlelik sürümünü yaz ve yüksek sesle üç kez söyle. Zor soruların çoğu bilgi eksikliğinden değil, cümleyi ilk kez orada kurmaktan kötü gider."
+  },
+  {
+   "id": "ld-recall-failure",
+   "topic": "leadership",
+   "kind": "recall",
+   "q": "\"Yaptığın bir hatayı anlat.\" Nasıl cevap verirsin?",
+   "points": [
+    "Gerçek ve benim payım olan bir hata seçerim",
+    "Etkisini küçültmeden söylerim",
+    "Nasıl fark edip düzelttiğimi anlatırım",
+    "Bir daha olmasın diye neyi değiştirdiğimi söylerim"
+   ],
+   "explain": "\"Fazla mükemmeliyetçiyim\" cevabı artık olumsuz sayılıyor. Aranan şey hatasızlık değil, sahiplenme ve sistemi iyileştirme.",
+   "mentor": "En iyi hikâyeler kalıcı bir değişiklikle biter: eklediğin bir alarm, bir test, bir kontrol listesi. \"O günden beri bu hata tekrarlanmadı\" güçlü bir kapanıştır."
+  }
+ ]
+}

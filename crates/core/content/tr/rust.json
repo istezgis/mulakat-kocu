@@ -1,0 +1,132 @@
+{
+ "topic": {
+  "id": "rust",
+  "name": "Rust: bu uygulamanın kodu"
+ },
+ "questions": [
+  {
+   "id": "rs-ownership",
+   "topic": "rust",
+   "kind": "choice",
+   "q": "Bu kod neden derlenmez?",
+   "code": "let a = String::from(\"merhaba\");\nlet b = a;\nprintln!(\"{a}\");",
+   "answer": "Metnin sahipliği b'ye geçti, a artık kullanılamaz",
+   "wrong": [
+    {
+     "t": "String değişmez olduğu için atanamaz",
+     "why": "Atama geçerli. Sorun sonraki satırda a'nın kullanılmasıdır."
+    },
+    {
+     "t": "b değişkeninin tipi yazılmadığı için",
+     "why": "Rust tipi kendisi çıkarır, C#'taki var gibi."
+    },
+    {
+     "t": "println! iki değişken istediği için",
+     "why": "println! tek değerle de çalışır."
+    }
+   ],
+   "explain": "Rust'ta her değerin tek sahibi vardır ve sahip kapsamdan çıkınca bellek boşaltılır. Bu yüzden çöp toplayıcıya gerek kalmaz. let b = a sahipliği taşır.",
+   "mentor": "C#'ta aynı satır iki değişkenin aynı nesneyi göstermesi demektir. Kopya istersen a.clone(), yalnızca okumak istersen &a yazarsın. Bu projede & işaretini gördüğün her yer \"ödünç alıyorum\" demek."
+  },
+  {
+   "id": "rs-result",
+   "topic": "rust",
+   "kind": "choice",
+   "q": "store.rs dosyasındaki bu satırda ? işareti ne yapar?",
+   "code": "let tx = self.db.transaction()?;",
+   "answer": "Hata varsa fonksiyondan hemen o hatayla döner",
+   "wrong": [
+    {
+     "t": "Değer null ise satırı atlar",
+     "why": "Bu C#'taki ?. işlecidir. Rust'ta null yoktur."
+    },
+    {
+     "t": "Hatayı yok sayıp devam eder",
+     "why": "Tam tersi: hatanın görmezden gelinmesini önler."
+    },
+    {
+     "t": "İşlemi arka planda çalıştırır",
+     "why": "Bunun için .await ya da thread gerekir."
+    }
+   ],
+   "explain": "transaction() bir Result döndürür: ya Ok(değer) ya Err(hata). ? başarılıysa değeri çıkarır, değilse hatayı çağırana iletir.",
+   "mentor": "Exception'dan farkı görünür olmasıdır: fonksiyonun imzasına bakınca hata verebileceğini, satıra bakınca nerede verebileceğini görürsün."
+  },
+  {
+   "id": "rs-match",
+   "topic": "rust",
+   "kind": "choice",
+   "q": "Outcome enum'una beşinci bir seçenek eklersen ve schedule.rs'e dokunmazsan ne olur?",
+   "answer": "Kod derlenmez, eksik durum derleyicide yakalanır",
+   "wrong": [
+    {
+     "t": "Yeni seçenek sessizce ilk dala düşer",
+     "why": "match hiçbir durumu kendiliğinden başka dala yönlendirmez."
+    },
+    {
+     "t": "Uygulama o seçenek gelince çöker",
+     "why": "C#'taki eksik switch ifadesi çalışırken hata verirdi. Rust o noktaya hiç gelmez."
+    },
+    {
+     "t": "Hiçbir şey, yeni seçenek yok sayılır",
+     "why": "Yok sayılması için _ => dalı yazman gerekirdi."
+    }
+   ],
+   "explain": "match bütün ihtimalleri kapsamak zorundadır. Yeni bir durum eklediğinde derleyici sana düzeltilecek yerlerin listesini verir.",
+   "mentor": "Denemesi iki dakika: model.rs'te Outcome'a Skipped ekle ve cargo check çalıştır. Çıkan hata mesajlarını oku, Rust derleyicisinin ne kadar iyi bir öğretmen olduğunu görürsün."
+  },
+  {
+   "id": "rs-borrow",
+   "topic": "rust",
+   "kind": "choice",
+   "q": "Hangisi Rust'ın ödünç alma (borrowing) kuralıdır?",
+   "answer": "Aynı anda ya çok okuyan ya da tek yazan olabilir",
+   "wrong": [
+    {
+     "t": "Aynı anda çok yazan olabilir, kilit otomatik alınır",
+     "why": "Rust kilit eklemez, bu durumu derlemeyi reddederek önler."
+    },
+    {
+     "t": "Bir değer yalnızca bir kez ödünç alınabilir",
+     "why": "&T ile sınırsız sayıda okuyan olabilir."
+    },
+    {
+     "t": "Ödünç alınan değer her zaman kopyalanır",
+     "why": "Kopyalanmaz, ödünç almanın amacı zaten budur."
+    }
+   ],
+   "explain": "&T okuma, &mut T yazma iznidir. İkisi aynı anda bulunamadığı için \"ben okurken başkası değiştirdi\" hatası derleme anında elenir.",
+   "mentor": "C#'ta liste gezilirken değiştirilince InvalidOperationException alırsın. Rust aynı hatayı program çalışmadan söyler. lib.rs'teki &self ve &mut self farkına bir de bu gözle bak."
+  },
+  {
+   "id": "rs-flow",
+   "topic": "rust",
+   "kind": "order",
+   "q": "Uygulamada \"Eminim\" butonuna bastığında olanları sırala.",
+   "steps": [
+    "React, Tauri üzerinden Rust'taki answer komutunu çağırır",
+    "grading.rs yanıtı değerlendirir",
+    "schedule.rs sonraki tekrar tarihini hesaplar",
+    "store.rs yanıtı ve tarihi SQLite'a yazar",
+    "React gelen geri bildirimi ekranda gösterir"
+   ],
+   "explain": "Kararların hepsi Rust çekirdeğinde verilir, React yalnızca gösterir. Bu sayede aynı çekirdeği MCP sunucusu da kullanabiliyor.",
+   "mentor": "Bu akışı mülakatta \"uçtan uca bir özelliği anlat\" sorusunda kullanabilirsin. Dosyaları bu sırayla açıp okumak kodu öğrenmenin en kısa yoludur."
+  },
+  {
+   "id": "rs-recall-why",
+   "topic": "rust",
+   "kind": "recall",
+   "q": "\"Bu uygulamayı neden Rust ve Tauri ile yazdınız, Electron ile değil?\" sorusunu cevapla.",
+   "points": [
+    "Tauri işletim sisteminin web görünümünü kullanır, Chromium taşımaz",
+    "Kurulum dosyası ve bellek kullanımı bu yüzden daha küçüktür",
+    "İş kuralları Rust'ta; bellek güvenliği çöp toplayıcısız sağlanır",
+    "Bedeli: web görünümü işletim sistemine göre değişir, iki yerde de test gerekir",
+    "Rust'ın öğrenme eğrisi C#'tan gelen biri için de vardır"
+   ],
+   "explain": "İyi bir teknoloji cevabı kazancı ve bedeli birlikte söyler. Bedeli söylemeyen cevap, reklam gibi duyulur.",
+   "mentor": "Dürüst çerçeveyi koru: kodu yapay zekâ ile birlikte geliştirdiğini söyle, sonra herhangi bir dosyayı açıp açıklayabil. Bugün mülakatlarda aranan şey tam olarak bu ikincisi."
+  }
+ ]
+}

@@ -1,0 +1,139 @@
+{
+ "topic": {
+  "id": "finance",
+  "name": "Treasury, fintech and blockchain"
+ },
+ "questions": [
+  {
+   "id": "fin-decimal",
+   "topic": "finance",
+   "kind": "choice",
+   "q": "Why is decimal used instead of double for money in C#?",
+   "code": "Console.WriteLine(0.1 + 0.2 == 0.3);   // False\nConsole.WriteLine(0.1m + 0.2m == 0.3m); // True",
+   "answer": "decimal represents decimal fractions exactly",
+   "wrong": [
+    {
+     "t": "decimal calculates faster",
+     "why": "The opposite: double is computed in hardware and is much faster."
+    },
+    {
+     "t": "decimal holds larger numbers",
+     "why": "double has a far wider range. The difference is decimal precision, not range."
+    },
+    {
+     "t": "decimal removes rounding errors entirely",
+     "why": "1m / 3m is rounded too. decimal is exact only for decimal values such as 0.1."
+    }
+   ],
+   "explain": "double is binary. Just as 1/3 can't be written exactly in decimal, 0.1 can't be written exactly in binary. A difference you can't see in one operation breaks reconciliation over millions of rows.",
+   "mentor": "The follow-up is rounding: Math.Round uses banker's rounding by default, so 2.5 becomes 2. If your invoicing rule differs, state MidpointRounding explicitly."
+  },
+  {
+   "id": "fin-ledger",
+   "topic": "finance",
+   "kind": "choice",
+   "q": "Which rule always holds in a double-entry system?",
+   "answer": "In every transaction, total debits equal total credits",
+   "wrong": [
+    {
+     "t": "Every account has a zero balance",
+     "why": "Accounts do have balances. What is zero is the difference between all debits and credits."
+    },
+    {
+     "t": "Every record is stored twice, one as a backup",
+     "why": "It isn't a backup: one side is the account money leaves, the other the one it enters."
+    },
+    {
+     "t": "A wrong entry is deleted and the right one written",
+     "why": "Ledger entries aren't deleted, they are corrected with a reversing entry. Otherwise the audit trail is lost."
+    }
+   ],
+   "explain": "Money doesn't appear from nowhere, it moves from one account to another. If the equality breaks, you know at once that something is wrong; the system audits itself.",
+   "mentor": "Carry it into a design question: instead of updating a balance column, write immutable movements and derive the balance. You may cache the balance for speed, but the movements are the truth."
+  },
+  {
+   "id": "fin-valor",
+   "topic": "finance",
+   "kind": "choice",
+   "q": "A treasury screen shows T+2 for an FX deal. What does it mean?",
+   "answer": "Settlement is two business days after the trade date",
+   "wrong": [
+    {
+     "t": "The deal can be cancelled for two days",
+     "why": "It is binding the moment it is made. The period is for delivery, not cancellation."
+    },
+    {
+     "t": "A two basis point commission is added",
+     "why": "T stands for trade date and has nothing to do with commission."
+    },
+    {
+     "t": "The rate is set two days later",
+     "why": "The rate is fixed at the time of the deal, only the currencies change hands later."
+    }
+   ],
+   "explain": "Most spot FX deals settle at T+2. The trade date and the value date, when money changes hands, are different, and interest and positions are calculated from the value date.",
+   "mentor": "The trap in software is \"business day\": the holiday calendars of both currencies count. Code that says AddDays(2) is wrong at the first public holiday. Say this and it's clear you know the field."
+  },
+  {
+   "id": "fin-star",
+   "topic": "finance",
+   "kind": "choice",
+   "q": "What does a star schema describe in a data warehouse?",
+   "answer": "Measures in the middle, surrounded by the dimensions that explain them",
+   "wrong": [
+    {
+     "t": "Every table linked to every other table",
+     "why": "Dimensions connect to the fact table in the middle, not to each other."
+    },
+    {
+     "t": "A fully normalized model with no repetition",
+     "why": "Dimensions are denormalized on purpose. Normalize them and you get a snowflake schema."
+    },
+    {
+     "t": "Data copied to several regions",
+     "why": "That is replication, not modelling."
+    }
+   ],
+   "explain": "The fact table holds the numbers: amount, quantity. Dimension tables answer who, what and when. Reporting queries stay simple and fast.",
+   "mentor": "Treasury software ads mention data warehousing and reporting. One step further is SCD Type 2: when a customer changes branch, a new dimension row is added so old transactions stay with the old branch."
+  },
+  {
+   "id": "fin-confirm",
+   "topic": "finance",
+   "kind": "choice",
+   "q": "Why does an exchange wait for a few blocks before crediting a blockchain deposit?",
+   "answer": "Because the latest blocks can still be reversed (reorg)",
+   "wrong": [
+    {
+     "t": "Because the recipient has to approve the transaction",
+     "why": "There is no recipient approval on chain; a signed transaction takes effect once it is in a block."
+    },
+    {
+     "t": "Because the fee can only be calculated then",
+     "why": "The fee is known once the transaction is in a block."
+    },
+    {
+     "t": "Because block data is encrypted at first",
+     "why": "On public chains transaction data is open to all, not encrypted."
+    }
+   ],
+   "explain": "Two valid chains can exist for a short while and one is abandoned. A transaction in the abandoned block disappears. Each block added on top makes this rapidly less likely.",
+   "mentor": "Link it to a world you know: waiting for confirmations is like turning a bank's \"unknown\" answer into a final one. Making the transaction hash unique in the deposit table also stops the same money from being credited twice."
+  },
+  {
+   "id": "fin-recall-wallet",
+   "topic": "finance",
+   "kind": "recall",
+   "q": "How would you design a money transfer between two users of a digital wallet?",
+   "points": [
+    "One transaction writes two movements: out of one account, into the other",
+    "If the same request arrives again, an idempotency key prevents a second transfer",
+    "The balance check and the debit are atomic, so it can't go negative",
+    "Accounts are always locked in the same order to avoid deadlocks",
+    "Movements are immutable; side effects like notifications follow through an outbox"
+   ],
+   "explain": "A transfer looks small but contains concurrency, retries and auditability. That is why it is a fintech interview classic.",
+   "mentor": "Draw the happy path first, then ask it yourself: \"What if it crashes right here?\" Raising the failure case before the interviewer does is the strongest move in this question."
+  }
+ ]
+}

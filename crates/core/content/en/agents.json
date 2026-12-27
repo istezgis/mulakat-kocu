@@ -1,0 +1,138 @@
+{
+ "topic": {
+  "id": "agents",
+  "name": "AI agents and MCP"
+ },
+ "questions": [
+  {
+   "id": "ag-loop",
+   "topic": "agents",
+   "kind": "choice",
+   "q": "What basic property makes an LLM application an \"agent\"?",
+   "answer": "It decides its next step itself, based on tool results",
+   "wrong": [
+    {
+     "t": "It calls several language models in sequence",
+     "why": "If the sequence is fixed in code, it is a workflow, not an agent."
+    },
+    {
+     "t": "It produces its answers as JSON",
+     "why": "Structured output is useful but isn't decision-making."
+    },
+    {
+     "t": "It remembers the chat history",
+     "why": "A simple chatbot can have memory too."
+    }
+   ],
+   "explain": "An agent is a loop: think, call a tool, look at the result, decide whether to go on or stop. In a workflow the programmer draws the path in advance.",
+   "mentor": "The senior answer: \"If the steps are known I build a workflow, not an agent; it is cheaper, faster and testable.\" Arguing against agents everywhere makes you stand out in these interviews."
+  },
+  {
+   "id": "ag-mcp-prim",
+   "topic": "agents",
+   "kind": "choice",
+   "q": "In an MCP server, which primitive can the model call to get something done?",
+   "answer": "Tool",
+   "wrong": [
+    {
+     "t": "Resource",
+     "why": "A resource is data to read (a file, a record). Usually the application decides to add it to the context."
+    },
+    {
+     "t": "Prompt",
+     "why": "A prompt is a ready-made template the user picks."
+    },
+    {
+     "t": "Transport",
+     "why": "Transport is how messages travel: stdio or Streamable HTTP."
+    }
+   ],
+   "explain": "MCP offers three primitives. The model controls tools, the application controls resources, the user controls prompts. Know who triggers it and you know which to choose.",
+   "mentor": "This project has a working example in crates/mcp. Remember that the model reads the tool description: a good description matters more than a good method name."
+  },
+  {
+   "id": "ag-mcp-stateless",
+   "topic": "agents",
+   "kind": "choice",
+   "q": "What changed at protocol level in the 2026-07-28 version of MCP?",
+   "answer": "Sessions and the initialize handshake were removed, requests became stateless",
+   "wrong": [
+    {
+     "t": "JSON-RPC was replaced with gRPC",
+     "why": "Messages are still JSON-RPC."
+    },
+    {
+     "t": "The stdio transport was removed",
+     "why": "stdio stays. The one being phased out is the old HTTP+SSE transport."
+    },
+    {
+     "t": "Tools were removed and only resources remain",
+     "why": "Tools are still at the heart of the protocol."
+    }
+   ],
+   "explain": "Each request now carries the protocol version and client capabilities itself. If state is needed across calls, the server mints a handle that comes back as an ordinary tool argument.",
+   "mentor": "State the scaling consequence yourself: without sessions, a request can go to any server instance and the load balancer needs no sticky sessions. The same benefit as statelessness in REST."
+  },
+  {
+   "id": "ag-loop-guard",
+   "topic": "agents",
+   "kind": "choice",
+   "q": "An agent keeps repeating the same failing tool call. Which safeguard is most fundamental?",
+   "answer": "Set step and budget limits and return the error clearly to the model",
+   "wrong": [
+    {
+     "t": "Enlarge the context window",
+     "why": "The loop just runs longer and costs more."
+    },
+    {
+     "t": "Hide the error and return an empty result",
+     "why": "The model can't tell what to fix and tries the same thing again."
+    },
+    {
+     "t": "Add more tools",
+     "why": "More options mean more chances of a wrong choice."
+    }
+   ],
+   "explain": "A clear error like \"the date must be YYYY-MM-DD\" lets the model correct itself. The limit stops the damage when it doesn't.",
+   "mentor": "Add repeat detection: if the same tool is called with the same arguments a third time, stop and ask a person. It is the agent world's circuit breaker."
+  },
+  {
+   "id": "ag-approval",
+   "topic": "agents",
+   "kind": "choice",
+   "q": "A customer service agent can start refunds. Which design is right?",
+   "answer": "Check limits and permissions in the tool's own code",
+   "wrong": [
+    {
+     "t": "Write \"don't refund more than 1,000\" in the prompt",
+     "why": "A prompt is a request, not a rule. The model can be wrong or be fooled."
+    },
+    {
+     "t": "Give the agent direct write access to the database",
+     "why": "It bypasses every business rule and makes the impact of a mistake unlimited."
+    },
+    {
+     "t": "Ask the model \"are you sure?\" after each refund",
+     "why": "The same model approves the same mistake, and the money is already gone."
+    }
+   ],
+   "explain": "Treat the agent like a client you don't trust: just as your API validates on the server, the tool validates too. Anything over the limit goes to a person for approval.",
+   "mentor": "A line that sticks: \"The model proposes, the code decides.\" Combined with your payments background, this is what separates you from an ordinary AI candidate."
+  },
+  {
+   "id": "ag-recall-demo",
+   "topic": "agents",
+   "kind": "recall",
+   "q": "\"Tell me about an AI project you built.\" The interviewer gives you 2 minutes.",
+   "points": [
+    "I state the problem and the user in one sentence",
+    "I describe the architecture: model, tools, data flow",
+    "I explain one hard decision and the option I gave up",
+    "I say how I measured it and what broke",
+    "I add what I would do differently today"
+   ],
+   "explain": "The interviewer is listening for how you decide, not for a list of projects. Describing something that broke and what you learned builds trust.",
+   "mentor": "You now have extra material: this app generates questions with Claude or ChatGPT, checks the answers in a second pass and discards the ones that don't match. Use it to show why you don't trust AI output blindly."
+  }
+ ]
+}

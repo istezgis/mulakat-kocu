@@ -1,0 +1,130 @@
+{
+ "topic": {
+  "id": "efcore",
+  "name": "EF Core"
+ },
+ "questions": [
+  {
+   "id": "ef-nplus1",
+   "topic": "efcore",
+   "kind": "choice",
+   "q": "Lazy loading açıkken 100 sipariş dönen bu kod kaç sorgu üretir?",
+   "code": "var orders = db.Orders.ToList();\nforeach (var o in orders)\n    Console.WriteLine(o.Customer.Name); // her siparişin müşterisi farklı",
+   "answer": "101",
+   "wrong": [
+    {
+     "t": "1",
+     "why": "Tek sorgu için Include ya da Select ile müşteriyi baştan istemen gerekirdi."
+    },
+    {
+     "t": "2",
+     "why": "AsSplitQuery ile yüklenen koleksiyonlarda buna benzer sonuç görürsün, lazy loading'de değil."
+    },
+    {
+     "t": "100",
+     "why": "Siparişleri getiren ilk sorguyu da saymalısın."
+    }
+   ],
+   "explain": "Bir sorgu listeyi, her satırda bir sorgu da müşteriyi getirir: N+1 problemi. Geliştirme ortamında 5 kayıtla fark edilmez, canlıda sayfayı kilitler.",
+   "mentor": "Yalnızca okuyacaksan en iyi çözüm çoğu zaman Include değil Select'tir: sadece gereken sütunları çekersin. Mülakatta \"nasıl fark edersin?\" diye sorarlarsa: SQL loglarını aç, aynı sorgunun tekrarlandığını gör."
+  },
+  {
+   "id": "ef-notracking",
+   "topic": "efcore",
+   "kind": "choice",
+   "q": "AsNoTracking() hangi sorguda doğru tercihtir?",
+   "answer": "Yalnızca ekranda gösterilecek bir listede",
+   "wrong": [
+    {
+     "t": "Getirip bir alanını değiştireceğin ve kaydedeceğin kayıtta",
+     "why": "EF Core değişikliği izlemediği için SaveChanges hiçbir şey yazmaz."
+    },
+    {
+     "t": "Her sorguda, çünkü daima daha hızlıdır",
+     "why": "Aynı kayıt sonuçta çok tekrar ediyorsa her tekrar için ayrı nesne kurulur; kazanç kaybolabilir."
+    },
+    {
+     "t": "Eşzamanlı güncellemeleri kilitlemek için",
+     "why": "Kilitle ilgisi yoktur. Eşzamanlılık için RowVersion gibi bir concurrency token gerekir."
+    }
+   ],
+   "explain": "EF Core izlediği her kaydın bir kopyasını tutar ve SaveChanges'te karşılaştırır. Okuma senaryosunda bu bellek ve CPU boşa gider.",
+   "mentor": "İnce nokta: Select ile entity olmayan bir DTO'ya dönüştürürsen zaten izleme olmaz, AsNoTracking eklemek gereksizdir."
+  },
+  {
+   "id": "ef-concurrency",
+   "topic": "efcore",
+   "kind": "choice",
+   "q": "İki operatör aynı stok kaydını açtı, ikisi de kaydetti ve ilkinin değişikliği kayboldu. Kilit tutmadan nasıl önlersin?",
+   "answer": "RowVersion alanını concurrency token yaparak",
+   "wrong": [
+    {
+     "t": "SaveChangesAsync kullanarak",
+     "why": "Async yalnızca thread kullanımını değiştirir. Son yazan yine kazanır."
+    },
+    {
+     "t": "DbContext'i Singleton yaparak",
+     "why": "Sorunu çözmez ve yenisini ekler: DbContext eşzamanlı kullanıma uygun değildir."
+    },
+    {
+     "t": "Kaydı AsNoTracking ile okuyarak",
+     "why": "Bu yalnızca izlemeyi kapatır, çakışmayı fark etmez."
+    }
+   ],
+   "explain": "EF Core UPDATE'in WHERE koşuluna okuduğun RowVersion'ı ekler. Arada başkası yazdıysa 0 satır etkilenir ve DbUpdateConcurrencyException fırlar. Buna iyimser eşzamanlılık denir.",
+   "mentor": "Hatayı yakalamak işin yarısıdır. Sonra ne olacağını da söyle: kullanıcıya güncel hâli gösterip karar mı verdireceksin, yoksa yeniden okuyup işlemi mi uygulayacaksın? Bu bir iş kararıdır."
+  },
+  {
+   "id": "ef-bulk",
+   "topic": "efcore",
+   "kind": "choice",
+   "q": "200.000 satırda tek bir sütunu güncelleyeceksin. EF Core 7 ve sonrasında en uygun yol hangisi?",
+   "answer": "ExecuteUpdateAsync ile tek UPDATE çalıştırmak",
+   "wrong": [
+    {
+     "t": "Hepsini ToListAsync ile çekip döngüde değiştirmek",
+     "why": "200.000 nesneyi belleğe alır ve izler. Yavaştır ve belleği şişirir."
+    },
+    {
+     "t": "Her satır için ayrı SaveChangesAsync çağırmak",
+     "why": "200.000 ayrı gidiş dönüş ve transaction demektir, en yavaş yoldur."
+    },
+    {
+     "t": "AddRange ile yeniden eklemek",
+     "why": "AddRange ekleme içindir. Var olan anahtarlarla çakışma hatası alırsın."
+    }
+   ],
+   "explain": "ExecuteUpdateAsync kayıtları belleğe çekmeden koşulu ve atamayı doğrudan SQL'e çevirir. İş veritabanında, verinin yanında yapılır.",
+   "mentor": "Bedeli var: change tracker devre dışı kalır, yani SaveChanges interceptor'ların ve bellekteki nesnelerin haberi olmaz. Denetim kaydını interceptor ile tutuyorsan bu satırlar kayda geçmez."
+  },
+  {
+   "id": "ef-migration",
+   "topic": "efcore",
+   "kind": "order",
+   "q": "Canlıdaki FullName sütununu kesintisiz olarak FirstName ve LastName'e bölmek istiyorsun. Adımları sırala.",
+   "steps": [
+    "Yeni sütunları boş geçilebilir olarak ekle",
+    "Uygulamayı hem eski hem yeni sütunlara yazacak şekilde yayınla",
+    "Eski kayıtları yeni sütunlara taşı",
+    "Uygulamayı yeni sütunlardan okuyacak şekilde yayınla",
+    "Eski sütuna yazmayı bırak ve sütunu sil"
+   ],
+   "explain": "Yayın sırasında eski ve yeni sürüm birlikte çalışır. Her adım iki sürümle de uyumlu olmalıdır. Önce çift yazma başlamalı ki taşıma bittikten sonra gelen kayıtlar eksik kalmasın.",
+   "mentor": "Bu expand and contract kalıbıdır. Mülakatta \"her adımdan geri dönebilirim\" cümlesini ekle; silme en sona kaldığı için geri dönüş yolu hep açıktır."
+  },
+  {
+   "id": "ef-recall-slow",
+   "topic": "efcore",
+   "kind": "recall",
+   "q": "Canlıda bir EF Core sorgusu yavaş. İlk 10 dakikada ne yaparsın?",
+   "points": [
+    "Üretilen SQL'i ve süresini logdan ya da ToQueryString ile görürüm",
+    "N+1, gereksiz Include ve fazladan sütun var mı diye bakarım",
+    "Sorguyu gerçek veriyle çalıştırıp execution plan'ı incelerim",
+    "Uygun indeks ya da Select/sayfalama ile düzeltir, önce ve sonra ölçerim"
+   ],
+   "explain": "Tahminle indeks eklemek yerine önce ölçmek gerekir. Sorun çoğu zaman sorgunun yavaş olması değil, çok sayıda ya da gereğinden geniş olmasıdır.",
+   "mentor": "Cevabını \"ölç, daralt, düzelt, yeniden ölç\" sırasıyla ver. Mülakatçı burada çözümden çok yöntemini puanlar."
+  }
+ ]
+}

@@ -1,0 +1,129 @@
+{
+ "topic": {
+  "id": "aspnet",
+  "name": "ASP.NET Core ve API tasarımı"
+ },
+ "questions": [
+  {
+   "id": "asp-captive",
+   "topic": "aspnet",
+   "kind": "choice",
+   "q": "Singleton bir servisin constructor'ına Scoped bir DbContext verirsen ne olur?",
+   "answer": "DbContext uygulama boyunca yaşar ve istekler arasında paylaşılır",
+   "wrong": [
+    {
+     "t": "Her istekte yeni bir DbContext otomatik verilir",
+     "why": "Singleton bir kez kurulur, constructor'ı da bir kez çalışır. Yeni istek yeni context getirmez."
+    },
+    {
+     "t": "DbContext, Transient gibi davranmaya başlar",
+     "why": "Tam tersi: ömrü kısalmaz, onu tutan Singleton kadar uzar."
+    },
+    {
+     "t": "Bir sorun olmaz, DbContext thread-safe'tir",
+     "why": "DbContext thread-safe değildir. Eşzamanlı istekler hata ya da karışmış veri üretir."
+    }
+   ],
+   "explain": "Kısa ömürlü servis uzun ömürlü servise hapsolur; buna captive dependency denir. Development ortamında scope denetimi bunu açılışta yakalar, Production'da ise varsayılan olarak denetlenmez.",
+   "mentor": "Kural: bir servis kendinden kısa ömürlüsünü constructor'dan almamalı. BackgroundService içinde IServiceScopeFactory ile scope aç ya da IDbContextFactory kullan."
+  },
+  {
+   "id": "asp-pipeline",
+   "topic": "aspnet",
+   "kind": "order",
+   "q": "Bu middleware'leri bir API için önerilen sıraya diz.",
+   "steps": [
+    "UseExceptionHandler",
+    "UseRouting",
+    "UseAuthentication",
+    "UseAuthorization",
+    "MapControllers"
+   ],
+   "explain": "Hata yakalayıcı en dışta durur ki içerideki her hatayı görsün. Yetki kontrolü, hem hangi endpoint'e gidildiğini hem de kullanıcının kim olduğunu bilmek zorundadır; bu yüzden ikisinden sonra gelir.",
+   "mentor": "Middleware'i iç içe zarflar gibi düşün: istek dıştan içe, yanıt içten dışa geçer. Ezber cümlesi: \"Önce kimsin, sonra girebilir misin?\" Yani Authentication, sonra Authorization."
+  },
+  {
+   "id": "asp-idempotent",
+   "topic": "aspnet",
+   "kind": "choice",
+   "q": "İstemci zaman aşımı alıp POST /payments isteğini yeniden gönderdi. Çift çekimi en iyi ne önler?",
+   "answer": "İstemcinin gönderdiği Idempotency-Key'i tekil olarak saklamak",
+   "wrong": [
+    {
+     "t": "POST yerine GET kullanmak",
+     "why": "GET yan etkisiz olmalıdır. Üstelik ara katmanlar GET'i kendiliğinden tekrarlayabilir, risk artar."
+    },
+    {
+     "t": "Sunucudaki zaman aşımı süresini uzatmak",
+     "why": "İhtimali azaltır ama bitirmez. Yanıt yolda kaybolursa istemci yine tekrar dener."
+    },
+    {
+     "t": "Aynı tutarda ikinci ödemeyi reddetmek",
+     "why": "Müşteri aynı tutarda iki ayrı alışveriş yapabilir. Tutar, isteğin kimliği değildir."
+    }
+   ],
+   "explain": "İstemci işlem başına benzersiz bir anahtar üretir. Sunucu anahtarı ilk gördüğünde işlemi yapıp sonucu saklar, tekrarında saklanan sonucu döner. Yarışı önlemek için anahtarda unique constraint olmalıdır.",
+   "mentor": "Ödeme mülakatlarının gözde sorusudur. Kendi Sanal POS deneyiminden bir örnek ekle: \"Bankadan yanıt gelmediğinde ne yapıyorduk?\" sorusunun cevabı, idempotency'nin gerçek hayattaki hâlidir."
+  },
+  {
+   "id": "asp-status",
+   "topic": "aspnet",
+   "kind": "choice",
+   "q": "Kullanıcı giriş yapmış ama bu kaydı görme yetkisi yok. Hangi durum kodu uygundur?",
+   "answer": "403 Forbidden",
+   "wrong": [
+    {
+     "t": "401 Unauthorized",
+     "why": "Adı yanıltır: 401 \"seni tanımıyorum, giriş yap\" demektir. Burada kullanıcı tanınıyor."
+    },
+    {
+     "t": "400 Bad Request",
+     "why": "İstek biçimce doğru. Sorun istekte değil, yetkide."
+    },
+    {
+     "t": "409 Conflict",
+     "why": "409, kaynağın mevcut durumuyla çakışma içindir; örneğin eski sürümü güncellemek."
+    }
+   ],
+   "explain": "401 kimlik doğrulama, 403 yetkilendirme sorunudur. 401 alan istemci giriş yapıp yeniden deneyebilir; 403 alan için yeniden denemek anlamsızdır.",
+   "mentor": "Bir adım ötesi: kaydın varlığı bile gizliyse 404 dönmek bilinçli bir tercihtir. GitHub, erişimin olmayan private depolarda böyle yapar."
+  },
+  {
+   "id": "asp-cancel",
+   "topic": "aspnet",
+   "kind": "choice",
+   "q": "Action metoduna CancellationToken ekleyip EF Core sorgusuna geçirmek ne kazandırır?",
+   "answer": "İstemci bağlantıyı kesince gereksiz sorgu iptal edilebilir",
+   "wrong": [
+    {
+     "t": "Sorgu paralel çalışır ve daha hızlı biter",
+     "why": "Token hız kazandırmaz, yalnızca vazgeçme sinyali taşır."
+    },
+    {
+     "t": "Hata alan sorgu otomatik olarak yeniden denenir",
+     "why": "Yeniden deneme ayrı bir iştir: EnableRetryOnFailure ya da Polly gerekir."
+    },
+    {
+     "t": "Yanıt otomatik olarak önbelleğe alınır",
+     "why": "Önbellek için output caching gibi ayrı bir mekanizma gerekir."
+    }
+   ],
+   "explain": "ASP.NET Core bu parametreye HttpContext.RequestAborted'ı bağlar. Kullanıcı sayfayı kapattığında sinyal veritabanına kadar iner ve kimsenin beklemediği iş durur.",
+   "mentor": "Yazma işlemlerinde dikkatli ol: ödeme bankaya gittikten sonra istemci koptu diye kaydı iptal etmek istemezsin. Geri dönüşü olmayan noktadan sonra CancellationToken.None geçmek bilinçli bir karardır."
+  },
+  {
+   "id": "asp-recall-version",
+   "topic": "aspnet",
+   "kind": "recall",
+   "q": "Mobil uygulamaların kullandığı bir API'de kırıcı bir değişiklik yapman gerekiyor. Nasıl ilerlersin?",
+   "points": [
+    "Eski mobil sürümler telefonda kalır, bu yüzden eski sözleşme bir süre yaşamalı",
+    "Önce kırmadan çözmeyi dene: yeni alan ekle, eskiyi hemen silme",
+    "Mecbursan yeni sürüm aç (ör. /v2) ve ikisini birlikte çalıştır",
+    "Eski sürümün kullanımını ölç, kapanış tarihini duyur, trafik bitince kapat"
+   ],
+   "explain": "Web'de herkes bir anda yeni sürüme geçer, mobilde geçmez. API sürümlemesi teknikten çok bir iletişim ve ölçme işidir.",
+   "mentor": "Bu soru, rolü mobil uygulamanın arka ucu olan başvurularda çok olasıdır. \"Expand and contract\" terimini kullan: önce genişlet, istemciler geçsin, sonra daralt. Aynı kalıp veritabanı değişikliklerinde de geçerlidir."
+  }
+ ]
+}
