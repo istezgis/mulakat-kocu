@@ -26,11 +26,11 @@ Her push'ta üç iş yan yana koşar:
 
 - `matrix`: aynı adımlar iki işletim sisteminde.
 - `universal-apple-darwin`: tek dosya hem Apple Silicon hem Intel'de çalışır.
-- Mac dakikası private depoda 10 kat sayılır; bu yüzden yalnızca `release` dalı güncellenince ya da elle çalışır.
+- Mac dakikası private depoda 10 kat sayılır; bu yüzden yalnızca `package.json` değişince ya da elle çalışır.
 
 - `publish` işi dosyaları Releases sayfasına koyar. Yazma izni yalnızca onda vardır; derleme sırasında çalışan binlerce satır yabancı kod depoya yazamaz.
 
-Yeni sürüm: `package.json` içindeki `version`'ı artır, sonra `git push origin main:release`.
+Yeni sürüm: `package.json` içindeki `version`'ı artır ve `main`'e gönder.
 
 ## `deny.toml`
 

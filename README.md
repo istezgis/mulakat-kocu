@@ -23,7 +23,7 @@ npm test               # arayüz testleri
 npm run tauri build    # bu bilgisayar için kurulum dosyası üret
 ```
 
-Mac ve Windows kurulumlarını GitHub Actions üretir: `git push origin main:release`
+Mac ve Windows kurulumlarını GitHub Actions üretir: `package.json` içindeki `version` artıp `main`'e gönderilince çalışır, dosyalar Releases sayfasına düşer.
 
 ## Kodu anlamak
 

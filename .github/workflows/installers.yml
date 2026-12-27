@@ -1,12 +1,13 @@
 # Mac ve Windows kurulum dosyalarını üretir.
 # Private depoda Mac dakikası 10 kat sayıldığı için her push'ta değil,
-# yalnızca `release` dalı güncellenince ya da GitHub'daki "Run workflow" düğmesiyle çalışır.
+# yalnızca package.json değişince (yeni sürüm numarası) ya da GitHub'daki "Run workflow" düğmesiyle çalışır.
 name: Installers
 
 on:
   workflow_dispatch:
   push:
-    branches: [release]
+    branches: [main]
+    paths: [package.json]
 
 permissions:
   contents: read
