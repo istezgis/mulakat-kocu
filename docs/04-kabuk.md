@@ -1,0 +1,85 @@
+# Masaüstü kabuğu: `src-tauri`
+
+**Tauri ne yapar:** Pencereyi açar, içine arayüzü (HTML) yerleştirir, JavaScript ile Rust arasında köprü kurar. Electron'dan farkı: tarayıcı motorunu yanında taşımaz, işletim sistemininkini kullanır (Mac'te WebKit, Windows'ta WebView2). Kurulum dosyası bu yüzden küçüktür.
+
+## `main.rs`
+
+```rust
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+```
+
+Yayın sürümünde Windows'a "ben pencereli uygulamayım" der; arkada konsol açılmaz.
+
+```rust
+pub struct AppState {
+    coach: Mutex<Coach>,
+    writing: AtomicBool,
+}
+```
+
+- Bütün komutların paylaştığı durum; ASP.NET Core'daki singleton servis.
+- `AtomicBool`: "şu an soru yazılıyor mu?" bayrağı. Tek bir `bool` için kilit açmaya gerek yoktur.
+
+`fn coach(&self) -> MutexGuard<'_, Coach>`: dönen değer kilidin kendisidir. Kapsamdan çıkınca kilit bırakılır; `Monitor.Exit` yazmayı unutamazsın.
+
+`main` sırasıyla:
+
+1. Veritabanı yolunu bul. Klasör adı görünen ad değil, değişmeyen kimliktir (`APP_ID`). Uygulamanın adı değişse de kayıtların kaybolmaz.
+2. İlk argüman `mcp` ise sunucuyu çalıştır ve çık.
+3. Çekirdeği aç. İlk açılışsa bilgisayarın dilini kullan.
+4. Tauri'yi kur: `manage` durumu kaydeder (DI'a ekler), `invoke_handler` JavaScript'in çağırabileceği fonksiyonları listeler, `setup` arka plan işini başlatır.
+
+`generate_context!()` `tauri.conf.json`'u derleme anında okur.
+
+## `commands.rs`
+
+Controller katmanı. İş kuralı yoktur, yalnızca iletir.
+
+```rust
+#[tauri::command(async)]
+pub fn answer(state: State<AppState>, id: String, answer: Answer, confident: bool) -> CommandResult<Feedback> {
+    Ok(state.coach().answer(&id, &answer, confident, now())?)
+}
+```
+
+- Parametreler JSON'dan kendiliğinden çevrilir (model binding). `State<AppState>` ise istemciden değil Tauri'den gelir (`[FromServices]`).
+- `(async)`: komut arayüz iş parçacığında değil arka planda koşar. Yazmasaydık `ask_mentor` sürerken pencere donardı.
+- `Ok(…?)`: `?` çekirdek hatasını `Failure`'a çevirir. Bunu `impl From<…> for Failure` sağlar.
+
+`ask_mentor` ve `add_job_from_posting` içindeki blok önemlidir:
+
+```rust
+let (settings, question) = {
+    let coach = state.coach();
+    …
+};  // kilit burada bırakılır
+let mentor = cli::choose(&settings.mentor)?;
+```
+
+Mentor dakikalarca sürebilir. Kilit elde tutulsaydı uygulama o süre boyunca donmuş gibi olurdu. Kural: **kilitliyken yavaş iş yapma**.
+
+## `background.rs`
+
+`start_daily` açılıştan 5 saniye sonra bakar: mentor açık mı, en az bir soru çözülmüş mü, bugünkü hak duruyor mu? Hepsi tamamsa `write` çalışır.
+
+```rust
+if state.writing.swap(true, Ordering::SeqCst) {
+    return;
+}
+```
+
+- `swap`: `true` yaz, eskisini ver. Tek adımda olduğu için iki iş parçacığı aynı anda "boşmuş" diyemez. Önce okuyup sonra yazsaydık diyebilirdi (**race condition**).
+
+`write_batch` üç bölümdür: kilitle ve özeti al, kilitsiz üret, kilitle ve kaydet.
+
+`app.emit("writing", …)` arayüze olay gönderir. SignalR ile istemciye haber vermek gibi.
+
+## `tauri.conf.json`
+
+- `identifier`: işletim sisteminin tanıdığı değişmez kimlik.
+- `csp`: sayfa yalnızca kendi dosyalarını yükleyebilir, internete çıkamaz. Arayüzde bir açık olsa bile dışarıya veri gönderemez.
+- `signingIdentity: "-"`: geçici imza. Apple Silicon imzasız programı hiç çalıştırmaz. Bu, Apple onayı **değildir**; satış için Apple Developer hesabı gerekir.
+
+## `capabilities/default.json`
+
+Arayüzün izin listesi. Yalnızca pencere temasını değiştirebilir ve `https://` bağlantısı açabilir. Dosya okuma izni yoktur. **Least privilege.**
