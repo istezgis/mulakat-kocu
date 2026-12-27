@@ -22,6 +22,7 @@ import type {
 } from "./api";
 import { App } from "./App";
 import { systemTexts, texts } from "./i18n";
+import { readReset } from "./mentor/resets";
 
 const settings: Settings = { lang: "tr", theme: "dark", mentor: "auto", profile: "", setup_done: true };
 const topic = (id: string, name: string, score: number | null): Topic => ({
@@ -571,4 +572,84 @@ test("arayüzün çağırdığı her komut Rust tarafında kayıtlıdır", () =>
   const names = [...api.matchAll(/(?:invoke|upload)<.*?>\("(\w+)"/g)].map((match) => match[1]);
   expect(names.length).toBeGreaterThan(10);
   for (const name of names) expect(main).toContain(`commands::${name},`);
+});
+
+const spent = { provider: "claude", work: "case", requests: 3, failed: 1, uncounted: 1, input: 1200, cached: 300, output: 45 };
+const account = {
+  signed_in: true,
+  email: "biri@example.com",
+  plan: "max",
+  limits: [
+    { minutes: 300, model: null, used_percent: 4, resets_at: null, resets_text: "7pm" },
+    { minutes: 10080, model: "Opus", used_percent: 10, resets_at: 1_798_776_000, resets_text: null },
+  ],
+};
+
+test("bağlı hesap üst satırdan açılır: kim, ne kaldı, ne harcandı", async () => {
+  answers.mentor_status = () => [claude];
+  answers.mentor_account = () => account;
+  answers.mentor_usage = () => ({ today: [], week: [spent], total: [spent, { ...spent, provider: "chatgpt" }], since: 1 });
+  render(<App />);
+  await click("Claude bağlı");
+  const dialog = await screen.findByRole("dialog", { name: "Hesap ve kullanım" });
+  await within(dialog).findByText("biri@example.com, Max planı");
+  within(dialog).getByText("%96 kaldı");
+  within(dialog).getByText("Haftalık sınır (Opus)");
+  within(dialog).getByText("Bu dönemde istek yok.");
+  fireEvent.click(within(dialog).getByRole("radio", { name: "Toplam" }));
+  // Öteki mentorun harcaması bu toplama karışmaz.
+  within(dialog).getByRole("row", { name: "Toplam 3 1.200 300 45" });
+  within(dialog).getByText("1 isteğin token sayısı bildirilmedi, toplama girmedi.");
+  const [period] = called("mentor_usage") as { today: number; week: number }[];
+  expect(new Date(period!.today * 1000).getHours()).toBe(0);
+  expect(new Date(period!.week * 1000).getHours()).toBe(0);
+});
+
+test("bilgi gelmezse uydurulmaz, resmî sayfa açılabilir", async () => {
+  answers.mentor_status = () => [claude];
+  answers.mentor_account = () => ({ signed_in: true, email: null, plan: null, limits: [] });
+  answers.mentor_usage = () => ({ today: [], week: [], total: [], since: null });
+  render(<App />);
+  await goTo("Ayarlar");
+  await screen.findByText("Hesap adı alınamadı");
+  screen.getByText("Claude kalan miktarı bildirmiyor.");
+  await click("Claude kullanım sayfasını aç");
+  expect(called("open_usage_page")).toEqual([{ provider: "claude" }]);
+});
+
+test("çıkış önce sorar, vazgeçilebilir, hata olursa hesap bağlı kalır", async () => {
+  answers.mentor_status = () => [claude];
+  answers.mentor_account = () => account;
+  answers.mentor_usage = () => ({ today: [], week: [], total: [], since: null });
+  answers.mentor_busy = () => true;
+  let works = false;
+  answers.sign_out = () => {
+    if (!works) throw { code: "sign_out_failed", message: "keychain is locked" };
+    return { ...claude, signed_in: false };
+  };
+  render(<App />);
+  await click("Claude bağlı");
+  await click("Claude hesabından çıkış yap");
+  await screen.findByText(/Mentor şu an bir iş yapıyor.*Claude Code programının oturumu da kapanır/);
+  await click("Vazgeç");
+  expect(called("sign_out")).toHaveLength(0);
+
+  await click("Claude hesabından çıkış yap");
+  await click("Çıkış yap");
+  await screen.findByText(/hesabın hâlâ bağlı/);
+  works = true;
+  await click("Claude hesabından çıkış yap");
+  await click("Çıkış yap");
+  await screen.findByRole("button", { name: "Mentor bağla" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("Claude'un yazıyla verdiği yenilenme zamanı okunur", () => {
+  const now = new Date(2026, 11, 27, 20, 0);
+  const read = (text: string) => readReset(text, now)?.getTime();
+  expect(read("9:30pm")).toBe(new Date(2026, 11, 27, 21, 30).getTime());
+  expect(read("7am")).toBe(new Date(2026, 11, 28, 7).getTime());
+  expect(read("Jan 1 at 12am")).toBe(new Date(2027, 0, 1).getTime());
+  expect(read("Jan 1, 2027 at 7am")).toBe(new Date(2027, 0, 1, 7).getTime());
+  expect(readReset("soon", now)).toBeNull();
 });

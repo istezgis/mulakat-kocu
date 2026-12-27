@@ -8,7 +8,7 @@ import { ExerciseProvider } from "./exercise/ExerciseContext";
 import { ExerciseNotice } from "./exercise/ExerciseNotice";
 import { systemTexts, TextsProvider, texts } from "./i18n";
 import { useLoad } from "./load";
-import { ConnectDialog } from "./mentor/ConnectDialog";
+import { AccountDialog, ConnectDialog } from "./mentor/ConnectDialog";
 import { MentorProvider, useMentor } from "./mentor/MentorContext";
 import { Cases } from "./screens/Cases";
 import { type JobChoice, Jobs } from "./screens/Jobs";
@@ -239,6 +239,7 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
         </main>
       </div>
       <ConnectDialog />
+      <AccountDialog />
     </ExerciseProvider>
   );
 }

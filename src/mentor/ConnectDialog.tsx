@@ -1,49 +1,30 @@
-import { useEffect, useRef } from "react";
 import { useTexts } from "../i18n";
+import { AccountPanel } from "./AccountPanel";
 import { Connect } from "./Connect";
+import { Dialog } from "./Dialog";
 import { useMentor } from "./MentorContext";
 
 /** Mentor gereken her yerden açılan pencere. Kapatmak süren bağlanmayı durdurmaz; üst satırda görünür. */
 export function ConnectDialog() {
-  const { isOpen } = useMentor();
-  return isOpen ? <OpenDialog /> : null;
-}
-
-function OpenDialog() {
   const t = useTexts();
-  const { close } = useMentor();
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    const before = document.activeElement;
-    // `showModal` arkadaki sayfayı klavyeye de kapatır. Olmayan eski motorda pencere yine görünür.
-    if (typeof element.showModal === "function") element.showModal();
-    else element.setAttribute("open", "");
-    return () => {
-      if (before instanceof HTMLElement) before.focus({ preventScroll: true });
-    };
-  }, []);
-
+  const { isOpen, close } = useMentor();
+  if (!isOpen) return null;
   return (
-    <dialog
-      ref={dialog}
-      className="dialog"
-      aria-label={t.mentor.dialogTitle}
-      onCancel={(event) => {
-        event.preventDefault();
-        close();
-      }}
-    >
-      <header className="spread">
-        <h2>{t.mentor.dialogTitle}</h2>
-        <button className="quiet" onClick={close}>
-          {t.common.close}
-        </button>
-      </header>
+    <Dialog title={t.mentor.dialogTitle} onClose={close}>
       <p className="muted">{t.mentor.dialogHint}</p>
       <Connect />
-    </dialog>
+    </Dialog>
+  );
+}
+
+/** Üst satırdaki "ChatGPT bağlı" yazısından açılır. Çıkış yapılınca gösterecek hesap kalmaz, kapanır. */
+export function AccountDialog() {
+  const t = useTexts();
+  const { connected, isAccountOpen, showAccount } = useMentor();
+  if (!isAccountOpen || !connected) return null;
+  return (
+    <Dialog title={t.account.title} onClose={() => showAccount(false)}>
+      <AccountPanel key={connected} provider={connected} />
+    </Dialog>
   );
 }

@@ -214,7 +214,34 @@ export type ConnectStep =
   /** `page`: tarayıcı açılmadıysa düğmeyle açılabilir. `code`: sayfa bir kod verirse yapıştırılabilir. */
   | { step: "waiting"; page: boolean; code: boolean };
 /** Uzun süren ve iptal edilebilen mentor işleri. */
-export type Work = "connect" | "exercise" | "posting" | "requirements" | "case";
+export type Work = "connect" | "exercise" | "posting" | "requirements" | "case" | "talk";
+/** Token harcayan işler; adları src-tauri/src/work.rs ve background.rs yazar. */
+export type Spender = Exclude<Work, "connect"> | "questions";
+
+/** Bir kullanım sınırı. Zamanı Codex sayı, Claude yazı olarak verir. */
+export type Limit = {
+  /** 300: beş saatlik, 10080: haftalık. */
+  minutes: number | null;
+  model: string | null;
+  used_percent: number;
+  resets_at: number | null;
+  resets_text: string | null;
+};
+export type Account = { signed_in: boolean; email: string | null; plan: string | null; limits: Limit[] };
+
+export type UsageRow = {
+  provider: MentorStatus["provider"];
+  work: Spender;
+  requests: number;
+  failed: number;
+  /** Token sayısı bildirilmeyen istekler; toplamlara girmez. */
+  uncounted: number;
+  /** Önbellekten okunanlar hariç girdi. */
+  input: number;
+  cached: number;
+  output: number;
+};
+export type Usage = { today: UsageRow[]; week: UsageRow[]; total: UsageRow[]; since: number | null };
 
 export type ErrorCode =
   | "core"
@@ -232,6 +259,7 @@ export type ErrorCode =
   | "install_failed"
   | "connect_timeout"
   | "connect_failed"
+  | "sign_out_failed"
   | "crashed"
   | "db_locked"
   | "db_full"
@@ -307,6 +335,13 @@ export const api = {
   /** Egzersiz yazılırken: hangi aşamada. */
   onExerciseStep: (handle: (step: "writing" | "checking") => void) =>
     listen<"writing" | "checking">("exercise", (event) => handle(event.payload)),
+
+  /** Bağlı hesap ve kalan kullanım; birkaç saniye sürebilir, kullanım hakkından düşmez. */
+  mentorAccount: (provider: Provider) => invoke<Account>("mentor_account", { provider }),
+  mentorUsage: (today: number, week: number) => invoke<Usage>("mentor_usage", { today, week }),
+  mentorBusy: () => invoke<boolean>("mentor_busy"),
+  signOut: (provider: Provider) => invoke<MentorStatus>("sign_out", { provider }),
+  openUsagePage: (provider: Provider) => invoke<void>("open_usage_page", { provider }),
 
   removeQuestion: (id: string) => invoke<boolean>("remove_question", { id }),
   mentorStatus: () => invoke<MentorStatus[]>("mentor_status"),

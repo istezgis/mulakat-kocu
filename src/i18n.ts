@@ -6,7 +6,7 @@
  */
 import { createContext, useContext } from "react";
 import type { Area } from "./areas";
-import type { ErrorCode, Lang, Level, MentorChoice, Need, Outcome, Provider, State } from "./api";
+import type { ErrorCode, Lang, Level, MentorChoice, Need, Outcome, Provider, Spender, State } from "./api";
 
 const percent = (score: number) => Math.round(score * 100);
 /** İngilizcede tekil ve çoğul. */
@@ -80,6 +80,53 @@ const tr = {
     codeSent: "Kod gönderildi, yanıt bekleniyor.",
     cancelled: "Bağlanma iptal edildi.",
     noPassword: "Şifreni bu uygulama görmez, girişi tarayıcıda yaparsın.",
+  },
+  account: {
+    title: "Hesap ve kullanım",
+    programs: { claude: "Claude Code", chatgpt: "Codex" } satisfies Record<Provider, string>,
+    noName: "Hesap adı alınamadı",
+    plan: (name: string) => `${name} planı`,
+    signOut: "Çıkış yap",
+    signOutOf: (name: string) => `${name} hesabından çıkış yap`,
+    confirm: (program: string) =>
+      `Bu bilgisayardaki ${program} programının oturumu da kapanır. TUTOD'daki kayıtların durur, sonra başka bir hesapla bağlanabilirsin.`,
+    busy: "Mentor şu an bir iş yapıyor, çıkarsan o iş yarım kalır.",
+    leaving: "Çıkış yapılıyor",
+    left: "Kalan",
+    asking: (name: string) => `${name} hesabına bakılıyor`,
+    window: (minutes: number | null) =>
+      minutes === null
+        ? "Kullanım sınırı"
+        : minutes === 10080
+          ? "Haftalık sınır"
+          : minutes % 1440 === 0
+            ? `${minutes / 1440} günlük sınır`
+            : `${Math.round(minutes / 60)} saatlik sınır`,
+    remaining: (percent: string) => `${percent} kaldı`,
+    today: (time: string) => `bugün ${time}`,
+    renews: (when: string) => `Yenilenme: ${when}`,
+    wholeAccount: (time: string) =>
+      `Saat ${time} bilgisi. Bu hesabı kullandığın bütün uygulamaları kapsar. Token olarak kalan miktar bildirilmiyor.`,
+    unknownLeft: (name: string) => `${name} kalan miktarı bildirmiyor.`,
+    refresh: "Yenile",
+    page: (name: string) => `${name} kullanım sayfasını aç`,
+    spent: "TUTOD'un harcadığı token",
+    periods: { today: "Bugün", week: "7 gün", total: "Toplam" },
+    columns: { work: "İş", requests: "İstek", input: "Girdi", cached: "Önbellek", output: "Çıktı" },
+    works: {
+      questions: "Günlük sorular",
+      exercise: "Egzersiz",
+      posting: "İlan okuma",
+      requirements: "Şart çıkarma",
+      case: "Vaka",
+      talk: "Mentora soru",
+    } satisfies Record<Spender, string>,
+    sum: "Toplam",
+    nothing: "Bu dönemde istek yok.",
+    failed: (n: number) => `${n} istek başarısız oldu, istek sayısına dahil.`,
+    uncounted: (n: number) => `${n} isteğin token sayısı bildirilmedi, toplama girmedi.`,
+    since: (day: string) => `Sayım ${day} tarihinde başladı, önceki istekler sayılmadı.`,
+    notStarted: "Sayım bundan sonraki ilk istekle başlar, önceki istekler sayılmadı.",
   },
   setup: {
     title: "Mentorunu seç",
@@ -413,6 +460,7 @@ const tr = {
     not_installed: "Mentorun programı bu bilgisayarda kurulu değil. Bağlan'a basınca kurulumu onaylayabilirsin.",
     install_failed: "Kurulum tamamlanamadı. İnternet bağlantını kontrol edip yeniden dene.",
     connect_timeout: "Giriş zamanında tamamlanmadı. Yeniden bağlan ve tarayıcıdaki sayfayı onayla.",
+    sign_out_failed: "Çıkış yapılamadı, hesabın hâlâ bağlı. Yeniden dene.",
     connect_failed: "Giriş tamamlanamadı. Yeniden bağlanmayı dene.",
     doc_too_big: "Dosya 20 MB'tan büyük. Yalnızca ilan sayfalarını içeren daha küçük bir dosya kullan.",
     doc_unsupported: "Bu dosya türü okunamıyor. PDF, DOCX, TXT, MD ya da JSON olarak kaydedip yeniden dene.",
@@ -488,6 +536,53 @@ const en: Texts = {
     codeSent: "Code sent, waiting for a reply.",
     cancelled: "Connecting was cancelled.",
     noPassword: "This app never sees your password. You sign in from your browser.",
+  },
+  account: {
+    title: "Account and usage",
+    programs: { claude: "Claude Code", chatgpt: "Codex" },
+    noName: "Account name unavailable",
+    plan: (name) => `${name} plan`,
+    signOut: "Sign out",
+    signOutOf: (name) => `Sign out of ${name}`,
+    confirm: (program) =>
+      `This also signs you out of ${program} on this computer. Your TUTOD data stays, and you can connect another account afterwards.`,
+    busy: "Your mentor is working on something, and signing out will interrupt it.",
+    leaving: "Signing out",
+    left: "Remaining",
+    asking: (name) => `Checking your ${name} account`,
+    window: (minutes) =>
+      minutes === null
+        ? "Usage limit"
+        : minutes === 10080
+          ? "Weekly limit"
+          : minutes % 1440 === 0
+            ? `${minutes / 1440}-day limit`
+            : `${Math.round(minutes / 60)}-hour limit`,
+    remaining: (percent) => `${percent} left`,
+    today: (time) => `today ${time}`,
+    renews: (when) => `Renews: ${when}`,
+    wholeAccount: (time) =>
+      `As of ${time}. Covers every app that uses this account. The remaining amount is not reported in tokens.`,
+    unknownLeft: (name) => `${name} doesn't report what is left.`,
+    refresh: "Refresh",
+    page: (name) => `Open the ${name} usage page`,
+    spent: "Tokens used by TUTOD",
+    periods: { today: "Today", week: "7 days", total: "Total" },
+    columns: { work: "Task", requests: "Requests", input: "Input", cached: "Cached", output: "Output" },
+    works: {
+      questions: "Daily questions",
+      exercise: "Exercises",
+      posting: "Reading postings",
+      requirements: "Finding requirements",
+      case: "Cases",
+      talk: "Asking the mentor",
+    },
+    sum: "Total",
+    nothing: "No requests in this period.",
+    failed: (n) => `${count(n, "request")} failed and ${n === 1 ? "is" : "are"} included in the count.`,
+    uncounted: (n) => `No token count was reported for ${count(n, "request")}, so the totals leave ${n === 1 ? "it" : "them"} out.`,
+    since: (day) => `Counting started on ${day}. Earlier requests were not counted.`,
+    notStarted: "Counting starts with the next request. Earlier requests were not counted.",
   },
   setup: {
     title: "Choose your mentor",
@@ -820,6 +915,7 @@ const en: Texts = {
     not_installed: "The mentor's program isn't installed on this computer. Press Connect to approve the install.",
     install_failed: "The install didn't finish. Check your internet connection and try again.",
     connect_timeout: "Sign-in wasn't finished in time. Connect again and approve the page in your browser.",
+    sign_out_failed: "Signing out didn't work, so the account is still connected. Try again.",
     connect_failed: "Sign-in didn't finish. Try connecting again.",
     doc_too_big: "The file is over 20 MB. Use a smaller file with only the posting pages.",
     doc_unsupported: "This file type can't be read. Save it as PDF, DOCX, TXT, MD or JSON and try again.",

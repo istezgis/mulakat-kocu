@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { api, type Failure, type MentorChoice, type Settings, type Theme, toFailure, type Writing } from "../api";
 import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
+import { AccountPanel } from "../mentor/AccountPanel";
 import { Connect } from "../mentor/Connect";
 import { useMentor } from "../mentor/MentorContext";
 import { Choice, WritingNote } from "../ui";
@@ -25,6 +26,8 @@ export function SettingsScreen({ settings, writing, onSave }: Props) {
     }
   };
   const save = (part: Partial<Settings>) => void run(() => onSave({ ...settings, ...part }));
+
+  const signedIn = (mentor.statuses ?? []).filter((status) => status.signed_in);
 
   return (
     <div className="settings column">
@@ -74,6 +77,15 @@ export function SettingsScreen({ settings, writing, onSave }: Props) {
         )}
         <WritingNote writing={writing} />
       </section>
+
+      {signedIn.length > 0 && (
+        <section>
+          <h2>{t.account.title}</h2>
+          {signedIn.map(({ provider }) => (
+            <AccountPanel key={provider} provider={provider} />
+          ))}
+        </section>
+      )}
 
       <section>
         <h2>

@@ -46,6 +46,10 @@ type Mentor = {
   switchTo: (provider: Provider, then?: () => void) => void;
   /** Oturumu düşen mentora yeniden giriş yaptırır, sonra `then` sürer. */
   reconnect: (provider: Provider, then?: () => void) => void;
+  /** Çıkış yapıldı; programın bildirdiği yeni durum yerine konur. */
+  signedOut: (status: MentorStatus) => void;
+  isAccountOpen: boolean;
+  showAccount: (open: boolean) => void;
   /** Mentor varsa hemen yapar, yoksa önce bağlanmayı ister. */
   withMentor: (work: () => void) => void;
 };
@@ -68,6 +72,9 @@ const MentorContext = createContext<Mentor>({
   close: nothing,
   switchTo: nothing,
   reconnect: nothing,
+  signedOut: nothing,
+  isAccountOpen: false,
+  showAccount: nothing,
   withMentor: nothing,
 });
 export const useMentor = () => useContext(MentorContext);
@@ -87,6 +94,7 @@ export function MentorProvider({ choice, onConnected, children }: Props) {
   const [checkFailure, setCheckFailure] = useState<Failure>();
   const [flow, setFlow] = useState<Flow>({ at: "idle" });
   const [isOpen, setOpen] = useState(false);
+  const [isAccountOpen, showAccount] = useState(false);
   const running = useRef<object | null>(null);
   const pending = useRef<(() => void) | undefined>(undefined);
   const chosen = useRef(false);
@@ -113,6 +121,12 @@ export function MentorProvider({ choice, onConnected, children }: Props) {
     );
     return () => void stop.then((unlisten) => unlisten());
   }, [recheck]);
+
+  const replace = useCallback(
+    (status: MentorStatus) =>
+      setStatuses((now) => [...(now ?? []).filter((other) => other.provider !== status.provider), status]),
+    [],
+  );
 
   const connected = useMemo(() => {
     if (choice === "off") return null;
@@ -154,7 +168,7 @@ export function MentorProvider({ choice, onConnected, children }: Props) {
       try {
         const status = await api.connect(provider, how);
         if (!status.signed_in) throw { code: "connect_failed", message: "" } satisfies Failure;
-        setStatuses((now) => [...(now ?? []).filter((other) => other.provider !== provider), status]);
+        replace(status);
         if (running.current === mine) await finish(provider);
       } catch (error) {
         if (running.current !== mine) return;
@@ -166,7 +180,7 @@ export function MentorProvider({ choice, onConnected, children }: Props) {
         if (running.current === mine) running.current = null;
       }
     },
-    [askInstall, finish],
+    [askInstall, finish, replace],
   );
 
   const begin = useCallback(
@@ -232,6 +246,12 @@ export function MentorProvider({ choice, onConnected, children }: Props) {
       setOpen(true);
       void run(provider, "again");
     },
+    signedOut: (status) => {
+      showAccount(false);
+      replace(status);
+    },
+    isAccountOpen,
+    showAccount,
     close: () => {
       setOpen(false);
       if (!running.current) {

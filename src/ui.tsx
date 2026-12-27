@@ -50,16 +50,25 @@ type ConfirmProps = {
   /** Onay düğmesi; boşsa `label`. */
   action?: string;
   className?: string;
+  /** Soru açılırken; metin o anki duruma göre değişecekse. */
+  onAsk?: () => void;
   onConfirm: () => void;
 };
 
 /** İki adımlı işlem: önce ne olacağını yazar, sonra yapar. Odak güvenli seçenekte başlar. */
-export function Confirm({ label, name, question, action, className = "quiet", onConfirm }: ConfirmProps) {
+export function Confirm({ label, name, question, action, className = "quiet", onAsk, onConfirm }: ConfirmProps) {
   const t = useTexts();
   const [asking, setAsking] = useState(false);
   if (!asking) {
     return (
-      <button className={className} aria-label={name} onClick={() => setAsking(true)}>
+      <button
+        className={className}
+        aria-label={name}
+        onClick={() => {
+          onAsk?.();
+          setAsking(true);
+        }}
+      >
         {label}
       </button>
     );
