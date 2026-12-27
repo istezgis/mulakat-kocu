@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Answer, Feedback, Question } from "../api";
 import { useTexts } from "../i18n";
-import { Submit, useNumberKeys } from "./Submit";
+import { letter, Submit, useOptionKeys } from "./Submit";
 
 export type PartProps = {
   question: Question;
@@ -13,7 +13,7 @@ export type PartProps = {
 export function ChoiceQuestion({ question, feedback, onSubmit }: PartProps) {
   const t = useTexts();
   const [picked, setPicked] = useState<string>();
-  useNumberKeys(question.options.length, !feedback, (index) => setPicked(question.options[index]));
+  useOptionKeys(question.options.length, !feedback, (index) => setPicked(question.options[index]));
 
   return (
     <>
@@ -33,7 +33,7 @@ export function ChoiceQuestion({ question, feedback, onSubmit }: PartProps) {
                   onChange={() => setPicked(option)}
                 />
                 <span className="key" aria-hidden="true">
-                  {index + 1}
+                  {letter(index)}
                 </span>
                 <span>{option}</span>
               </label>
@@ -47,7 +47,7 @@ export function ChoiceQuestion({ question, feedback, onSubmit }: PartProps) {
       </ol>
       {!feedback && (
         <Submit
-          keys={`${t.quiz.pickKeys(question.options.length)}, ${t.quiz.submitKeys}`}
+          keys={`${t.quiz.pickKeys(letter(question.options.length - 1))}, ${t.quiz.submitKeys}`}
           ready={picked !== undefined}
           onAnswer={(confident) => picked && void onSubmit({ kind: "choice", text: picked }, confident)}
         />

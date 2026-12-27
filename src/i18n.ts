@@ -50,7 +50,7 @@ const tr = {
     recallSave: "Kaydet",
     sure: "Eminim",
     guess: "Tahmin",
-    pickKeys: (n: number) => `Şık için 1-${n}`,
+    pickKeys: (last: string) => `Şık için A-${last}`,
     submitKeys: "Eminim için Enter, Tahmin için T",
     yourPlace: (n: number) => `Sen ${n}. sıraya koydun`,
     outcome: {
@@ -184,7 +184,7 @@ const en: Texts = {
     recallSave: "Save",
     sure: "I'm sure",
     guess: "Guess",
-    pickKeys: (n) => `1-${n} to choose`,
+    pickKeys: (last) => `A-${last} to choose`,
     submitKeys: "Enter for I'm sure, T for Guess",
     yourPlace: (n) => `You put this at ${n}`,
     outcome: {

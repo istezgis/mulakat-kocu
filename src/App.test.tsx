@@ -67,11 +67,11 @@ test("tur baştan sona yürür ve yanıtlar doğru biçimde gönderilir", async 
   render(<App />);
   fireEvent.click(await screen.findByRole("button", { name: "Başla" }));
 
-  // Çoktan seçmeli, klavyeyle: 1, sonra Enter (eminim).
+  // Çoktan seçmeli, klavyeyle: A, sonra Enter (eminim).
   await screen.findByRole("heading", { name: "Hangisi?" });
   press("Enter");
   expect(called("answer")).toHaveLength(0);
-  press("1");
+  press("a");
   press("Enter");
   await screen.findByText("Yanlış, üstelik emindin");
   screen.getByText("Çünkü elma değil.");

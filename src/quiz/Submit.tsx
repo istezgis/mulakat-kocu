@@ -36,14 +36,19 @@ export function Submit({ ready, keys, onAnswer }: Props) {
   );
 }
 
-/** 1-9 tuşlarıyla seçim. `count` seçenek sayısıdır; `active` değilse tuşlar dinlenmez. */
-export function useNumberKeys(count: number, active: boolean, onPick: (index: number) => void) {
+/** Şıkların harfi. Rakam olsaydı "3" yazan şıkkın önünde "1" dururdu. */
+export const letter = (index: number) => String.fromCharCode(65 + index);
+
+/** A-D ya da 1-4 tuşlarıyla seçim. `active` değilse tuşlar dinlenmez. */
+export function useOptionKeys(count: number, active: boolean, onPick: (index: number) => void) {
   useEffect(() => {
     if (!active) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const number = Number(event.key);
-      if (Number.isInteger(number) && number >= 1 && number <= count) onPick(number - 1);
+      const key = event.key.toUpperCase();
+      for (let index = 0; index < count; index++) {
+        if (key === letter(index) || key === String(index + 1)) onPick(index);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
