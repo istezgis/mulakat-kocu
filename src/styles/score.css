@@ -49,14 +49,15 @@ thead button {
 }
 [aria-sort="ascending"] button,
 [aria-sort="descending"] button {
+  /* Yön oku başlıktan ayrı satıra düşmesin. */
+  white-space: nowrap;
   color: var(--ink);
   font-weight: 600;
 }
-/* Boşluğa taşar: dar pencerede başlığı iki satıra bölmesin. */
 .sort {
   width: 8px;
   height: 6px;
-  margin: 0 -13px 0 5px;
+  margin-left: 5px;
   fill: currentColor;
 }
 .job-cell {
