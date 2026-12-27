@@ -1,1 +1,173 @@
-{}
+{
+ "csharp": [
+  {
+   "url": "https://www.youtube.com/watch?v=R-z2Hv-7nxk",
+   "title": "Deep .NET: Writing async/await from scratch in C# with Stephen Toub and Scott Hanselman",
+   "channel": "dotnet"
+  }
+ ],
+ "aspnet": [
+  {
+   "url": "https://www.youtube.com/watch?v=0q1D1EVvUCI",
+   "title": ".NET Dependency Injection Done Right",
+   "channel": "Milan Jovanović"
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=a4K0YKGMioE",
+   "title": "Creating custom dependency scopes in .NET",
+   "channel": "Nick Chapsas"
+  }
+ ],
+ "efcore": [
+  {
+   "url": "https://www.youtube.com/watch?v=8cH0mUdaV_s",
+   "title": "N+1 Query Problem with a custom EF Core detector!",
+   "channel": "Hamed Fathi"
+  }
+ ],
+ "sql": [
+  {
+   "url": "https://www.youtube.com/watch?v=ACzguQ-AT-c",
+   "title": "How to Think Like the SQL Server Engine, Part 1: The Clustered Index",
+   "channel": "Brent Ozar Unlimited"
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=HhqOrbX3Bls",
+   "title": "How to Think Like the Engine Part 1",
+   "channel": "Brent Ozar Unlimited"
+  }
+ ],
+ "architecture": [
+  {
+   "url": "https://www.youtube.com/watch?v=SUiWfhAhgQw",
+   "title": "Vertical Slice Architecture - Jimmy Bogard",
+   "channel": "NDC Conferences"
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=8oY4j1dmw0k",
+   "title": "GREG YOUNG: CQRS, domain events, event sourcing and how to apply DDD",
+   "channel": "Build Stuff - #1 Software Dev Conf"
+  }
+ ],
+ "microservices": [
+  {
+   "url": "https://www.youtube.com/watch?v=HLOFyaNc_tA",
+   "title": "Outbox Pattern Explained | Solve Distributed Transactions in Microservices",
+   "channel": "AWS Cloud Bytes"
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=eTTCIJZNPdo",
+   "title": "What is the Saga Microservices Pattern? | Saga Pattern Explained in 3 Minutes",
+   "channel": "Java Guides"
+  }
+ ],
+ "kubernetes": [
+  {
+   "url": "https://www.youtube.com/watch?v=PziYflu8cB8",
+   "title": "Kubernetes Explained in 100 Seconds",
+   "channel": "Fireship"
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=cC46cg5FFAM",
+   "title": "What is Kubernetes?",
+   "channel": "Google Cloud Tech"
+  }
+ ],
+ "nosql": [
+  {
+   "url": "https://www.youtube.com/watch?v=wh98s0XhMmQ",
+   "title": "Caching Pitfalls Every Developer Should Know",
+   "channel": "ByteByteGo"
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=WQ61RL1GpEE",
+   "title": "I've been using Redis wrong this whole time...",
+   "channel": "Dreams of Code"
+  }
+ ],
+ "payments": [
+  {
+   "url": "https://www.youtube.com/watch?v=Pu0jiwA5Nwo",
+   "title": "Nobody likes being charged twice!",
+   "channel": "Stripe Developers"
+  }
+ ],
+ "finance": [
+  {
+   "url": "https://www.youtube.com/watch?v=I7FDx4DPapw",
+   "title": "Relationship between bond prices and interest rates | Finance & Capital Markets | Khan Academy",
+   "channel": "Khan Academy"
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=mS7t91U9Qqg",
+   "title": "Treasury bond prices and yields | Stocks and bonds | Finance & Capital Markets | Khan Academy",
+   "channel": "Khan Academy"
+  }
+ ],
+ "security": [
+  {
+   "url": "https://www.youtube.com/watch?v=996OiexHze0",
+   "title": "OAuth 2.0 and OpenID Connect (in plain English)",
+   "channel": "OktaDev"
+  }
+ ],
+ "llm": [
+  {
+   "url": "https://www.youtube.com/watch?v=wjZofJX0v4M",
+   "title": "Transformers, the tech behind LLMs | Deep Learning Chapter 5",
+   "channel": "3Blue1Brown"
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=T-D1OfcDW1M",
+   "title": "What is Retrieval-Augmented Generation (RAG)?",
+   "channel": "IBM Technology"
+  }
+ ],
+ "agents": [
+  {
+   "url": "https://www.youtube.com/watch?v=kQmXtrmQ5Zg",
+   "title": "Building Agents with Model Context Protocol - Full Workshop with Mahesh Murag of Anthropic",
+   "channel": "AI Engineer"
+  }
+ ],
+ "python": [
+  {
+   "url": "https://www.youtube.com/watch?v=Er87Vv9zPa8",
+   "title": "How to Deal With Concurrency in Python",
+   "channel": "ArjanCodes"
+  }
+ ],
+ "frontend": [
+  {
+   "url": "https://www.youtube.com/watch?v=8aGhZQkoFbQ",
+   "title": "What the heck is the event loop anyway? | Philip Roberts | JSConf EU",
+   "channel": "JSConf"
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=n1a2eQ0Zyls",
+   "title": "Angular Signals: The Complete Guide",
+   "channel": "Web Tech Talk"
+  }
+ ],
+ "system-design": [
+  {
+   "url": "https://www.youtube.com/watch?v=iUU4O1sWtJA",
+   "title": "Beginner System Design Interview: Design Bitly w/ a Ex-Meta Staff Engineer",
+   "channel": "Hello Interview"
+  }
+ ],
+ "leadership": [
+  {
+   "url": "https://www.youtube.com/watch?v=ZLl3XAYIe34",
+   "title": "Google Interview (2 of 3): Googleyness, Example Behavioral Questions and the STAR Method",
+   "channel": "Dan Croitor"
+  }
+ ],
+ "rust": [
+  {
+   "url": "https://www.youtube.com/watch?v=VFIOSWy93H0",
+   "title": "Understanding Ownership in Rust",
+   "channel": "Let's Get Rusty"
+  }
+ ]
+}

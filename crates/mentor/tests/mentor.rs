@@ -1,0 +1,233 @@
+//! Mentorun davranışı: önce sahte bir modelle, sonra sahte bir komut satırı programıyla.
+
+use std::cell::RefCell;
+use std::collections::VecDeque;
+
+use coach_core::Coach;
+use coach_core::content::Bank;
+use coach_core::model::{Body, Lang, Video};
+use coach_core::store::Store;
+use coach_mentor::links::Links;
+use coach_mentor::{Error, Model, Result, Web, questions, talk};
+use rand::SeedableRng;
+use rand::rngs::StdRng;
+use serde_json::{Value, json};
+
+/// Sırayla hazır yanıt veren model. Kendisine ne sorulduğunu da saklar.
+///
+/// `RefCell`: `complete` yalnızca `&self` alır ama listeyi değiştirmemiz gerekir. RefCell,
+/// "tek seferde tek değiştiren" kuralını derlemede değil çalışırken denetler.
+struct FakeModel {
+    replies: RefCell<VecDeque<Reply>>,
+    asked: RefCell<Vec<(String, Web)>>,
+}
+
+type Reply = Box<dyn Fn(&str) -> Value>;
+
+impl FakeModel {
+    fn new(replies: Vec<Reply>) -> Self {
+        Self { replies: RefCell::new(replies.into()), asked: RefCell::default() }
+    }
+}
+
+impl Model for FakeModel {
+    fn name(&self) -> &'static str {
+        "Claude"
+    }
+
+    fn complete(&self, prompt: &str, _: &Value, web: Web) -> Result<Value> {
+        self.asked.borrow_mut().push((prompt.to_string(), web));
+        let reply = self.replies.borrow_mut().pop_front().ok_or(Error::NoMentor)?;
+        Ok(reply(prompt))
+    }
+}
+
+/// Yalnızca adresinde "good" geçen bağlantılar var sayılır.
+struct FakeLinks;
+
+impl Links for FakeLinks {
+    fn video(&self, url: &str) -> Option<Video> {
+        self.page_exists(url).then(|| Video { url: url.into(), title: "T".into(), channel: "C".into() })
+    }
+    fn page_exists(&self, url: &str) -> bool {
+        url.contains("good")
+    }
+}
+
+fn draft(q: &str, link: &str) -> Value {
+    json!({
+        "topic": "sql", "q": q, "code": "", "answer": "RIGHT",
+        "wrong": [{"t": "w1", "why": "y"}, {"t": "w2", "why": "y"}, {"t": "w3", "why": "y"}],
+        "explain": "e", "mentor": "m", "source_url": link, "video_url": link
+    })
+}
+
+/// İstemdeki `question` numaralı sorunun içinde RIGHT şıkkının numarası.
+fn right_option(prompt: &str, question: usize) -> usize {
+    let block = prompt.split(&format!("Question {question}:")).nth(1).unwrap();
+    let line = block.lines().find(|line| line.ends_with(") RIGHT")).unwrap();
+    line.split(')').next().unwrap().parse().unwrap()
+}
+
+fn brief() -> coach_core::view::Brief {
+    Coach::new(Store::in_memory().unwrap()).unwrap().brief(18, 0).unwrap()
+}
+
+#[test]
+fn only_questions_that_survive_the_blind_review_are_kept() {
+    let model = FakeModel::new(vec![
+        Box::new(
+            |_| json!({"questions": [draft("ok", "good"), draft("mismatch", "good"), draft("unsound", "x"), draft("skipped", "x")]}),
+        ),
+        Box::new(|prompt| {
+            let wrong = right_option(prompt, 2) % 4 + 1;
+            json!({"answers": [
+                {"question": 1, "option": right_option(prompt, 1), "sound": true},
+                {"question": 2, "option": wrong, "sound": true},
+                {"question": 3, "option": right_option(prompt, 3), "sound": false},
+                {"question": 9, "option": 0, "sound": true}
+            ]})
+        }),
+    ]);
+    let kept = questions::write(&model, &FakeLinks, &brief(), 42, &mut StdRng::seed_from_u64(1)).unwrap();
+
+    assert_eq!(kept.iter().map(|q| q.q.as_str()).collect::<Vec<_>>(), ["ok"]);
+    assert_eq!(kept[0].id, "gen-42-1");
+    let origin = kept[0].origin.as_ref().unwrap();
+    assert!(origin.author == "Claude" && origin.video.is_some() && origin.source.is_some());
+
+    // İkinci istem yanıtı ele vermemeli.
+    let asked = model.asked.borrow();
+    assert!(!asked[1].0.contains("explain") && !asked[1].0.to_lowercase().contains("answer:"));
+    // Üretilen soru çekirdeğin denetiminden de geçmeli.
+    let mut coach = Coach::new(Store::in_memory().unwrap()).unwrap();
+    coach.add_question(kept[0].clone()).unwrap();
+}
+
+#[test]
+fn unverified_links_are_dropped() {
+    let model = FakeModel::new(vec![
+        Box::new(|_| json!({"questions": [draft("ok", "invented")]})),
+        Box::new(|p| json!({"answers": [{"question": 1, "option": right_option(p, 1), "sound": true}]})),
+    ]);
+    let kept = questions::write(&model, &FakeLinks, &brief(), 1, &mut StdRng::seed_from_u64(1)).unwrap();
+    let origin = kept[0].origin.as_ref().unwrap();
+    assert_eq!((&origin.source, &origin.video), (&None, &None));
+}
+
+#[test]
+fn malformed_reply_is_an_error_not_a_crash() {
+    let model = FakeModel::new(vec![Box::new(|_| json!({"questions": "?"}))]);
+    let result = questions::write(&model, &FakeLinks, &brief(), 1, &mut StdRng::seed_from_u64(1));
+    assert_eq!(result.unwrap_err().code(), "bad_output");
+}
+
+#[test]
+fn asking_the_mentor_gives_context_and_returns_the_reply() {
+    let bank = Bank::embedded(Lang::En).unwrap();
+    let question = bank.questions.iter().find(|q| matches!(q.body, Body::Choice { .. })).unwrap();
+    let model = FakeModel::new(vec![Box::new(|_| json!({"answer": "because", "video_url": "good"}))]);
+    let reply = talk::ask(&model, &FakeLinks, question, "why?", Lang::En).unwrap();
+    assert!(reply.answer == "because" && reply.video.is_some());
+    let prompt = &model.asked.borrow()[0].0;
+    assert!(prompt.contains(&question.q) && prompt.contains("why?"));
+}
+
+#[test]
+fn posting_is_read_without_tools_and_unknown_topics_are_ignored() {
+    let bank = Bank::embedded(Lang::Tr).unwrap();
+    let model = FakeModel::new(vec![Box::new(
+        |_| json!({"company": "A", "role": "Dev", "topics": ["sql", "cobol", "sql", "csharp"]}),
+    )]);
+    let job = talk::read_posting(&model, &bank, "ilan metni").unwrap();
+    assert_eq!(job.topics, ["sql", "csharp"]);
+    assert!(job.from_posting);
+    assert_eq!(model.asked.borrow()[0].1, Web::Off);
+}
+
+/// Gerçek Claude ve Codex yerine, onların biçiminde yanıt veren küçük kabuk betikleri.
+#[cfg(unix)]
+mod fake_programs {
+    use super::*;
+    use coach_mentor::cli::{Cli, Provider};
+    use std::ffi::OsString;
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::{Mutex, MutexGuard, PoisonError};
+    use tempfile::TempDir;
+
+    /// Linux, o an yazılmakta olan bir dosyayı çalıştırmaz ("Text file busy"). Testler paralel
+    /// koştuğu için bir testin yeni açtığı süreç, diğerinin yazdığı dosyayı açık tutabiliyor.
+    /// Bu kilit, sahte programlı testleri sıraya sokar.
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+    fn take_turn() -> MutexGuard<'static, ()> {
+        // Kilidi tutan test çökmüşse bile sıradaki devam etsin.
+        ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn install(name: &str, script: &str) -> (TempDir, OsString) {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join(name);
+        std::fs::write(&file, format!("#!/bin/sh\n{script}")).unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let path = format!("{}:/usr/bin:/bin", folder.path().display()).into();
+        (folder, path)
+    }
+
+    #[test]
+    fn claude_is_called_safely_and_its_structured_reply_is_read() {
+        let _turn = take_turn();
+        let (_folder, path) = install(
+            "claude",
+            r#"
+if [ "$1" = auth ]; then echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit 0; fi
+case "$*" in *--safe-mode*"--tools WebSearch"*--json-schema*) ;; *) echo "bad args" >&2; exit 2;; esac
+printf '{"is_error":false,"result":"","structured_output":{"heard":"%s"}}' "$(cat)"
+"#,
+        );
+        let cli = Cli::find(Provider::Claude, &path).unwrap();
+        assert!(cli.status().signed_in);
+        assert_eq!(cli.status().method.as_deref(), Some("claude.ai"));
+        assert_eq!(cli.complete("merhaba", &json!({}), Web::Search).unwrap()["heard"], "merhaba");
+    }
+
+    #[test]
+    fn claude_error_text_reaches_the_user() {
+        let _turn = take_turn();
+        let (_folder, path) = install(
+            "claude",
+            r#"cat >/dev/null; echo '{"is_error":true,"result":"Usage limit reached"}'; exit 1"#,
+        );
+        let cli = Cli::find(Provider::Claude, &path).unwrap();
+        let error = cli.complete("x", &json!({}), Web::Off).unwrap_err();
+        assert!(error.to_string().contains("Usage limit reached"));
+    }
+
+    #[test]
+    fn codex_reads_the_schema_file_and_writes_the_reply_file() {
+        let _turn = take_turn();
+        let (_folder, path) = install(
+            "codex",
+            r#"
+if [ "$1" = login ]; then echo "Logged in using ChatGPT" >&2; exit 0; fi
+while [ $# -gt 0 ]; do
+  case "$1" in --output-schema) schema=$2;; --output-last-message) reply=$2;; esac
+  shift
+done
+printf '{"heard":"%s","schema":%s}' "$(cat)" "$(cat "$schema")" > "$reply"
+"#,
+        );
+        let cli = Cli::find(Provider::Chatgpt, &path).unwrap();
+        assert_eq!(cli.status().method.as_deref(), Some("Logged in using ChatGPT"));
+        let reply = cli.complete("selam", &json!({"type": "object"}), Web::Search).unwrap();
+        assert_eq!((&reply["heard"], &reply["schema"]["type"]), (&json!("selam"), &json!("object")));
+    }
+
+    #[test]
+    fn signed_out_or_missing_programs_are_reported() {
+        let _turn = take_turn();
+        let (_folder, path) = install("codex", "echo 'Not logged in' >&2; exit 1");
+        assert!(!Cli::find(Provider::Chatgpt, &path).unwrap().status().signed_in);
+        assert!(Cli::find(Provider::Claude, &"/yok".into()).is_none());
+    }
+}
