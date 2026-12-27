@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { api, type Failure, type Job, toFailure } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
-import { Busy, Confirm, ErrorNote, FileButton } from "../ui";
+import { Busy, Confirm, FileButton } from "../ui";
 import { DOCUMENTS } from "./AddJobs";
 import type { Act } from "./JobDetail";
 

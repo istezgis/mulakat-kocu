@@ -34,6 +34,7 @@ Oklar hep çekirdeğe bakar. Çekirdek pencereyi de yapay zekâyı da tanımaz. 
 | 6 | [06-derleme.md](06-derleme.md) | Cargo workspace, GitHub Actions, lisans denetimi |
 | 7 | [07-kararlar.md](07-kararlar.md) | "Neden bunu seçtiniz?" sorularının cevapları |
 | 8 | [08-alistirmalar.md](08-alistirmalar.md) | Kolaydan zora, koda kendin ekleyeceğin 8 parça |
+| 9 | [09-hatalar.md](09-hatalar.md) | Her hatanın nedeni, uygulamanın ne yaptığı, C# karşılığı |
 
 Bir yandan ilgili dosyayı aç. Uygulamadaki **Rust** konusu da bu koddan sorar.
 

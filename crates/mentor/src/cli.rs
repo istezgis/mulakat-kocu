@@ -16,13 +16,15 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Cancel, Error, Model, Result, Web};
+use crate::{Cancel, Error, Model, Result, Web, trouble};
 
 /// Soru üretmek dakikalar sürebilir: model arama yapıyor ve düşünüyor.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(6 * 60);
 const STATUS_TIMEOUT: Duration = Duration::from_secs(20);
 /// Program kapandıktan sonra borusunda kalan son çıktıyı bekleme süresi.
 const LAST_OUTPUT: Duration = Duration::from_secs(2);
+/// Bağlantı hatasında yeniden denemeden önceki beklemeler; sayısı deneme sayısıdır.
+const RETRY_AFTER: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(3)];
 /// Codex'in son yanıtını yazdığı dosya; geçici klasördedir.
 const CODEX_REPLY: &str = "reply.json";
 /// Süreç bekleyen döngülerin iki bakış arasındaki molası.
@@ -186,7 +188,7 @@ impl Cli {
         let output = run(command, &prompt, ANSWER_TIMEOUT, &self.cancel)?;
         let reply: Value = serde_json::from_str(&output.stdout).map_err(|_| output.failure())?;
         if reply["is_error"] == true || !output.success {
-            return Err(Error::Failed(reply["result"].as_str().unwrap_or("bilinmeyen hata").to_string()));
+            return Err(trouble::classify(reply["result"].as_str().unwrap_or_default()));
         }
         match &reply["structured_output"] {
             Value::Null => json_inside(reply["result"].as_str().unwrap_or_default()),
@@ -252,6 +254,35 @@ impl Model for Cli {
     }
 
     fn complete(&self, prompt: &str, schema: &Value, web: Web) -> Result<Value> {
+        let mut waits = RETRY_AFTER.into_iter();
+        loop {
+            match self.complete_once(prompt, schema, web) {
+                // Yalnızca geçici olabilecek hata yinelenir. Kullanım sınırı ya da düşmüş oturum
+                // beklemekle düzelmez, yeniden denemek hakkı boşa harcar.
+                Err(Error::Offline(why)) => match waits.next() {
+                    Some(wait) => self.pause(wait)?,
+                    None => return Err(Error::Offline(why)),
+                },
+                other => return other,
+            }
+        }
+    }
+}
+
+impl Cli {
+    /// Bekler, ama "İptal" düğmesini de dinler.
+    fn pause(&self, wait: Duration) -> Result<()> {
+        let started = Instant::now();
+        while started.elapsed() < wait {
+            if self.cancel.load(Ordering::Relaxed) {
+                return Err(Error::Cancelled);
+            }
+            thread::sleep(TICK);
+        }
+        Ok(())
+    }
+
+    fn complete_once(&self, prompt: &str, schema: &Value, web: Web) -> Result<Value> {
         // Boş, geçici bir klasörde çalışır: mentor kullanıcının projelerini görmesin.
         // `folder` kapsam dışına çıkınca klasör kendiliğinden silinir (C#'taki `using`).
         let folder = tempfile::tempdir()?;
@@ -288,8 +319,14 @@ pub(crate) struct Output {
 
 impl Output {
     fn failure(&self) -> Error {
-        let text = if self.stderr.trim().is_empty() { &self.stdout } else { &self.stderr };
-        Error::Failed(last_line(text))
+        if !self.stderr.trim().is_empty() {
+            return trouble::classify(&last_line(&self.stderr));
+        }
+        match trouble::classify(&last_line(&self.stdout)) {
+            // Çıktı modelin yarım yanıtı olabilir, içinde kullanıcının belgesinden parça bulunur.
+            Error::Failed(_) => Error::Failed(String::new()),
+            known => known,
+        }
     }
 }
 

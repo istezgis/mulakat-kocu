@@ -215,6 +215,10 @@ export type ErrorCode =
   | "core"
   | "no_mentor"
   | "timeout"
+  | "limit"
+  | "signed_out"
+  | "model"
+  | "offline"
   | "failed"
   | "bad_output"
   | "io"
@@ -223,11 +227,18 @@ export type ErrorCode =
   | "install_failed"
   | "connect_timeout"
   | "connect_failed"
+  | "crashed"
+  | "db_locked"
+  | "db_full"
+  | "db_broken"
+  | "db_closed"
   | "doc_too_big"
   | "doc_unsupported"
   | "doc_locked"
   | "doc_broken"
   | "doc_no_text";
+/** "install": kullanıcı kurulumu onayladı. "again": oturum düştü, girişli görünse de yeniden giriş. */
+export type ConnectHow = "installed" | "install" | "again";
 export type Failure = { code: ErrorCode; message: string };
 
 /** Dosyanın baytlarını gönderir. Ad başlıkta gider; başlıklar yalnızca ASCII taşıdığı için kodlanır. */
@@ -281,9 +292,8 @@ export const api = {
   caseResults: () => invoke<CaseResult[]>("case_results"),
 
   installInfo: (provider: Provider) => invoke<InstallInfo>("install_info", { provider }),
-  /** Giriş bitene kadar sürer. `install`: kullanıcı kurulumu onayladı. */
-  connect: (provider: Provider, install: boolean) =>
-    invoke<MentorStatus>("connect", { provider, install }),
+  /** Giriş bitene kadar sürer. */
+  connect: (provider: Provider, how: ConnectHow) => invoke<MentorStatus>("connect", { provider, how }),
   sendConnectCode: (code: string) => invoke<void>("send_connect_code", { code }),
   openConnectPage: () => invoke<void>("open_connect_page"),
   cancel: (work: Work) => invoke<void>("cancel", { work }),

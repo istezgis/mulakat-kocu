@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Failure, type Feedback, type Question, toFailure, type Video } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import { useMentor } from "../mentor/MentorContext";
-import { ErrorNote, ExternalLink, VideoList } from "../ui";
+import { ExternalLink, VideoList } from "../ui";
 
 type Props = {
   question: Question;

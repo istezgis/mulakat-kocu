@@ -7,18 +7,21 @@ mod background;
 mod commands;
 mod work;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use coach_core::Coach;
 use coach_core::model::Lang;
+use coach_core::store::Store;
 use coach_mentor::connect::Session;
 
 /// Bütün komutların paylaştığı durum. ASP.NET Core'daki singleton servis gibidir.
 pub struct AppState {
     coach: Mutex<Coach>,
+    /// Açılamayan veritabanının yeri. Doluyken `coach` boş ve geçicidir, arayüz yalnızca hatayı gösterir.
+    unopened: Mutex<Option<PathBuf>>,
     /// Aynı anda iki soru üretimi çalışmasın.
     writing: AtomicBool,
     works: work::Works,
@@ -30,6 +33,16 @@ impl AppState {
     /// Çekirdeği tek kişilik kullanıma açar. Kilit, dönen değer kapsamdan çıkınca bırakılır.
     fn coach(&self) -> MutexGuard<'_, Coach> {
         self.coach.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Veritabanı açılışta açılamadıysa yeniden dener. Dosya hiçbir durumda silinmez, sıfırlanmaz.
+    fn open_again(&self) -> coach_core::error::Result<()> {
+        let mut unopened = self.unopened.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(path) = unopened.as_ref() {
+            *self.coach() = open(path)?;
+            *unopened = None;
+        }
+        Ok(())
     }
 
     fn connecting(&self) -> MutexGuard<'_, Option<Arc<Session>>> {
@@ -50,6 +63,13 @@ fn database() -> std::io::Result<PathBuf> {
     Ok(folder.join("coach.db"))
 }
 
+fn open(database: &Path) -> coach_core::error::Result<Coach> {
+    let mut coach = Coach::open(database)?;
+    let turkish = sys_locale::get_locale().is_some_and(|locale| locale.starts_with("tr"));
+    coach.use_system_lang(if turkish { Lang::Tr } else { Lang::En })?;
+    Ok(coach)
+}
+
 /// `Box<dyn Error>`: hangi türden olursa olsun hata. `main` hata dönerse program 1 koduyla kapanır.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let database = database()?;
@@ -59,14 +79,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return coach_mcp::serve(&database);
     }
 
-    let mut coach = Coach::open(&database)?;
-    let turkish = sys_locale::get_locale().is_some_and(|locale| locale.starts_with("tr"));
-    coach.use_system_lang(if turkish { Lang::Tr } else { Lang::En })?;
+    // Hata olursa pencere yine açılır; yoksa kullanıcı uygulamanın neden açılmadığını öğrenemezdi.
+    let (coach, unopened) = match open(&database) {
+        Ok(coach) => (coach, None),
+        Err(_) => (Coach::new(Store::in_memory()?)?, Some(database)),
+    };
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(AppState {
             coach: Mutex::new(coach),
+            unopened: Mutex::new(unopened),
             writing: AtomicBool::new(false),
             works: work::Works::default(),
             connecting: Mutex::new(None),
@@ -117,6 +140,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn a_broken_database_is_reported_and_never_replaced() {
+        let folder = std::env::temp_dir().join(format!("tutod-test-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("coach.db");
+        let broken = "bu bir veritabanı değil ".repeat(100);
+        std::fs::write(&file, &broken).unwrap();
+        let state = AppState {
+            coach: Mutex::new(Coach::new(Store::in_memory().unwrap()).unwrap()),
+            unopened: Mutex::new(Some(file.clone())),
+            writing: AtomicBool::new(false),
+            works: work::Works::default(),
+            connecting: Mutex::new(None),
+        };
+        assert_eq!(state.open_again().unwrap_err().code(), "db_broken");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), broken);
+
+        // Sorun giderilince aynı düğme uygulamayı açar.
+        std::fs::remove_file(&file).unwrap();
+        state.open_again().unwrap();
+        assert!(state.unopened.lock().unwrap().is_none() && file.exists());
+        drop(state);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
     #[test]
     fn app_id_matches_the_tauri_config() {
         let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();

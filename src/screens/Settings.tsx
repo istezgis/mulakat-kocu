@@ -1,9 +1,10 @@
 import { useId, useState } from "react";
 import { api, type Failure, type MentorChoice, type Settings, type Theme, toFailure, type Writing } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import { Connect } from "../mentor/Connect";
 import { useMentor } from "../mentor/MentorContext";
-import { Choice, ErrorNote, WritingNote } from "../ui";
+import { Choice, WritingNote } from "../ui";
 
 type Props = { settings: Settings; writing: Writing | undefined; onSave: (settings: Settings) => Promise<void> };
 

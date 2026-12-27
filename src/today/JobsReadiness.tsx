@@ -1,9 +1,10 @@
 import type { JobReadiness } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import { JobNotches } from "../jobs/JobNotches";
 import type { Loaded } from "../load";
 import type { JobChoice } from "../screens/Jobs";
-import { Busy, ErrorNote, ScoreText } from "../ui";
+import { Busy, ScoreText } from "../ui";
 
 const SHOWN = 5;
 

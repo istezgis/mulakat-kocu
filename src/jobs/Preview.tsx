@@ -1,7 +1,8 @@
 import type { Topic } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import { useMentor } from "../mentor/MentorContext";
-import { Busy, ErrorNote, TopicName } from "../ui";
+import { Busy, TopicName } from "../ui";
 import type { Postings, Row, Source } from "./usePostings";
 
 /** Okunan ilanların önizlemesi: dosya dosya durum, düzeltilebilir satırlar ve tek onay. */

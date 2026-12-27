@@ -4,9 +4,10 @@
  */
 import { useId, useState } from "react";
 import { api, type Case, type CaseResult, type CaseTurn, type Failure, toFailure } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import { useMentor } from "../mentor/MentorContext";
-import { Busy, ErrorNote } from "../ui";
+import { Busy } from "../ui";
 import { Result } from "./Result";
 import { SelfGrade } from "./SelfGrade";
 

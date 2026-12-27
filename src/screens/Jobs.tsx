@@ -1,13 +1,14 @@
 /** İşler: solda liste, sağda seçilen işin ayrıntısı ya da ilan ekleme. Dar pencerede ikisi sırayla görünür. */
 import { useState } from "react";
 import type { JobReadiness, Overview, Scope } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import { AddJobs } from "../jobs/AddJobs";
 import { JobDetail } from "../jobs/JobDetail";
 import { JobNotches } from "../jobs/JobNotches";
 import { useRequirementReader } from "../jobs/useRequirementReader";
 import type { Loaded } from "../load";
-import { ErrorNote, ScoreText } from "../ui";
+import { ScoreText } from "../ui";
 
 /** null: liste; geniş pencerede yanında ilk iş durur. */
 export type JobChoice = number | "new" | null;

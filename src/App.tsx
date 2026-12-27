@@ -2,9 +2,11 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type NewExercise, type Provider, type Scope, type Settings, type Writing } from "./api";
+import { ErrorNote } from "./ErrorNote";
+import { Boundary } from "./Boundary";
 import { ExerciseProvider } from "./exercise/ExerciseContext";
 import { ExerciseNotice } from "./exercise/ExerciseNotice";
-import { TextsProvider, texts } from "./i18n";
+import { systemTexts, TextsProvider, texts } from "./i18n";
 import { useLoad } from "./load";
 import { ConnectDialog } from "./mentor/ConnectDialog";
 import { MentorProvider, useMentor } from "./mentor/MentorContext";
@@ -17,7 +19,7 @@ import { Today } from "./screens/Today";
 import { Topics } from "./screens/Topics";
 import { Sidebar, type Tab } from "./Sidebar";
 import { useRound } from "./today/useRound";
-import { Busy, ErrorNote } from "./ui";
+import { Busy } from "./ui";
 
 export function App() {
   const settings = useLoad(api.settings);
@@ -53,11 +55,11 @@ export function App() {
   }, []);
 
   const connected = useCallback(
-    async (provider: Provider) => {
+    async (provider: Provider, chosen: boolean) => {
       const old = latest.current;
       if (!old) return;
       // "Hangisi bağlıysa" seçiliyse dokunma; kapalı ya da ötekisi seçiliyse kullanıcının bağladığına geç.
-      const mentor = old.mentor === "auto" ? "auto" : provider;
+      const mentor = old.mentor === "auto" && !chosen ? "auto" : provider;
       if (mentor !== old.mentor || !old.setup_done) await save({ ...old, mentor, setup_done: true });
     },
     [save],
@@ -65,19 +67,24 @@ export function App() {
 
   if (!now) {
     return (
-      <div className="splash">
-        {settings.failure ? (
-          <ErrorNote failure={settings.failure} onRetry={() => void settings.reload()} />
-        ) : (
-          <Busy>{texts.tr.common.loading}</Busy>
-        )}
-      </div>
+      // Dil ayarı henüz okunamadı; bilgisayarın dili kullanılır.
+      <TextsProvider value={systemTexts()}>
+        <div className="splash">
+          {settings.failure ? (
+            <ErrorNote failure={settings.failure} onRetry={() => void settings.reload()} />
+          ) : (
+            <Busy>{systemTexts().common.loading}</Busy>
+          )}
+        </div>
+      </TextsProvider>
     );
   }
   return (
     <TextsProvider value={texts[now.lang]}>
       <MentorProvider choice={now.mentor} onConnected={connected}>
-        <Main settings={now} onSave={save} />
+        <Boundary>
+          <Main settings={now} onSave={save} />
+        </Boundary>
       </MentorProvider>
     </TextsProvider>
   );
@@ -223,12 +230,12 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
           {overview.failure && <ErrorNote failure={overview.failure} onRetry={() => void overview.reload()} />}
           {kept.map((name) => (
             <div key={name} className="screen" hidden={tab !== name}>
-              {screen(name)}
+              <Boundary>{screen(name)}</Boundary>
             </div>
           ))}
           {!KEPT.includes(tab) && (
             <div key={tab} className="screen">
-              {screen(tab)}
+              <Boundary>{screen(tab)}</Boundary>
             </div>
           )}
         </main>

@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::cli::{Cli, Provider, Running, Status, TICK, own_group, run, search_path};
 use crate::{Cancel, Error, Result};
@@ -145,29 +145,36 @@ impl Setup {
 
 /// Gerekirse kurar, giriş yaptırır ve programın bildirdiği son durumu döndürür.
 ///
-/// Giriş bitene kadar sürer; arayüz iş parçacığında çağrılmaz. `install` yalnızca kullanıcı
-/// ekranda onayladıysa `true` olur.
-pub fn connect(
-    provider: Provider,
-    install: bool,
-    session: &Session,
-    on_step: &dyn Fn(Step),
-) -> Result<Status> {
-    connect_with(&Setup::default(), provider, install, session, on_step)
+/// Bağlanmanın nasıl yapılacağı.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum How {
+    /// Program kurulu değilse dur ve bildir.
+    Installed,
+    /// Kullanıcı kurulumu ekranda onayladı: gerekirse kur.
+    Install,
+    /// Oturum düşmüş: girişli görünse de yeniden giriş yaptır.
+    Again,
+}
+
+/// Giriş bitene kadar sürer; arayüz iş parçacığında çağrılmaz. [`How::Install`] yalnızca kullanıcı
+/// ekranda onayladıysa verilir.
+pub fn connect(provider: Provider, how: How, session: &Session, on_step: &dyn Fn(Step)) -> Result<Status> {
+    connect_with(&Setup::default(), provider, how, session, on_step)
 }
 
 #[doc(hidden)]
 pub fn connect_with(
     setup: &Setup,
     provider: Provider,
-    install: bool,
+    how: How,
     session: &Session,
     on_step: &dyn Fn(Step),
 ) -> Result<Status> {
     let _turn = take_turn(session)?;
     let cli = match setup.find(provider, session) {
         Some(cli) => cli,
-        None if !install => return Err(Error::NotInstalled),
+        None if how != How::Install => return Err(Error::NotInstalled),
         None => {
             on_step(Step::Installing);
             run_installer(setup, provider, session)?;
@@ -178,11 +185,12 @@ pub fn connect_with(
     };
     let status = cli.status();
     session.check()?;
-    if status.signed_in {
+    // Oturum düştüğünde program hâlâ "girişli" diyebilir; o zaman söze bakılmadan giriş açılır.
+    if status.signed_in && how != How::Again {
         return Ok(status);
     }
     on_step(Step::Opening);
-    let result = log_in(setup, provider, &cli, session, on_step);
+    let result = log_in(setup, provider, &cli, how, session, on_step);
     // Giriş bitti; adres ve kod bellekte gereğinden uzun kalmasın.
     *session.lock() = Shared::default();
     result
@@ -279,6 +287,7 @@ fn log_in(
     setup: &Setup,
     provider: Provider,
     cli: &Cli,
+    how: How,
     session: &Session,
     on_step: &dyn Fn(Step),
 ) -> Result<Status> {
@@ -322,7 +331,8 @@ fn log_in(
     // Çıkış kodu tek başına yetmez: gerçekten girişli mi, programın kendisine sorulur.
     let status = cli.status();
     session.check()?;
-    if status.signed_in {
+    // Yeniden girişte eski oturum hâlâ "girişli" görünür; o zaman giriş komutu da başarılı olmalı.
+    if status.signed_in && (success || how != How::Again) {
         return Ok(status);
     }
     if success {

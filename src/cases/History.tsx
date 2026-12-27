@@ -1,8 +1,9 @@
 import type { CaseResult } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import type { Loaded } from "../load";
 import { totalOf } from "../screens/Cases";
-import { Busy, ErrorNote } from "../ui";
+import { Busy } from "../ui";
 import { Marks } from "./Result";
 
 export function History({ results }: { results: Loaded<CaseResult[]> }) {

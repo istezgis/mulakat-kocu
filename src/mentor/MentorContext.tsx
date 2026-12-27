@@ -7,6 +7,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   api,
+  type ConnectHow,
   type ConnectStep,
   type Failure,
   type InstallInfo,
@@ -41,6 +42,10 @@ type Mentor = {
   /** Bağlanma penceresini açar. `then`: bağlanınca sürecek yarım iş. */
   open: (then?: () => void) => void;
   close: () => void;
+  /** Kullanıcı öteki mentorla denemek istedi: onu seçer, gerekirse bağlar, sonra `then` sürer. */
+  switchTo: (provider: Provider, then?: () => void) => void;
+  /** Oturumu düşen mentora yeniden giriş yaptırır, sonra `then` sürer. */
+  reconnect: (provider: Provider, then?: () => void) => void;
   /** Mentor varsa hemen yapar, yoksa önce bağlanmayı ister. */
   withMentor: (work: () => void) => void;
 };
@@ -61,14 +66,19 @@ const MentorContext = createContext<Mentor>({
   isOpen: false,
   open: nothing,
   close: nothing,
+  switchTo: nothing,
+  reconnect: nothing,
   withMentor: nothing,
 });
 export const useMentor = () => useContext(MentorContext);
 
 type Props = {
   choice: MentorChoice;
-  /** Bağlanınca ayarlar güncellenir; yarım iş ancak ondan sonra sürer. */
-  onConnected: (provider: Provider) => Promise<void>;
+  /**
+   * Bağlanınca ayarlar güncellenir; yarım iş ancak ondan sonra sürer.
+   * `chosen`: kullanıcı bu mentoru adıyla seçti, "hangisi bağlıysa" ayarının önüne geçer.
+   */
+  onConnected: (provider: Provider, chosen: boolean) => Promise<void>;
   children: React.ReactNode;
 };
 
@@ -79,6 +89,9 @@ export function MentorProvider({ choice, onConnected, children }: Props) {
   const [isOpen, setOpen] = useState(false);
   const running = useRef<object | null>(null);
   const pending = useRef<(() => void) | undefined>(undefined);
+  const chosen = useRef(false);
+  /** Oturumu düşen mentor; yeniden denenince de giriş açılsın, eski duruma güvenilmesin. */
+  const expired = useRef<Provider | null>(null);
   const connectedHandler = useRef(onConnected);
   connectedHandler.current = onConnected;
 
@@ -120,7 +133,9 @@ export function MentorProvider({ choice, onConnected, children }: Props) {
   }, []);
 
   const finish = useCallback(async (provider: Provider) => {
-    await connectedHandler.current(provider);
+    await connectedHandler.current(provider, chosen.current);
+    chosen.current = false;
+    expired.current = null;
     setFlow({ at: "idle" });
     setOpen(false);
     const work = pending.current;
@@ -129,15 +144,15 @@ export function MentorProvider({ choice, onConnected, children }: Props) {
   }, []);
 
   const run = useCallback(
-    async (provider: Provider, install: boolean) => {
+    async (provider: Provider, how: ConnectHow) => {
       // State yerine ref: aynı anda gelen iki tıklamanın ikisi de eski state'i görürdü.
       if (running.current) return;
       // Her denemenin kendi nesnesi var: iptal edilen denemenin geç gelen sonucu yenisini bozmaz.
       const mine = {};
       running.current = mine;
-      setFlow({ at: "running", provider, install, step: undefined });
+      setFlow({ at: "running", provider, install: how === "install", step: undefined });
       try {
-        const status = await api.connect(provider, install);
+        const status = await api.connect(provider, how);
         if (!status.signed_in) throw { code: "connect_failed", message: "" } satisfies Failure;
         setStatuses((now) => [...(now ?? []).filter((other) => other.provider !== provider), status]);
         if (running.current === mine) await finish(provider);
@@ -145,7 +160,7 @@ export function MentorProvider({ choice, onConnected, children }: Props) {
         if (running.current !== mine) return;
         const failure = toFailure(error);
         // Durum eskimiş olabilir: program bu arada kaldırıldıysa kurulum onayına geç.
-        if (failure.code === "not_installed" && !install) void askInstall(provider);
+        if (failure.code === "not_installed" && how !== "install") void askInstall(provider);
         else setFlow({ at: "failed", provider, failure });
       } finally {
         if (running.current === mine) running.current = null;
@@ -158,10 +173,22 @@ export function MentorProvider({ choice, onConnected, children }: Props) {
     (provider: Provider) => {
       if (running.current) return;
       const installed = statuses?.find((status) => status.provider === provider)?.installed ?? false;
-      if (installed) void run(provider, false);
+      if (installed) void run(provider, expired.current === provider ? "again" : "installed");
       else void askInstall(provider);
     },
     [statuses, run, askInstall],
+  );
+
+  /** Girişi açık mentoru seçer. Ayar kaydedilemezse nedeni bağlanma penceresinde görünür. */
+  const use = useCallback(
+    (provider: Provider) => {
+      chosen.current = true;
+      finish(provider).catch((error) => {
+        setFlow({ at: "failed", provider, failure: toFailure(error) });
+        setOpen(true);
+      });
+    },
+    [finish],
   );
 
   const open = useCallback((then?: () => void) => {
@@ -178,8 +205,8 @@ export function MentorProvider({ choice, onConnected, children }: Props) {
     choice,
     flow,
     begin,
-    use: (provider) => void finish(provider),
-    install: () => flow.at === "confirm" && void run(flow.provider, true),
+    use,
+    install: () => flow.at === "confirm" && void run(flow.provider, "install"),
     // Rust eskisinin kapanmasını kendisi bekler; kullanıcı öteki sağlayıcıya hemen basabilir.
     cancel: () => {
       if (flow.at !== "running") return;
@@ -190,9 +217,26 @@ export function MentorProvider({ choice, onConnected, children }: Props) {
     dismiss: () => setFlow({ at: "idle" }),
     isOpen,
     open,
+    switchTo: (provider, then) => {
+      if (running.current) return setOpen(true);
+      pending.current = then;
+      if (statuses?.some((status) => status.provider === provider && status.signed_in)) return use(provider);
+      chosen.current = true;
+      setOpen(true);
+      begin(provider);
+    },
+    reconnect: (provider, then) => {
+      if (running.current) return setOpen(true);
+      pending.current = then;
+      expired.current = provider;
+      setOpen(true);
+      void run(provider, "again");
+    },
     close: () => {
       setOpen(false);
       if (!running.current) {
+        chosen.current = false;
+        expired.current = null;
         pending.current = undefined;
         setFlow({ at: "idle" });
       }

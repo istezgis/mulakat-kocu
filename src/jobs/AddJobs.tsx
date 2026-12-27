@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { api, type Failure, type Topic, toFailure } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
-import { ErrorNote, FileButton } from "../ui";
+import { FileButton } from "../ui";
 import { JobForm } from "./JobForm";
 import { Preview } from "./Preview";
 import { usePostings } from "./usePostings";

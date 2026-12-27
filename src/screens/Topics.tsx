@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { api, type Failure, type Scope, type Topic, toFailure } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { byArea } from "../areas";
 import { ExerciseBox } from "../exercise/ExerciseBox";
 import { useTexts } from "../i18n";
-import { AreaMark, Confirm, ErrorNote, Notches, ScoreText } from "../ui";
+import { AreaMark, Confirm, Notches, ScoreText } from "../ui";
 
 type Props = {
   topics: Topic[];

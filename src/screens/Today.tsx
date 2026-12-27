@@ -1,5 +1,6 @@
 /** Çalışma masası: soru doğrudan ekranda, yanında konu haritası ve işlere hazırlık. */
 import type { JobReadiness, Overview, Scope, Writing } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { ExerciseBox } from "../exercise/ExerciseBox";
 import { type Texts, useTexts } from "../i18n";
 import type { Loaded } from "../load";
@@ -10,7 +11,7 @@ import { TopicMap } from "../today/TopicMap";
 import { Traps } from "../today/Traps";
 import type { Round, RoundControl } from "../today/useRound";
 import { Week } from "../today/Week";
-import { Busy, ErrorNote, WritingNote } from "../ui";
+import { Busy, WritingNote } from "../ui";
 
 type Props = {
   overview: Overview;

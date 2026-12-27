@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { api, type JobReadiness, type Scope } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import { type Loaded, useLoad } from "../load";
 import { JobTable } from "../score/JobTable";
 import { PastExercises } from "../score/PastExercises";
 import { TopicTable } from "../score/TopicTable";
-import { Busy, Choice, ErrorNote } from "../ui";
+import { Busy, Choice } from "../ui";
 
 type Props = {
   readiness: Loaded<JobReadiness[]>;

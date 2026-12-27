@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { api, type Case, type CaseResult, type Failure, toFailure } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
-import { ErrorNote } from "../ui";
 
 const POINTS = [0, 1, 2, 3, 4];
 

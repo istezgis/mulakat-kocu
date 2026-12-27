@@ -12,6 +12,7 @@ use coach_mentor::{cli, questions};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::commands::Failure;
 use crate::{AppState, now};
 
 const TOPICS_PER_BATCH: usize = 3;
@@ -62,18 +63,19 @@ pub fn write(app: &AppHandle) {
     let _ = app.emit("writing", Writing::Started);
     let result = match write_batch(&state) {
         Ok(count) => Writing::Done { count },
-        Err(error) => Writing::Failed { code: error.code(), message: error.to_string() },
+        Err(error) => Writing::Failed { code: error.code, message: error.message },
     };
     state.writing.store(false, Ordering::SeqCst);
     let _ = app.emit("writing", result);
 }
 
-fn write_batch(state: &AppState) -> coach_mentor::Result<usize> {
-    let core_error = |error: coach_core::error::Error| coach_mentor::Error::Failed(error.to_string());
+fn write_batch(state: &AppState) -> Result<usize, Failure> {
+    // Kayıt dosyası açılamadıysa soru yazdırma: kullanım hakkı gider, sorular da kaydedilemez.
+    state.open_again()?;
     let (brief, preference) = {
         let mut coach = state.coach();
-        let brief = coach.brief(TOPICS_PER_BATCH, now()).map_err(core_error)?;
-        (brief, coach.settings().map_err(core_error)?.mentor)
+        let brief = coach.brief(TOPICS_PER_BATCH, now())?;
+        (brief, coach.settings()?.mentor)
     }; // Kilit burada bırakılır.
 
     let mentor = cli::choose(&preference)?;

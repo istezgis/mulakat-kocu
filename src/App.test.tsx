@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type {
   Case,
   CaseResult,
+  ErrorCode,
   Feedback,
   MentorStatus,
   Overview,
@@ -20,6 +21,7 @@ import type {
   Topic,
 } from "./api";
 import { App } from "./App";
+import { systemTexts, texts } from "./i18n";
 
 const settings: Settings = { lang: "tr", theme: "dark", mentor: "auto", profile: "", setup_done: true };
 const topic = (id: string, name: string, score: number | null): Topic => ({
@@ -246,7 +248,7 @@ test("bağlanma: onaysız kurulum yok, adımlar olaylarla ilerler, yazılan kod 
   expect(called("connect")).toHaveLength(0);
 
   await click("Kur ve bağlan");
-  expect(called("connect")).toEqual([{ provider: "chatgpt", install: true }]);
+  expect(called("connect")).toEqual([{ provider: "chatgpt", how: "install" }]);
   const now = () => document.querySelector('[aria-current="step"]')?.textContent;
   await step({ step: "installing" });
   expect(now()).toBe("Program kuruluyor");
@@ -284,8 +286,8 @@ test("bağlanma iptal edilince öteki sağlayıcıya hemen geçilir, eskisinin s
   await act(async () => first.reject({ code: "cancelled", message: "" }));
   screen.getByText("Giriş sayfası açılıyor", { selector: "li" });
   expect(called("connect")).toEqual([
-    { provider: "claude", install: false },
-    { provider: "chatgpt", install: false },
+    { provider: "claude", how: "installed" },
+    { provider: "chatgpt", how: "installed" },
   ]);
 });
 
@@ -418,6 +420,75 @@ test("vaka mentorsuz: bütün ölçütler puanlanmadan kaydedilmez", async () =>
   await screen.findByText("Kendin puanladın");
   expect(called("save_case_result")).toEqual([{ id: "case-1", job: null, points: [3, 1] }]);
   expect(called("follow_up")).toHaveLength(0);
+});
+
+/** Egzersiz isteğini hatayla düşürür; hata kutusu ekrana gelene kadar bekler. */
+const failExercise = async (code: string, message = "") => {
+  answers.create_exercise = () => Promise.reject({ code, message });
+  render(<App />);
+  const box = await screen.findByLabelText<HTMLInputElement>(texts.tr.exercise.label);
+  await screen.findByText("Claude bağlı");
+  fireEvent.change(box, { target: { value: "Kafka" } });
+  fireEvent.submit(box.closest("form")!);
+  return { box, alert: await screen.findByRole("alert") };
+};
+const signedIn = (...providers: MentorStatus["provider"][]) =>
+  noMentor.map((status) => ({ ...status, installed: true, signed_in: providers.includes(status.provider) }));
+
+test.each(Object.keys(texts.tr.errors) as ErrorCode[])("hata açıklanır ve yazılan silinmez: %s", async (code) => {
+  if (code === "cancelled") return; // Hata sayılmaz, kutusu yoktur.
+  answers.mentor_status = () => signedIn("claude");
+  const { box, alert } = await failExercise(code, "raw program text");
+  within(alert).getByText(texts.tr.errors[code]);
+  expect(box.value).toBe("Kafka");
+  expect(within(alert).getAllByRole("button").length).toBeGreaterThan(0);
+  // Programın İngilizce sözü ancak "Teknik ayrıntı" açılınca görünür.
+  expect(within(alert).queryByText("raw program text")?.closest("details")?.open ?? false).toBe(false);
+});
+
+test("kullanım hakkı dolunca öteki mentora yalnızca kullanıcı isterse geçilir ve iş sürer", async () => {
+  answers.mentor_status = () => signedIn("claude", "chatgpt");
+  await failExercise("limit");
+  expect(called("create_exercise")).toHaveLength(1);
+  expect(called("save_settings")).toHaveLength(0);
+  answers.create_exercise = () => ({ id: 0, title: "Kafka", asked: 5, passed: 0, source: "mentor" });
+  await click("ChatGPT ile dene");
+  await waitFor(() => expect(called("create_exercise")).toHaveLength(2));
+  expect(called("save_settings")).toEqual([{ settings: { ...settings, mentor: "chatgpt" } }]);
+  expect(called("connect")).toHaveLength(0);
+});
+
+test("oturum düşünce yeniden bağlanılır ve yarım iş kendiliğinden sürer", async () => {
+  answers.mentor_status = () => signedIn("claude");
+  await failExercise("signed_out");
+  answers.connect = () => claude;
+  answers.create_exercise = () => ({ id: 0, title: "Kafka", asked: 5, passed: 0, source: "mentor" });
+  await click("Yeniden bağlan");
+  await waitFor(() => expect(called("create_exercise")).toHaveLength(2));
+  expect(called("connect")).toEqual([{ provider: "claude", how: "again" }]);
+});
+
+test("kayıt dosyası açılamazsa neden yazılır, yeniden deneyince uygulama açılır", async () => {
+  answers.settings = () => Promise.reject({ code: "db_broken", message: "file is not a database" });
+  render(<App />);
+  await screen.findByText(systemTexts().errors.db_broken);
+  answers.settings = () => settings;
+  await click(systemTexts().common.retry);
+  await screen.findByRole("heading", { name: "Hangisi?" });
+});
+
+test("bir ekran çökerse menü çalışmayı sürdürür", async () => {
+  const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+  answers.score_board = () => ({ ...board, topics: null });
+  render(<App />);
+  await goTo("Skor");
+  await screen.findByText("Bu ekran açılamadı. Kayıtlı bilgilerin duruyor.");
+  answers.score_board = () => board;
+  await click("Yeniden aç");
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  await goTo("Bugün");
+  await screen.findByRole("heading", { name: "Hangisi?" });
+  quiet.mockRestore();
 });
 
 test("tema uygulanır ve dil değişince arayüz İngilizce olur", async () => {

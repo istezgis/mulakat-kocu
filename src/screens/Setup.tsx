@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { type Failure, toFailure } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { APP_NAME } from "../app-name";
 import { useTexts } from "../i18n";
 import { BrandMark } from "../icons";
 import { Connect } from "../mentor/Connect";
 import { useMentor } from "../mentor/MentorContext";
-import { ErrorNote } from "../ui";
 
 /** İlk açılış: mentor seçimi. Kurulum ve giriş aynı ekranda adım adım sürer. */
 export function Setup({ onSkip }: { onSkip: () => Promise<void> }) {

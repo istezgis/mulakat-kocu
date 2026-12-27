@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { api, type Job, type JobReadiness, type RequirementRow, type Scope, type Topic } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { areaOf } from "../areas";
 import { useTexts } from "../i18n";
 import { useMentor } from "../mentor/MentorContext";
-import { AreaMark, Busy, Confirm, ErrorNote, ScoreText } from "../ui";
+import { AreaMark, Busy, Confirm, ScoreText } from "../ui";
 import type { Act } from "./JobDetail";
 import { RequirementForm } from "./RequirementForm";
 import type { RequirementReader } from "./useRequirementReader";

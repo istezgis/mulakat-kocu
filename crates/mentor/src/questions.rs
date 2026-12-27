@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::links::Links;
-use crate::{Error, Model, Result, Web, as_data, parse};
+use crate::{Error, Model, Result, Web, as_data, ask_for};
 
 /// Tek istekte yazdırılan soru sayısı. Daha çoğu istenince iş partilere bölünür: uzun yanıtta
 /// sorular birbirine benzemeye başlıyor ve tek hata bütün işi götürüyor.
@@ -146,7 +146,7 @@ fn write_batch(
     on_phase: &dyn Fn(Phase),
 ) -> Result<Batch> {
     on_phase(Phase::Writing);
-    let drafts: Drafts = parse(model.complete(prompt, &schema(brief), Web::Search)?)?;
+    let drafts: Drafts = ask_for(model, prompt, &schema(brief), Web::Search)?;
     let mut drafts = drafts.questions;
     drafts.truncate(count);
     if drafts.is_empty() {
@@ -178,8 +178,7 @@ fn review(model: &dyn Model, drafts: &[Draft], rng: &mut impl Rng) -> Result<Vec
             options
         })
         .collect();
-    let review: Review =
-        parse(model.complete(&review_prompt(drafts, &sheets), &review_schema(), Web::Search)?)?;
+    let review: Review = ask_for(model, &review_prompt(drafts, &sheets), &review_schema(), Web::Search)?;
 
     Ok(drafts
         .iter()

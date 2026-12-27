@@ -1,8 +1,9 @@
 /** Bağlanma bileşeni: ilk ekranda, Ayarlar'da ve pencerede aynısı kullanılır. */
 import { useId, useState } from "react";
 import { api, type Failure, type MentorStatus, type Provider, toFailure } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
-import { Busy, ErrorNote } from "../ui";
+import { Busy } from "../ui";
 import { type Flow, useMentor } from "./MentorContext";
 
 const PROVIDERS: Provider[] = ["claude", "chatgpt"];

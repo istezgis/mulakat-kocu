@@ -116,10 +116,23 @@ fn unverified_links_are_dropped() {
 }
 
 #[test]
-fn malformed_reply_is_an_error_not_a_crash() {
-    let model = FakeModel::new(vec![Box::new(|_| json!({"questions": "?"}))]);
+fn a_reply_that_stays_malformed_is_an_error_after_one_more_try() {
+    let bad = || -> Reply { Box::new(|_| json!({"questions": "?"})) };
+    let model = FakeModel::new(vec![bad(), bad(), bad()]);
     let result = questions::write(&model, &FakeLinks, &brief(), 1, &mut StdRng::seed_from_u64(1));
     assert_eq!(result.unwrap_err().code(), "bad_output");
+    assert_eq!(model.asked.borrow().len(), 2);
+}
+
+#[test]
+fn one_malformed_reply_is_asked_again() {
+    let bank = Bank::embedded(Lang::En).unwrap();
+    let good: Reply = Box::new(|_| json!({"answer": "because", "video_url": ""}));
+    let model = FakeModel::new(vec![Box::new(|_| json!({"nothing": 1})), good]);
+    assert_eq!(
+        talk::ask(&model, &FakeLinks, &bank.questions[0], "why?", Lang::En).unwrap().answer,
+        "because"
+    );
 }
 
 #[test]
@@ -240,6 +253,58 @@ while [ $# -gt 0 ]; do case "$1" in --output-last-message) echo '{"ok":true}' > 
         );
         let cli = Cli::find(Provider::Chatgpt, &path).unwrap();
         assert_eq!(cli.complete("x", &json!({}), Web::Off).unwrap()["ok"], true);
+    }
+
+    /// Her hata türü için programın gerçek sözü. Sınır ve oturum hatası yinelenmez, yalnızca
+    /// bağlantı hatası iki kez daha denenir.
+    #[test]
+    fn every_failure_has_its_kind_and_only_connection_errors_are_retried() {
+        let _turn = take_turn();
+        for (line, code, calls) in [
+            ("ERROR: You've hit your usage limit. Try again later.", "limit", 1),
+            ("ERROR: unexpected status 401 Unauthorized", "signed_out", 1),
+            ("ERROR: The 'x' model is not supported when using Codex", "model", 1),
+            ("ERROR: stream disconnected before completion", "offline", 3),
+            ("ERROR: brand new trouble", "failed", 1),
+        ] {
+            let (folder, path) = install(
+                "codex",
+                &format!(
+                    "cat >/dev/null; echo x >> \"$(dirname \"$0\")/calls\"; echo \"{line}\" >&2; exit 1"
+                ),
+            );
+            let error =
+                Cli::find(Provider::Chatgpt, &path).unwrap().complete("x", &json!({}), Web::Off).unwrap_err();
+            assert_eq!(error.code(), code);
+            assert_eq!(error.detail(), line.trim_start_matches("ERROR: "));
+            let made = std::fs::read_to_string(folder.path().join("calls")).unwrap().lines().count();
+            assert_eq!(made, calls, "{line}");
+        }
+    }
+
+    #[test]
+    fn a_short_connection_loss_is_not_noticed() {
+        let _turn = take_turn();
+        let (_folder, path) = install(
+            "codex",
+            r#"
+cat >/dev/null
+tried="$(dirname "$0")/tried"
+if [ ! -f "$tried" ]; then : > "$tried"; echo "ERROR: error sending request" >&2; exit 1; fi
+while [ $# -gt 0 ]; do case "$1" in --output-last-message) echo '{"ok":true}' > "$2";; esac; shift; done
+"#,
+        );
+        let cli = Cli::find(Provider::Chatgpt, &path).unwrap();
+        assert_eq!(cli.complete("x", &json!({}), Web::Off).unwrap()["ok"], true);
+    }
+
+    #[test]
+    fn a_half_written_reply_is_not_shown_as_a_detail() {
+        let _turn = take_turn();
+        let (_folder, path) = install("codex", "cat >/dev/null; echo 'gizli belge metni'; exit 1");
+        let error =
+            Cli::find(Provider::Chatgpt, &path).unwrap().complete("x", &json!({}), Web::Off).unwrap_err();
+        assert_eq!((error.code(), error.detail().as_str()), ("failed", ""));
     }
 
     #[test]

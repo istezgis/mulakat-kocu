@@ -1,6 +1,7 @@
 import type { NewExercise } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { type Texts, useTexts } from "../i18n";
-import { Busy, ErrorNote } from "../ui";
+import { Busy } from "../ui";
 import { useExercise } from "./ExerciseContext";
 
 /** Egzersizin aşaması ve sonucu. Kutunun olmadığı ekranlarda sayfanın üstünde görünür. */

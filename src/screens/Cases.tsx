@@ -1,12 +1,13 @@
 /** Vakalar: hazır ya da bir işe özel senaryolar, çözme akışı ve geçmiş sonuçlar. */
 import { useRef, useState } from "react";
 import { api, type Case, type CaseResult, type Failure, type Job, toFailure } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { CaseRun } from "../cases/CaseRun";
 import { History } from "../cases/History";
 import { useTexts } from "../i18n";
 import { useLoad } from "../load";
 import { useMentor } from "../mentor/MentorContext";
-import { Busy, ErrorNote } from "../ui";
+import { Busy } from "../ui";
 
 type Props = {
   jobs: Job[];

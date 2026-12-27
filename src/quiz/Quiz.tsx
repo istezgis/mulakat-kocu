@@ -4,8 +4,9 @@
  */
 import { useState } from "react";
 import { type Answer, api, type Failure, type Feedback, type Question, toFailure, type Topic } from "../api";
+import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
-import { ErrorNote, TopicName } from "../ui";
+import { TopicName } from "../ui";
 import { ChoiceQuestion } from "./ChoiceQuestion";
 import { Explanation } from "./Explanation";
 import { OrderQuestion } from "./OrderQuestion";

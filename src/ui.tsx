@@ -1,45 +1,18 @@
 /** Birden çok ekranın kullandığı küçük parçalar. */
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useId, useState } from "react";
-import type { Failure, Topic, Video, Writing } from "./api";
+import { api, type Topic, type Video, type Writing } from "./api";
 import { type Area, areaOf } from "./areas";
+import { ErrorNote } from "./ErrorNote";
 import { useTexts } from "./i18n";
-import { useMentor } from "./mentor/MentorContext";
 
 /** crates/core/src/mastery.rs içindeki WEAK_BELOW ile aynı eşik. */
 export const WEAK_BELOW = 0.6;
 
-/** Hata ve ne yapılacağı. Mentor eksikse bağlanma düğmesi, bağlanınca `onRetry` sürer. */
-export function ErrorNote({ failure, onRetry }: { failure: Failure; onRetry?: () => void }) {
-  const t = useTexts();
-  const mentor = useMentor();
-  // Yalnızca programın kendi söylediği ayrıntı işe yarar ("kullanım hakkın doldu" gibi).
-  const detail = failure.code === "failed" || failure.code === "core" ? failure.message : "";
-  const needsMentor = failure.code === "no_mentor" || failure.code === "not_installed";
-  return (
-    <div className="error" role="alert">
-      <p>
-        {t.errors[failure.code]} {detail}
-      </p>
-      {needsMentor ? (
-        <button className="secondary small" onClick={() => mentor.open(onRetry)}>
-          {t.mentor.connectAny}
-        </button>
-      ) : (
-        onRetry && (
-          <button className="secondary small" onClick={onRetry}>
-            {t.common.retry}
-          </button>
-        )
-      )}
-    </div>
-  );
-}
-
 export function WritingNote({ writing }: { writing: Writing | undefined }) {
   const t = useTexts();
   if (!writing) return null;
-  if (writing.state === "failed") return <ErrorNote failure={writing} />;
+  if (writing.state === "failed") return <ErrorNote failure={writing} onRetry={() => void api.writeQuestions()} />;
   return (
     <p className="muted" role="status">
       {writing.state === "started" ? t.writing.started : t.writing.done(writing.count)}

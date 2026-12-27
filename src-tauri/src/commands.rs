@@ -4,6 +4,7 @@
 //! controller action'ları gibi düşün. İş kuralı içermezler, yalnızca iletirler.
 //! `(async)`: komut arayüz iş parçacığında değil arka planda koşar, pencere donmaz.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 use coach_core::cases;
@@ -16,7 +17,7 @@ use coach_core::session::Scope;
 use coach_core::view::{Feedback, Overview, QuestionView, Settings};
 use coach_mentor::cases::{self as mentor_cases, Turn};
 use coach_mentor::cli::{self, Cli, Provider};
-use coach_mentor::connect::{self, InstallInfo, Session};
+use coach_mentor::connect::{self, How, InstallInfo, Session};
 use coach_mentor::links::Online;
 use coach_mentor::questions::{self, Level, Wish};
 use coach_mentor::talk::{self, Reply};
@@ -33,38 +34,42 @@ use crate::{AppState, background, now};
 /// Arayüze giden hata: çeviriyi seçmek için kod, ayrıntı için metin.
 #[derive(Debug, Serialize)]
 pub struct Failure {
-    code: &'static str,
-    message: String,
+    pub code: &'static str,
+    pub message: String,
 }
 
 // `From` uygulaması sayesinde `?`, çekirdeğin hatasını kendiliğinden Failure'a çevirir.
 impl From<CoreError> for Failure {
     fn from(error: CoreError) -> Self {
-        // Belge hatalarının her birinin ekranda kendi açıklaması vardır.
-        let code = match &error {
-            CoreError::Document(problem) => problem.code(),
-            _ => "core",
-        };
-        Self { code, message: error.to_string() }
+        Self { code: error.code(), message: error.to_string() }
     }
 }
 
 impl From<MentorError> for Failure {
     fn from(error: MentorError) -> Self {
-        Self { code: error.code(), message: error.to_string() }
+        Self { code: error.code(), message: error.detail() }
     }
 }
 
 type CommandResult<T> = Result<T, Failure>;
 
+/// Beklenmeyen bir `panic!` olursa arayüze hata döndürür.
+///
+/// Bu olmasaydı uygulama kapanmazdı ama komutun yanıtı da hiç gelmez, ekran sonsuza kadar
+/// "yükleniyor"da kalırdı. ASP.NET Core'daki exception middleware'in işini görür.
+fn safely<T>(work: impl FnOnce() -> CommandResult<T>) -> CommandResult<T> {
+    catch_unwind(AssertUnwindSafe(work))
+        .unwrap_or_else(|_| Err(Failure { code: "crashed", message: String::new() }))
+}
+
 #[tauri::command(async)]
 pub fn overview(state: State<AppState>) -> CommandResult<Overview> {
-    Ok(state.coach().overview(now())?)
+    safely(|| Ok(state.coach().overview(now())?))
 }
 
 #[tauri::command(async)]
 pub fn start_session(state: State<AppState>, scope: Scope) -> CommandResult<Vec<QuestionView>> {
-    Ok(state.coach().start(&scope, now(), &mut rand::rng())?)
+    safely(|| Ok(state.coach().start(&scope, now(), &mut rand::rng())?))
 }
 
 #[tauri::command(async)]
@@ -75,17 +80,29 @@ pub fn answer(
     confident: bool,
     exercise: Option<i64>,
 ) -> CommandResult<Feedback> {
-    Ok(state.coach().answer(&id, &answer, confident, exercise, now())?)
+    safely(|| Ok(state.coach().answer(&id, &answer, confident, exercise, now())?))
 }
 
 #[tauri::command(async)]
 pub fn settings(state: State<AppState>) -> CommandResult<Settings> {
-    Ok(state.coach().settings()?)
+    safely(|| {
+        // Arayüzün ilk çağrısı budur; veritabanı açılışta açılamadıysa burada yeniden denenir.
+        state.open_again().map_err(|error| {
+            let mut failure = Failure::from(error);
+            // Yedeği geri koyabilmek için dosyanın nerede olduğu bilinmeli.
+            if let Some(folder) = dirs::data_dir() {
+                failure.message =
+                    format!("{} ({}/coach.db)", failure.message, folder.join(coach_core::APP_ID).display());
+            }
+            failure
+        })?;
+        Ok(state.coach().settings()?)
+    })
 }
 
 #[tauri::command(async)]
 pub fn save_settings(state: State<AppState>, settings: Settings) -> CommandResult<()> {
-    Ok(state.coach().save_settings(&settings)?)
+    safely(|| Ok(state.coach().save_settings(&settings)?))
 }
 
 // ---- İşler ve belgeler ----
@@ -119,107 +136,115 @@ pub struct ReadJobs {
 /// Dosyayı okuyup iş taslaklarını döndürür. Hiçbir şey kaydetmez; kullanıcı önce önizler.
 #[tauri::command(async)]
 pub fn read_jobs(state: State<AppState>, request: Request) -> CommandResult<ReadJobs> {
-    let Upload { name, bytes } = upload(&request)?;
-    if documents::extension(&name) == "json" {
-        let jobs = state.coach().parse_jobs(&String::from_utf8_lossy(bytes))?;
-        return Ok(ReadJobs { jobs, found_by: "list" });
-    }
-    let text = documents::text_of(&name, bytes).map_err(CoreError::from)?;
-    // Mentor çalışırken kilit tutulmasın diye gereken bilgiler önceden kopyalanır.
-    let (preference, bank, draft) = {
-        let coach = state.coach();
-        (coach.settings()?.mentor, coach.bank().clone(), coach.draft_job(&name, &text))
-    };
-    let by_words = |job| ReadJobs { jobs: vec![job], found_by: "words" };
-    let Ok(mentor) = cli::choose(&preference) else {
-        return Ok(by_words(draft));
-    };
-    let working = state.works.start(Work::Posting);
-    let jobs = postings::read_jobs(&mentor.with_cancel(working.cancel()), &bank, &text)?;
-    // Mentor belgede ilan bulamadıysa (örneğin yalnızca notlar varsa) kullanıcı elle doldurabilsin.
-    Ok(if jobs.is_empty() { by_words(draft) } else { ReadJobs { jobs, found_by: "mentor" } })
+    safely(|| {
+        let Upload { name, bytes } = upload(&request)?;
+        if documents::extension(&name) == "json" {
+            let jobs = state.coach().parse_jobs(&String::from_utf8_lossy(bytes))?;
+            return Ok(ReadJobs { jobs, found_by: "list" });
+        }
+        let text = documents::text_of(&name, bytes).map_err(CoreError::from)?;
+        // Mentor çalışırken kilit tutulmasın diye gereken bilgiler önceden kopyalanır.
+        let (preference, bank, draft) = {
+            let coach = state.coach();
+            (coach.settings()?.mentor, coach.bank().clone(), coach.draft_job(&name, &text))
+        };
+        let by_words = |job| ReadJobs { jobs: vec![job], found_by: "words" };
+        let Ok(mentor) = cli::choose(&preference) else {
+            return Ok(by_words(draft));
+        };
+        let working = state.works.start(Work::Posting);
+        let jobs = postings::read_jobs(&mentor.with_cancel(working.cancel()), &bank, &text)?;
+        // Mentor belgede ilan bulamadıysa (örneğin yalnızca notlar varsa) kullanıcı elle doldurabilsin.
+        Ok(if jobs.is_empty() { by_words(draft) } else { ReadJobs { jobs, found_by: "mentor" } })
+    })
 }
 
 #[tauri::command(async)]
 pub fn add_job(state: State<AppState>, job: Job) -> CommandResult<i64> {
-    Ok(state.coach().add_job(&job)?)
+    safely(|| Ok(state.coach().add_job(&job)?))
 }
 
 #[tauri::command(async)]
 pub fn update_job(state: State<AppState>, id: i64, job: Job) -> CommandResult<()> {
-    Ok(state.coach().update_job(id, &job)?)
+    safely(|| Ok(state.coach().update_job(id, &job)?))
 }
 
 #[tauri::command(async)]
 pub fn remove_job(state: State<AppState>, id: i64) -> CommandResult<()> {
-    Ok(state.coach().remove_job(id)?)
+    safely(|| Ok(state.coach().remove_job(id)?))
 }
 
 #[tauri::command(async)]
 pub fn attach_document(state: State<AppState>, request: Request) -> CommandResult<usize> {
-    let Upload { name, bytes } = upload(&request)?;
-    let job = header(&request, "job")?
-        .parse()
-        .map_err(|_| Failure { code: "core", message: "iş kimliği okunamadı".into() })?;
-    Ok(state.coach().attach(job, &name, bytes)?)
+    safely(|| {
+        let Upload { name, bytes } = upload(&request)?;
+        let job = header(&request, "job")?
+            .parse()
+            .map_err(|_| Failure { code: "core", message: "iş kimliği okunamadı".into() })?;
+        Ok(state.coach().attach(job, &name, bytes)?)
+    })
 }
 
 /// Belgenin bir kopyasını geçici klasöre yazıp bilgisayarın kendi programıyla açar.
 #[tauri::command(async)]
 pub fn open_document(app: AppHandle, state: State<AppState>, id: i64) -> CommandResult<()> {
-    let Some(file) = state.coach().file(id)? else {
-        return Err(Failure { code: "io", message: "belge bulunamadı".into() });
-    };
-    // Ad kayıttan gelir; "../" gibi bir parçayla klasörün dışına çıkamasın.
-    let name = std::path::Path::new(&file.name).file_name().unwrap_or("belge".as_ref());
-    let folder = std::env::temp_dir().join(coach_core::APP_ID).join(id.to_string());
-    std::fs::create_dir_all(&folder).map_err(MentorError::from)?;
-    let path = folder.join(name);
-    std::fs::write(&path, &file.content).map_err(MentorError::from)?;
-    app.opener()
-        .open_path(path.to_string_lossy(), None::<&str>)
-        .map_err(|error| Failure { code: "io", message: error.to_string() })
+    safely(|| {
+        let Some(file) = state.coach().file(id)? else {
+            return Err(Failure { code: "io", message: "belge bulunamadı".into() });
+        };
+        // Ad kayıttan gelir; "../" gibi bir parçayla klasörün dışına çıkamasın.
+        let name = std::path::Path::new(&file.name).file_name().unwrap_or("belge".as_ref());
+        let folder = std::env::temp_dir().join(coach_core::APP_ID).join(id.to_string());
+        std::fs::create_dir_all(&folder).map_err(MentorError::from)?;
+        let path = folder.join(name);
+        std::fs::write(&path, &file.content).map_err(MentorError::from)?;
+        app.opener()
+            .open_path(path.to_string_lossy(), None::<&str>)
+            .map_err(|error| Failure { code: "io", message: error.to_string() })
+    })
 }
 
 #[tauri::command(async)]
 pub fn remove_document(state: State<AppState>, id: i64) -> CommandResult<()> {
-    Ok(state.coach().remove_document(id)?)
+    safely(|| Ok(state.coach().remove_document(id)?))
 }
 
 // ---- Şartlar ve hazırlık ----
 
 #[tauri::command(async)]
 pub fn read_requirements(state: State<AppState>, job: i64) -> CommandResult<()> {
-    let (settings, bank, texts) = {
-        let coach = state.coach();
-        (coach.settings()?, coach.bank().clone(), coach.document_texts(job)?)
-    };
-    if texts.is_empty() {
-        return Err(CoreError::Document(documents::Problem::NoText).into());
-    }
-    let (mentor, _working) = mentor_for(&state, &settings, Work::Requirements)?;
-    let found = postings::read_requirements(&mentor, &bank, &texts, settings.lang)?;
-    Ok(state.coach().save_requirements(job, &found)?)
+    safely(|| {
+        let (settings, bank, texts) = {
+            let coach = state.coach();
+            (coach.settings()?, coach.bank().clone(), coach.document_texts(job)?)
+        };
+        if texts.is_empty() {
+            return Err(CoreError::Document(documents::Problem::NoText).into());
+        }
+        let (mentor, _working) = mentor_for(&state, &settings, Work::Requirements)?;
+        let found = postings::read_requirements(&mentor, &bank, &texts, settings.lang)?;
+        Ok(state.coach().save_requirements(job, &found)?)
+    })
 }
 
 #[tauri::command(async)]
 pub fn update_requirement(state: State<AppState>, requirement: Requirement) -> CommandResult<()> {
-    Ok(state.coach().update_requirement(&requirement)?)
+    safely(|| Ok(state.coach().update_requirement(&requirement)?))
 }
 
 #[tauri::command(async)]
 pub fn remove_requirement(state: State<AppState>, id: i64) -> CommandResult<()> {
-    Ok(state.coach().remove_requirement(id)?)
+    safely(|| Ok(state.coach().remove_requirement(id)?))
 }
 
 #[tauri::command(async)]
 pub fn readiness(state: State<AppState>) -> CommandResult<Vec<JobReadiness>> {
-    Ok(state.coach().readiness()?)
+    safely(|| Ok(state.coach().readiness()?))
 }
 
 #[tauri::command(async)]
 pub fn score_board(state: State<AppState>) -> CommandResult<ScoreBoard> {
-    Ok(state.coach().score_board(now())?)
+    safely(|| Ok(state.coach().score_board(now())?))
 }
 
 // ---- Egzersiz ----
@@ -242,92 +267,97 @@ pub fn create_exercise(
     count: usize,
     level: Level,
 ) -> CommandResult<NewExercise> {
-    // Arayüz 5 ya da 10 gönderir; başka bir sayı gelirse saatlerce soru yazdırmasın.
-    let count = count.clamp(1, 10);
-    let title: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
-    if title.is_empty() {
-        return Err(Failure { code: "core", message: "konu boş olamaz".into() });
-    }
-    let (settings, known) = {
-        let coach = state.coach();
-        (coach.settings()?, coach.topics_in(&title))
-    };
-    let (mentor, _working) = match mentor_for(&state, &settings, Work::Exercise) {
-        Ok(mentor) => mentor,
-        // Eşleşen hazır konu varsa bağlanmak şart değil.
-        Err(_) if !known.is_empty() => {
+    safely(|| {
+        // Arayüz 5 ya da 10 gönderir; başka bir sayı gelirse saatlerce soru yazdırmasın.
+        let count = count.clamp(1, 10);
+        let title: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+        if title.is_empty() {
+            return Err(Failure { code: "core", message: "konu boş olamaz".into() });
+        }
+        let (settings, known) = {
+            let coach = state.coach();
+            (coach.settings()?, coach.topics_in(&title))
+        };
+        let (mentor, _working) = match mentor_for(&state, &settings, Work::Exercise) {
+            Ok(mentor) => mentor,
+            // Eşleşen hazır konu varsa bağlanmak şart değil.
+            Err(_) if !known.is_empty() => {
+                let mut coach = state.coach();
+                let picked = coach.pick_ready(&known, count, now(), &mut rand::rng())?;
+                let id = coach.add_exercise(&title, &picked, now())?;
+                return Ok(NewExercise { id, title, asked: count, passed: picked.len(), source: "ready" });
+            }
+            Err(failure) => return Err(failure),
+        };
+
+        let (topics, brief) = {
             let mut coach = state.coach();
-            let picked = coach.pick_ready(&known, count, now(), &mut rand::rng())?;
-            let id = coach.add_exercise(&title, &picked, now())?;
-            return Ok(NewExercise { id, title, asked: count, passed: picked.len(), source: "ready" });
-        }
-        Err(failure) => return Err(failure),
-    };
+            let bank = coach.bank();
+            let mut topics: Vec<_> = bank.topics.iter().filter(|t| known.contains(&t.id)).cloned().collect();
+            if topics.is_empty() {
+                topics.push(coach.draft_topic(&title));
+            }
+            let brief = coach.exercise_brief(&topics, now())?;
+            (topics, brief)
+        };
+        let wish = Wish { text: &title, count, level };
+        let on_phase = |phase| {
+            let _ = app.emit("exercise", phase);
+        };
+        let written = questions::write_exercise(
+            &mentor,
+            &Online::default(),
+            &brief,
+            &wish,
+            now(),
+            &mut rand::rng(),
+            &on_phase,
+        )?;
 
-    let (topics, brief) = {
         let mut coach = state.coach();
-        let bank = coach.bank();
-        let mut topics: Vec<_> = bank.topics.iter().filter(|t| known.contains(&t.id)).cloned().collect();
-        if topics.is_empty() {
-            topics.push(coach.draft_topic(&title));
+        // Yeni konu ancak en az bir sorusu denetimden geçince açılır; haritada boş konu kalmasın.
+        let new_topic = topics.iter().find(|topic| written.iter().any(|question| question.topic == topic.id));
+        if let Some(topic) = new_topic {
+            coach.add_topic(topic)?;
         }
-        let brief = coach.exercise_brief(&topics, now())?;
-        (topics, brief)
-    };
-    let wish = Wish { text: &title, count, level };
-    let on_phase = |phase| {
-        let _ = app.emit("exercise", phase);
-    };
-    let written = questions::write_exercise(
-        &mentor,
-        &Online::default(),
-        &brief,
-        &wish,
-        now(),
-        &mut rand::rng(),
-        &on_phase,
-    )?;
-
-    let mut coach = state.coach();
-    // Yeni konu ancak en az bir sorusu denetimden geçince açılır; haritada boş konu kalmasın.
-    let new_topic = topics.iter().find(|topic| written.iter().any(|question| question.topic == topic.id));
-    if let Some(topic) = new_topic {
-        coach.add_topic(topic)?;
-    }
-    let mut ids = Vec::new();
-    for question in written {
-        let id = question.id.clone();
-        if coach.add_question(question).is_ok() {
-            ids.push(id);
+        let mut ids = Vec::new();
+        for question in written {
+            let id = question.id.clone();
+            if coach.add_question(question).is_ok() {
+                ids.push(id);
+            }
         }
-    }
-    if ids.is_empty() {
-        return Ok(NewExercise { id: 0, title, asked: count, passed: 0, source: "mentor" });
-    }
-    let id = coach.add_exercise(&title, &ids, now())?;
-    Ok(NewExercise { id, title, asked: count, passed: ids.len(), source: "mentor" })
+        if ids.is_empty() {
+            return Ok(NewExercise { id: 0, title, asked: count, passed: 0, source: "mentor" });
+        }
+        let id = coach.add_exercise(&title, &ids, now())?;
+        Ok(NewExercise { id, title, asked: count, passed: ids.len(), source: "mentor" })
+    })
 }
 
 #[tauri::command(async)]
 pub fn remove_topic(state: State<AppState>, id: String) -> CommandResult<bool> {
-    Ok(state.coach().remove_topic(&id)?)
+    safely(|| Ok(state.coach().remove_topic(&id)?))
 }
 
 // ---- Vakalar ----
 
 #[tauri::command(async)]
 pub fn cases(state: State<AppState>, job: Option<i64>) -> CommandResult<Vec<Case>> {
-    Ok(state.coach().cases(job)?)
+    safely(|| Ok(state.coach().cases(job)?))
 }
 
 #[tauri::command(async)]
 pub fn create_case(state: State<AppState>, job: i64) -> CommandResult<Case> {
-    let settings = state.coach().settings()?;
-    let (mentor, _working) = mentor_for(&state, &settings, Work::Case)?;
-    let (brief, role, requirements) = state.coach().case_brief(job, now())?;
-    let case = mentor_cases::write_case(&mentor, &brief, &role, &requirements, format!("case-{}", now()))?;
-    state.coach().add_case(job, &case)?;
-    Ok(case)
+    safely(|| {
+        let settings = state.coach().settings()?;
+        let (mentor, _working) = mentor_for(&state, &settings, Work::Case)?;
+        let (brief, role, requirements) = state.coach().case_brief(job, now())?;
+        let case =
+            mentor_cases::write_case(&mentor, &brief, &role, &requirements, format!("case-{}", now()))?;
+        state.coach().add_case(job, &case)?;
+        Ok(case)
+    })
 }
 
 #[tauri::command(async)]
@@ -337,12 +367,14 @@ pub fn follow_up(
     job: Option<i64>,
     turns: Vec<Turn>,
 ) -> CommandResult<Option<String>> {
-    let (settings, case) = {
-        let coach = state.coach();
-        (coach.settings()?, coach.case(&id, job)?)
-    };
-    let (mentor, _working) = mentor_for(&state, &settings, Work::Case)?;
-    Ok(mentor_cases::follow_up(&mentor, &case, &turns, settings.lang)?)
+    safely(|| {
+        let (settings, case) = {
+            let coach = state.coach();
+            (coach.settings()?, coach.case(&id, job)?)
+        };
+        let (mentor, _working) = mentor_for(&state, &settings, Work::Case)?;
+        Ok(mentor_cases::follow_up(&mentor, &case, &turns, settings.lang)?)
+    })
 }
 
 #[tauri::command(async)]
@@ -352,14 +384,16 @@ pub fn grade_case(
     job: Option<i64>,
     turns: Vec<Turn>,
 ) -> CommandResult<CaseResult> {
-    let (settings, case) = {
-        let coach = state.coach();
-        (coach.settings()?, coach.case(&id, job)?)
-    };
-    let (mentor, _working) = mentor_for(&state, &settings, Work::Case)?;
-    let result = mentor_cases::grade(&mentor, &case, &turns, job, now(), settings.lang)?;
-    state.coach().add_case_result(&result)?;
-    Ok(result)
+    safely(|| {
+        let (settings, case) = {
+            let coach = state.coach();
+            (coach.settings()?, coach.case(&id, job)?)
+        };
+        let (mentor, _working) = mentor_for(&state, &settings, Work::Case)?;
+        let result = mentor_cases::grade(&mentor, &case, &turns, job, now(), settings.lang)?;
+        state.coach().add_case_result(&result)?;
+        Ok(result)
+    })
 }
 
 #[tauri::command(async)]
@@ -369,20 +403,22 @@ pub fn save_case_result(
     job: Option<i64>,
     points: Vec<u8>,
 ) -> CommandResult<CaseResult> {
-    let coach = state.coach();
-    let result = cases::self_graded(&coach.case(&id, job)?, job, &points, now())?;
-    coach.add_case_result(&result)?;
-    Ok(result)
+    safely(|| {
+        let coach = state.coach();
+        let result = cases::self_graded(&coach.case(&id, job)?, job, &points, now())?;
+        coach.add_case_result(&result)?;
+        Ok(result)
+    })
 }
 
 #[tauri::command(async)]
 pub fn case_results(state: State<AppState>) -> CommandResult<Vec<CaseResult>> {
-    Ok(state.coach().case_results()?)
+    safely(|| Ok(state.coach().case_results()?))
 }
 
 #[tauri::command(async)]
 pub fn remove_question(state: State<AppState>, id: String) -> CommandResult<bool> {
-    Ok(state.coach().remove_question(&id)?)
+    safely(|| Ok(state.coach().remove_question(&id)?))
 }
 
 #[tauri::command(async)]
@@ -392,13 +428,15 @@ pub fn mentor_status() -> Vec<cli::Status> {
 
 #[tauri::command(async)]
 pub fn ask_mentor(state: State<AppState>, id: String, text: String) -> CommandResult<Reply> {
-    let (settings, question) = {
-        let coach = state.coach();
-        let question = coach.bank().question(&id).cloned();
-        (coach.settings()?, question.ok_or(CoreError::UnknownQuestion(id))?)
-    };
-    let mentor = cli::choose(&settings.mentor)?;
-    Ok(talk::ask(&mentor, &Online::default(), &question, &text, settings.lang)?)
+    safely(|| {
+        let (settings, question) = {
+            let coach = state.coach();
+            let question = coach.bank().question(&id).cloned();
+            (coach.settings()?, question.ok_or(CoreError::UnknownQuestion(id))?)
+        };
+        let mentor = cli::choose(&settings.mentor)?;
+        Ok(talk::ask(&mentor, &Online::default(), &question, &text, settings.lang)?)
+    })
 }
 
 /// Seçili mentoru bulur ve işi iptal edilebilir yapar. Dönen `Working` yaşadıkça iş kayıtlıdır.
@@ -427,16 +465,18 @@ pub fn connect(
     app: AppHandle,
     state: State<AppState>,
     provider: Provider,
-    install: bool,
+    how: How,
 ) -> CommandResult<cli::Status> {
-    let session = Arc::new(Session::new());
-    let _working = state.works.start_with(Work::Connect, session.cancel_token());
-    *state.connecting() = Some(Arc::clone(&session));
-    let result = connect::connect(provider, install, &session, &|step| {
-        let _ = app.emit("connect", step);
-    });
-    *state.connecting() = None;
-    Ok(result?)
+    safely(|| {
+        let session = Arc::new(Session::new());
+        let _working = state.works.start_with(Work::Connect, session.cancel_token());
+        *state.connecting() = Some(Arc::clone(&session));
+        let result = connect::connect(provider, how, &session, &|step| {
+            let _ = app.emit("connect", step);
+        });
+        *state.connecting() = None;
+        Ok(result?)
+    })
 }
 
 #[tauri::command]
@@ -449,18 +489,32 @@ pub fn send_connect_code(state: State<AppState>, code: String) {
 /// Tarayıcı kendiliğinden açılmadıysa giriş sayfasını açar.
 #[tauri::command(async)]
 pub fn open_connect_page(app: AppHandle, state: State<AppState>) -> CommandResult<()> {
-    let page = state.connecting().as_ref().and_then(|session| session.page());
-    let Some(page) = page else {
-        return Err(Failure { code: "connect_failed", message: String::new() });
-    };
-    // Ayrıntı yazılmaz: adres oturuma özel bilgi taşır.
-    app.opener()
-        .open_url(page, None::<&str>)
-        .map_err(|_| Failure { code: "connect_failed", message: String::new() })
+    safely(|| {
+        let page = state.connecting().as_ref().and_then(|session| session.page());
+        let Some(page) = page else {
+            return Err(Failure { code: "connect_failed", message: String::new() });
+        };
+        // Ayrıntı yazılmaz: adres oturuma özel bilgi taşır.
+        app.opener()
+            .open_url(page, None::<&str>)
+            .map_err(|_| Failure { code: "connect_failed", message: String::new() })
+    })
 }
 
 /// Üretimi başlatır ve hemen döner; sonuç "writing" olayıyla gelir.
 #[tauri::command]
 pub fn write_questions(app: AppHandle) {
     std::thread::spawn(move || background::write(&app));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_panic_becomes_an_error_instead_of_silence() {
+        let failure = safely::<()>(|| panic!("beklenmeyen")).unwrap_err();
+        assert_eq!((failure.code, failure.message.as_str()), ("crashed", ""));
+        assert_eq!(safely(|| Ok(1)).unwrap(), 1);
+    }
 }

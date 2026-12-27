@@ -14,7 +14,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use coach_mentor::cli::{Cli, Provider, Status};
-use coach_mentor::connect::{Session, Setup, Step, connect_with, install_info};
+use coach_mentor::connect::{How, Session, Setup, Step, connect_with, install_info};
 use coach_mentor::{Error, Model, Result, Web};
 use serde_json::json;
 use tempfile::TempDir;
@@ -83,10 +83,9 @@ cp "$HERE/installer" "$to""#,
         );
     }
 
-    fn connect(&self, provider: Provider, install: bool, session: &Session) -> (Result<Status>, Vec<Step>) {
+    fn connect(&self, provider: Provider, how: How, session: &Session) -> (Result<Status>, Vec<Step>) {
         let steps = RefCell::new(Vec::new());
-        let result =
-            connect_with(&self.setup, provider, install, session, &|step| steps.borrow_mut().push(step));
+        let result = connect_with(&self.setup, provider, how, session, &|step| steps.borrow_mut().push(step));
         (result, steps.into_inner())
     }
 }
@@ -117,7 +116,7 @@ fn browser_approval_ends_in_a_verified_sign_in() {
         &claude(&format!("echo 'visit: {PAGE}'; sleep 1; : > \"$HERE/signed-in\"; echo 'Login successful.'")),
     );
     let session = Session::new();
-    let (status, steps) = computer.connect(Provider::Claude, false, &session);
+    let (status, steps) = computer.connect(Provider::Claude, How::Installed, &session);
     let status = status.unwrap();
     assert!(status.installed && status.signed_in);
     assert_eq!(status.method.as_deref(), Some("claude.ai"));
@@ -125,12 +124,27 @@ fn browser_approval_ends_in_a_verified_sign_in() {
     assert_eq!(session.page(), None, "adres işi bitince silinir");
 }
 
+/// Oturum düşünce program kendini hâlâ girişli sanabilir; yeniden bağlanmak girişi yine de açar.
+#[test]
+fn connecting_again_signs_in_even_if_the_program_says_it_is() {
+    let computer = Computer::new();
+    fs::write(computer.file("signed-in"), "").unwrap();
+    computer.program("claude", &claude(&format!("echo 'visit: {PAGE}'; : > \"$HERE/again\"")));
+    let (status, steps) = computer.connect(Provider::Claude, How::Again, &Session::new());
+    assert!(status.unwrap().signed_in && steps[0] == Step::Opening);
+    assert!(computer.file("again").exists());
+
+    computer.program("claude", &claude("echo 'Login failed' >&2; exit 1"));
+    let (status, _) = computer.connect(Provider::Claude, How::Again, &Session::new());
+    assert_eq!(status.unwrap_err().code(), "connect_failed");
+}
+
 #[test]
 fn already_signed_in_returns_at_once() {
     let computer = Computer::new();
     computer.program("claude", &claude("exit 9"));
     fs::write(computer.file("signed-in"), "").unwrap();
-    let (status, steps) = computer.connect(Provider::Claude, true, &Session::new());
+    let (status, steps) = computer.connect(Provider::Claude, How::Install, &Session::new());
     assert!(status.unwrap().signed_in && steps.is_empty());
 }
 
@@ -146,7 +160,7 @@ echo "Starting local login server on http://localhost:1455." >&2
 echo "https://auth.openai.com/oauth/authorize?state=x" >&2
 sleep 1; : > "$HERE/signed-in""#,
     );
-    let (status, steps) = computer.connect(Provider::Chatgpt, false, &Session::new());
+    let (status, steps) = computer.connect(Provider::Chatgpt, How::Installed, &Session::new());
     assert_eq!(status.unwrap().method.as_deref(), Some("Logged in using ChatGPT"));
     assert_eq!(steps, [Step::Opening, Step::Waiting { page: true, code: false }]);
 }
@@ -165,7 +179,7 @@ fn the_code_from_the_page_reaches_the_program() {
     let session = Session::new();
     let steps = RefCell::new(Vec::new());
     let page = RefCell::new(None);
-    let status = connect_with(&computer.setup, Provider::Claude, false, &session, &|step| {
+    let status = connect_with(&computer.setup, Provider::Claude, How::Installed, &session, &|step| {
         steps.borrow_mut().push(step);
         if step == (Step::Waiting { page: true, code: true }) {
             *page.borrow_mut() = session.page();
@@ -186,7 +200,7 @@ fn cancelling_closes_the_program_and_its_children() {
     );
     let session = Session::new();
     let started = Instant::now();
-    let result = connect_with(&computer.setup, Provider::Claude, false, &session, &|step| {
+    let result = connect_with(&computer.setup, Provider::Claude, How::Installed, &session, &|step| {
         if matches!(step, Step::Waiting { .. }) {
             session.cancel_token().store(true, Ordering::Relaxed);
         }
@@ -201,7 +215,7 @@ fn login_gives_up_when_time_is_over() {
     let mut computer = Computer::new();
     computer.setup.login_timeout = Duration::from_millis(800);
     computer.program("claude", &claude("sleep 60 & echo $! > \"$HERE/pid\"; wait"));
-    let (result, _) = computer.connect(Provider::Claude, false, &Session::new());
+    let (result, _) = computer.connect(Provider::Claude, How::Installed, &Session::new());
     assert_eq!(result.unwrap_err().code(), "connect_timeout");
     assert!(!still_running(&computer.file("pid")));
 }
@@ -213,7 +227,7 @@ fn a_foreign_address_is_never_offered() {
         .program("claude", &claude("echo 'visit: https://claude.com.evil.example/login'; sleep 3; exit 1"));
     let session = Session::new();
     let pages = RefCell::new(Vec::new());
-    let result = connect_with(&computer.setup, Provider::Claude, false, &session, &|step| {
+    let result = connect_with(&computer.setup, Provider::Claude, How::Installed, &session, &|step| {
         pages.borrow_mut().push((step, session.page()));
     });
     let error = result.unwrap_err();
@@ -227,12 +241,13 @@ fn a_foreign_address_is_never_offered() {
 fn failures_explain_themselves_without_secrets() {
     let computer = Computer::new();
     computer.program("claude", &claude(&format!("echo 'Access denied, see {PAGE}' >&2; exit 1")));
-    let error = computer.connect(Provider::Claude, false, &Session::new()).0.unwrap_err().to_string();
+    let error =
+        computer.connect(Provider::Claude, How::Installed, &Session::new()).0.unwrap_err().to_string();
     assert!(error.contains("Access denied") && !error.contains("secret"), "{error}");
 
     // "Başarılı" diye kapanan ama oturum açmayan programa inanılmaz.
     computer.program("claude", &claude("echo 'Login successful.'"));
-    let error = computer.connect(Provider::Claude, false, &Session::new()).0.unwrap_err();
+    let error = computer.connect(Provider::Claude, How::Installed, &Session::new()).0.unwrap_err();
     assert_eq!(error.code(), "connect_failed");
 }
 
@@ -240,7 +255,7 @@ fn failures_explain_themselves_without_secrets() {
 fn nothing_is_installed_without_consent() {
     let computer = Computer::new();
     computer.installer("exit 0");
-    let (result, steps) = computer.connect(Provider::Claude, false, &Session::new());
+    let (result, steps) = computer.connect(Provider::Claude, How::Installed, &Session::new());
     assert_eq!(result.unwrap_err().code(), "not_installed");
     assert!(steps.is_empty() && !computer.file("asked").exists());
 }
@@ -266,7 +281,7 @@ esac"#,
             ready.display(),
             target.display()
         ));
-        let (status, steps) = computer.connect(provider, true, &Session::new());
+        let (status, steps) = computer.connect(provider, How::Install, &Session::new());
         assert!(status.unwrap().signed_in);
         assert_eq!(steps[..2], [Step::Installing, Step::Opening]);
         assert_eq!(fs::read_to_string(computer.file("asked")).unwrap().trim(), install_info(provider).source);
@@ -277,7 +292,7 @@ esac"#,
 fn a_broken_download_or_installer_is_reported() {
     let mut computer = Computer::new();
     let fails = |computer: &Computer| {
-        let error = computer.connect(Provider::Claude, true, &Session::new()).0.unwrap_err();
+        let error = computer.connect(Provider::Claude, How::Install, &Session::new()).0.unwrap_err();
         assert_eq!(error.code(), "install_failed");
         error.to_string()
     };
@@ -302,18 +317,23 @@ fn a_second_connection_waits_for_the_first_to_end() {
     thread::scope(|scope| {
         let (started, waiting) = std::sync::mpsc::channel();
         let running = scope.spawn(move || {
-            connect_with(setup, Provider::Claude, false, &session, &|_| {
+            connect_with(setup, Provider::Claude, How::Installed, &session, &|_| {
                 let _ = started.send(());
             })
         });
         waiting.recv().unwrap();
-        let error = connect_with(setup, Provider::Claude, false, &Session::new(), &|_| {}).unwrap_err();
+        let error =
+            connect_with(setup, Provider::Claude, How::Installed, &Session::new(), &|_| {}).unwrap_err();
         assert_eq!(error.code(), "connect_failed");
 
         // İlki iptal edilince sıradaki artık girebilir.
         first.cancel_token().store(true, Ordering::Relaxed);
         fs::write(computer.file("signed-in"), "").unwrap();
-        assert!(connect_with(setup, Provider::Claude, false, &Session::new(), &|_| {}).unwrap().signed_in);
+        assert!(
+            connect_with(setup, Provider::Claude, How::Installed, &Session::new(), &|_| {})
+                .unwrap()
+                .signed_in
+        );
         assert!(matches!(running.join().unwrap(), Err(Error::Cancelled)));
     });
 }

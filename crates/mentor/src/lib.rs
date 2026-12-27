@@ -12,6 +12,7 @@ pub mod links;
 pub mod postings;
 pub mod questions;
 pub mod talk;
+mod trouble;
 
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -49,6 +50,15 @@ pub enum Error {
     NoMentor,
     #[error("Mentor {0} saniyede yanıt vermedi")]
     Timeout(u64),
+    #[error("Mentorun kullanım hakkı doldu: {0}")]
+    Limit(String),
+    #[error("Mentorun oturumu düşmüş: {0}")]
+    SignedOut(String),
+    #[error("Mentorun seçtiği model bu hesapta çalışmıyor: {0}")]
+    Model(String),
+    #[error("Mentorun sunucusuna ulaşılamadı: {0}")]
+    Offline(String),
+    /// Nedeni anlaşılamayan hata; metin programın kendi sözüdür.
     #[error("Mentor çalışırken hata verdi: {0}")]
     Failed(String),
     #[error("Mentorun yanıtı beklenen biçimde değil: {0}")]
@@ -73,6 +83,10 @@ impl Error {
         match self {
             Error::NoMentor => "no_mentor",
             Error::Timeout(_) => "timeout",
+            Error::Limit(_) => "limit",
+            Error::SignedOut(_) => "signed_out",
+            Error::Model(_) => "model",
+            Error::Offline(_) => "offline",
             Error::Failed(_) => "failed",
             Error::BadOutput(_) => "bad_output",
             Error::Cancelled => "cancelled",
@@ -83,6 +97,23 @@ impl Error {
             Error::Io(_) => "io",
         }
     }
+
+    /// Ekranda "Teknik ayrıntı" altında gösterilecek metin; yoksa boş.
+    ///
+    /// Bozuk yanıtın kendisi verilmez: içinde kullanıcının belgesinden parça olabilir.
+    pub fn detail(&self) -> String {
+        match self {
+            Error::Limit(text)
+            | Error::SignedOut(text)
+            | Error::Model(text)
+            | Error::Offline(text)
+            | Error::Failed(text)
+            | Error::InstallFailed(text)
+            | Error::ConnectFailed(text) => text.clone(),
+            Error::Io(error) => trouble::tidy(&error.to_string()),
+            _ => String::new(),
+        }
+    }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -90,6 +121,21 @@ pub type Result<T> = std::result::Result<T, Error>;
 /// Şemaya uyan JSON'u Rust tipine çevirir.
 fn parse<T: serde::de::DeserializeOwned>(value: Value) -> Result<T> {
     serde_json::from_value(value).map_err(|error| Error::BadOutput(error.to_string()))
+}
+
+/// Modele sorar ve yanıtı istenen Rust tipine çevirir. Yanıt şemaya uymuyorsa bir kez daha sorar:
+/// modeller arada bir bozuk JSON yazar, ikincisi çoğunlukla düzgün gelir.
+fn ask_for<T: serde::de::DeserializeOwned>(
+    model: &dyn Model,
+    prompt: &str,
+    schema: &Value,
+    web: Web,
+) -> Result<T> {
+    let once = || parse(model.complete(prompt, schema, web)?);
+    match once() {
+        Err(Error::BadOutput(_)) => once(),
+        other => other,
+    }
 }
 
 /// Dışarıdan gelen metni isteme veri olarak yazar: JSON dizgesi ya da nesnesi.

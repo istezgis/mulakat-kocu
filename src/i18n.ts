@@ -392,12 +392,34 @@ const tr = {
     profileHint: "Sorular seviyene göre yazılsın diye mentora gönderilir. Ad, telefon ya da şirket sırrı yazma.",
   },
 
+  /** Hata kutusunun ortak parçaları; türe özel metinler `errors` içindedir. */
+  trouble: {
+    kept: "Yazdıkların ve eklediğin dosyalar duruyor.",
+    sends: (name: string) => `${name} ile denersen bu işin metni ona gönderilir.`,
+    tryWith: (name: string) => `${name} ile dene`,
+    reconnect: "Yeniden bağlan",
+    details: "Teknik ayrıntı",
+    copy: "Kopyala",
+    copied: "Kopyalandı",
+    screen: "Bu ekran açılamadı. Kayıtlı bilgilerin duruyor.",
+    reopen: "Yeniden aç",
+  },
   errors: {
     core: "İşlem tamamlanamadı.",
     no_mentor: "Bu iş için bağlı bir mentor gerekiyor.",
     timeout: "Mentor zamanında yanıt vermedi. Biraz sonra yeniden dene.",
-    failed: "Mentor hata verdi.",
-    bad_output: "Mentorun yanıtı okunamadı. Yeniden dene.",
+    limit: "Mentorun kullanım hakkı doldu. Hakkın yenilenince yeniden dene ya da öteki mentorla sürdür.",
+    signed_out: "Mentorun oturumu kapanmış. Yeniden bağlanınca kaldığın iş sürer.",
+    model: "Mentorun programı bu hesapta kullanılamayan bir model seçti. Program eski olabilir. Öteki mentorla deneyebilirsin.",
+    offline: "Mentorun sunucusuna ulaşılamadı. Birkaç kez denendi. İnternet bağlantını kontrol edip yeniden dene.",
+    failed: "Mentor işi bitiremedi, nedeni anlaşılamadı. Yeniden dene.",
+    bad_output: "Mentorun yanıtı iki kez eksik ya da bozuk geldi, bu yüzden kullanılmadı. Yeniden dene.",
+    crashed: "Uygulamada beklenmeyen bir hata oldu. Kayıtlı bilgilerin duruyor. Yeniden dene.",
+    db_locked: "Kayıt dosyası şu an başka bir programın kullanımında. Birkaç saniye sonra yeniden dene.",
+    db_full: "Diskte yer kalmadığı için kaydedilemedi. Biraz yer açıp yeniden dene.",
+    db_broken:
+      "Kayıt dosyası okunamıyor, bozulmuş olabilir. Dosyaya dokunulmadı. Yedeğin varsa coach.db dosyasını geri koyup yeniden dene.",
+    db_closed: "Kayıt dosyası açılamadı ya da yazılamadı. Disk bağlantısını ve klasör iznini kontrol edip yeniden dene.",
     io: "Dosyaya ya da programa ulaşılamadı.",
     cancelled: "İptal edildi.",
     not_installed: "Mentorun programı bu bilgisayarda kurulu değil. Bağlan'a basınca kurulumu onaylayabilirsin.",
@@ -790,12 +812,33 @@ const en: Texts = {
     profileHint: "Sent to your mentor so questions match your level. Leave out names, phone numbers and company secrets.",
   },
 
+  trouble: {
+    kept: "What you wrote and the files you added are still here.",
+    sends: (name) => `If you try ${name}, the text for this task is sent to it.`,
+    tryWith: (name) => `Try with ${name}`,
+    reconnect: "Reconnect",
+    details: "Technical details",
+    copy: "Copy",
+    copied: "Copied",
+    screen: "This screen couldn't be opened. Your saved data is still there.",
+    reopen: "Open again",
+  },
   errors: {
     core: "That didn't go through.",
     no_mentor: "This needs a connected mentor.",
     timeout: "Your mentor didn't reply in time. Try again in a moment.",
-    failed: "Your mentor returned an error.",
-    bad_output: "The mentor's reply couldn't be read. Try again.",
+    limit: "Your mentor's usage limit is reached. Try again once it renews, or carry on with the other mentor.",
+    signed_out: "Your mentor's session has ended. Reconnect and your work carries on.",
+    model: "The mentor's program picked a model this account can't use. The program may be out of date. You can try the other mentor.",
+    offline: "The mentor's server couldn't be reached after a few tries. Check your internet connection and try again.",
+    failed: "The mentor couldn't finish, and the reason isn't clear. Try again.",
+    bad_output: "The mentor's reply came back incomplete or damaged twice, so it wasn't used. Try again.",
+    crashed: "Something unexpected went wrong in the app. Your saved data is still there. Try again.",
+    db_locked: "Another program is using the data file right now. Try again in a few seconds.",
+    db_full: "The disk is full, so this couldn't be saved. Free up some space and try again.",
+    db_broken:
+      "The data file can't be read and may be damaged. It hasn't been changed. If you have a backup, put coach.db back and try again.",
+    db_closed: "The data file couldn't be opened or written. Check the disk and folder permissions, then try again.",
     io: "A file or program couldn't be reached.",
     cancelled: "Cancelled.",
     not_installed: "The mentor's program isn't installed on this computer. Press Connect to approve the install.",
@@ -811,6 +854,9 @@ const en: Texts = {
 };
 
 export const texts: Record<Lang, Texts> = { tr, en };
+
+/** Ayar okunmadan önce: bilgisayarın dili. */
+export const systemTexts = () => (navigator.language.startsWith("tr") ? tr : en);
 
 const TextsContext = createContext<Texts>(tr);
 export const TextsProvider = TextsContext.Provider;
