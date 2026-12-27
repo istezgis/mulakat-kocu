@@ -20,3 +20,4 @@ sys-locale = "0.3"
 dirs = "6"
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
+percent-encoding = "2.3.2"
