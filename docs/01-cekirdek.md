@@ -220,6 +220,22 @@ let (interval, ease, streak) = match outcome {
 
 ---
 
+## `level.rs`: soru seviyesi
+
+**Ne:** `Level` bir sorunun zorluğudur (Kolay, Orta, Zor). `LevelChoice` kullanıcının seçimidir; bunlara ek olarak `Auto` (Otomatik) vardır.
+
+**Tanımlar:** Kolay tek ve açık bir fikirdir. Orta, çalışan bir geliştiricinin karşılaştığı gerçek bir tercihtir. Zor, birbirini etkileyen birkaç kısıt ya da fark edilmesi güç bir hatadır.
+
+**Nasıl:** `resolve(state)` seçimi seviyeye çevirir. `Auto` için: Zayıf → Kolay, Gelişiyor ve Ölçülmedi → Orta, Hazır → Zor.
+
+**Hazır soruların etiketi** `content/levels.json` içindedir, soru dosyalarında değil. İki dil aynı listeyi okur, bu yüzden Türkçe ve İngilizce soru farklı seviyede olamaz. Test, 108 sorunun her birinin tam bir kez geçtiğini denetler. Python, liderlik, ajanlar ve Rust konularında zor hazır soru yoktur.
+
+**Eski mentor soruları** seviyesizdir (`None`), ekranda "seviyesi belirsiz" yazar. Tahminle etiketlenmez, silinmez.
+
+**Nerede saklanır:** `settings` tablosunda. Genel seçim `level`, konuya özel seçim `level:<konu>` anahtarındadır. Satır yoksa konu genel seçimi izler, bu yüzden tablo değişikliği gerekmedi.
+
+---
+
 ## `session.rs`: yedi soruyu seçmek
 
 **Ne:** Bir turda hangi soruların, hangi sırayla geleceği.
@@ -242,9 +258,11 @@ pub struct Input<'a> {
 `plan` fonksiyonu dört aday listesi kurar:
 
 1. **due**: vakti gelmiş, en çok geciken önce.
-2. **weak**: zayıf konulardan, en zayıf önce. Sıralama anahtarı `(puan, daha önce görüldü mü)` çiftidir; `false < true` olduğu için görülmemişler öne geçer.
-3. **fresh**: hiç görülmemiş. `spread_over_topics` her konudan birer tane, sonra ikinciler diye yayar; eşitlikte işlerinin çok istediği konu öne geçer.
+2. **weak**: zayıf konulardan. Sıralama anahtarı `(daha önce görüldü mü, seviyeye uzaklık, puan)` üçlüsüdür; `false < true` olduğu için görülmemişler öne geçer.
+3. **fresh**: hiç görülmemiş, istenen seviyeye en yakın olan önce. `spread_over_topics` her konudan birer tane, sonra ikinciler diye yayar; eşitlikte işlerinin çok istediği konu öne geçer.
 4. **past**: vakti gelmemiş ama görülmüş.
+
+Seviye yalnızca **weak** ve **fresh** listelerini etkiler. Vakti gelen soru, seviyesi ne olursa olsun gelir; gelmeseydi unutulurdu. İstenen seviyede soru kalmadıysa en yakını gelir ve `Planned::wanted` dolar; ekran bunu söyler, mentor bağlıysa o seviyede soru yazdırmayı önerir.
 
 ```rust
 pool.shuffle(rng);
