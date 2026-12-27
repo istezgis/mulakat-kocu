@@ -216,7 +216,7 @@ let (interval, ease, streak) = match outcome {
 
 **Nasıl:** Son 12 yanıt alınır. En yenisinin ağırlığı 1'dir, geriye gittikçe her adımda 0,85 ile çarpılır. Böylece geçen hafta öğrendiğin şey, geçen ayki hatanı gölgeler. `Overconfident` eksi puandır (-0,25), bu yüzden sonuç `clamp` ile 0'ın altına düşmez.
 
-Puan 0,6'nın altındaysa konu zayıf sayılır (`WEAK_BELOW`).
+**Durum:** `State::of(puan)` konuyu üç gruptan birine koyar: %50'nin altı Zayıf, %50-69 Gelişiyor, %70 ve üstü Hazır. Puan yoksa Ölçülmedi. Sınırlar yalnızca bu dosyadadır; arayüz sayıyı bilmez, `state` alanını okur. Yüzde önce yuvarlanır, sonra karşılaştırılır: 0,496 ekranda "%50" yazar, o yüzden Gelişiyor sayılır.
 
 ---
 
@@ -295,8 +295,6 @@ pub fn record(&mut self, attempt: &Attempt, card: Card, now: i64) -> Result<()> 
 - **Rollback nerede:** `commit`'e varmadan `?` ile çıkılırsa `tx` kapsamdan çıkar ve silinirken geri alır. `using` ile aynı fikir, ama unutulamaz.
 - `&mut self`: transaction açmak bağlantıyı değiştirir. Aynı anda ikinci bir transaction açmayı derleyici engeller.
 - `?1, ?2`: parametre. Metin birleştirme yok, SQL injection yok.
-
-`active_days_ago` gün farkını SQL'de, yerel saate göre hesaplar. Gece 00:30'da çözdüğün soru UTC'ye göre dün sayılırdı; `'localtime'` bunu önler.
 
 `attempts()` okurken `Outcome::parse` tanımadığı metni atlar (`filter_map`): ileride silinen bir sonuç türü eski kayıtları okunmaz hâle getirmesin.
 
@@ -396,7 +394,7 @@ Satır satır:
 
 `mastery_by_topic`, `HashMap::entry(..).or_default().push(..)` kullanır: anahtar yoksa boş liste oluştur, sonra ekle. C#'taki `TryGetValue` + `Add` ikilisinin tek satırı.
 
-`streak`: `i64::from(!days_ago.contains(&0))` bugün çalışıldıysa 0, çalışılmadıysa 1 verir; `(start..)` sonsuz sayaçtır, `take_while` seri bozulunca durur. Bugün henüz çalışmadın diye dünkü seri sıfırlanmaz.
+`start` sorulara son yanıtını da ekler (`QuestionView.last`): ne zaman ve hangi sonuçla. Arayüz "3 gün önce emin olup yanılmıştın" cümlesini bu kayıttan kurar, kayıt yoksa hiçbir şey yazmaz.
 
 ---
 

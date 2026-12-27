@@ -7,13 +7,15 @@ React ve TypeScript. Ek bir arayüz kütüphanesi, yönlendirici ya da durum yö
 | Dosya | İşi |
 |---|---|
 | `main.tsx` | Yazı tiplerini ve stilleri yükler, `App`'i ekrana koyar |
-| `App.tsx` | Hangi ekran açık, hangi veri yüklü, masada hangi tur var |
+| `App.tsx` | Hangi ekran açık, hangi veri yüklü, hangi tur açık |
 | `api.ts` | Rust ile tek temas noktası |
 | `i18n.ts` | Türkçe ve İngilizce metinler |
 | `load.ts` | Veri yükleme: bekliyor, geldi, hata |
-| `areas.ts`, `icons.tsx`, `ui.tsx` | Konu alanları ve renkleri, menü işaretleri, ortak küçük parçalar |
+| `TopBar.tsx`, `BrandMark.tsx` | Üst satır: logo, menü, mentorun durumu |
+| `areas.ts`, `ui.tsx` | Konu alanları, ortak küçük parçalar |
+| `fonts/` | Onest yazı tipi ve lisansı |
 | `screens/` | İlk açılış, Bugün, Konular, İşler, Vakalar, Skor, Ayarlar |
-| `today/`, `quiz/` | Çalışma masası; soru, açıklama, özet |
+| `today/`, `quiz/` | Bugün'ün alt bandı; soru, açıklama, özet |
 | `mentor/` | Bağlanma akışı ve penceresi |
 | `jobs/`, `cases/`, `exercise/`, `score/` | O ekranların parçaları |
 | `styles/` | Görünüm; renkler yalnızca `tokens.css` içinde |
@@ -36,7 +38,7 @@ answer: (id: string, answer: Answer, confident: boolean, exercise: number | null
 - `useRef`: değişince ekranı **çizdirmeyen** hafıza. Geç gelen bir olay en son değeri okusun diye kullanılır.
 - `KEPT`: Bugün, İşler ve Vakalar kapanmaz, gizlenir. Yarım tur ya da yazdığın vaka cevabı sekme değişince kaybolmaz.
 - Tema `<html data-theme="dark">` olarak yazılır; renk seçimini CSS yapar. `setTheme` pencere çubuğunu da değiştirir.
-- "Başla" düğmesi yoktur: uygulama açılınca ilk soru masadadır.
+- "Başla" düğmesi yoktur: uygulama açılınca ilk soru ekrandadır.
 
 ## `load.ts`
 
@@ -74,25 +76,28 @@ const en: Texts = { … };
 
 `submit` başında `if (sending || feedback) return;` var: çift tıklama iki yanıt kaydetmesin.
 
-`keys.ts` klavyeyi dinler: A-D şık seçer, Enter "Eminim", T "Tahmin". Odak bir metin kutusunda ya da başka bir düğmedeyse karışmaz.
+`keys.ts` klavyeyi dinler: A-D şık seçer, Enter "Eminim", T "Tahmin ediyorum". Odak bir metin kutusunda ya da başka bir düğmedeyse karışmaz.
 
-`ChoiceQuestion.tsx` gerçek `<input type="radio">` kullanır, görünmez yapıp etiketi biçimlendirir. Böylece ok tuşları ve ekran okuyucu bedavaya çalışır. Yanıttan sonra gerekçeler her şıkkın altında açılır; `grid-template-rows: 0fr → 1fr` geçişi, yüksekliği bilmeden yumuşak açılma sağlar.
+`ChoiceQuestion.tsx` gerçek `<input type="radio">` kullanır, görünmez yapıp etiketi biçimlendirir. Böylece ok tuşları ve ekran okuyucu bedavaya çalışır. Sütun sayısı en uzun şıkka göredir: kısa şıklar dört, orta boylar iki, uzunlar tek sütun. Yanıttan sonra doğru şık ve senin seçimin renkle birlikte yazıyla da belirtilir.
+
+`why.ts` sorunun neden geldiğini tek cümleyle söyler. Cümle yalnızca gerçek kayıttan kurulur: son yanıtın ya da konunun skoru. İkisi de yoksa bir şey yazılmaz.
 
 `OrderQuestion.tsx` sürükleme yerine sırayla seçme kullanır. Klavyeyle de çalışır, daha hızlıdır.
 
 `RecallQuestion.tsx` önce sana cevap kurdurur, sonra beklenen noktaları gösterir. Yazdığın metin hiçbir yere gitmez.
 
-`Explanation.tsx` açılınca odağı "Sonraki"ye verir; `preventScroll` sayfayı yerinde tutar. `role="status"` sonucu ekran okuyucuya duyurur.
+`Explanation.tsx` önce açıklamayı, sonra öteki şıkların neden yanlış olduğunu, sonra mentorun notunu gösterir. Açılınca odağı "Sonraki"ye verir; `preventScroll` sayfayı yerinde tutar. `role="status"` sonucu ekran okuyucuya duyurur.
 
 `Summary.tsx` puanı kutlamaz; zorlandığın soruların açıklamasını yineler. Tur bitiminde bir kez daha görmek hatırlamayı güçlendirir.
 
 ## `styles/`
 
-- **Fikir:** çalışma masası. Üç zemin tonu derinlik verir, gölge ve degrade yoktur. Sarı yalnızca eylemdedir, pembe yalnızca mentorun sözünde; göz onları öğrenir.
-- Konu alanlarının (Kod, Mimari, Veri…) rengi vardır ama anlam hiçbir yerde yalnızca renkle verilmez.
+- **Fikir:** konular üç grup arasında yer değiştirir: Zayıf, Gelişiyor, Hazır. Bugün'ün alt bandı, Konular ve İşler aynı üç grubu kullanır. İlerleme çubuğu ve gün serisi yoktur; ilerleme, konunun yan gruba geçmesidir.
+- Çizgi, gölge ve degrade yoktur; parçalar ton ve boşlukla ayrılır. Sarı, ana düğme ve Zayıf grubudur. Pembe yalnızca mentorun sözünde ve logodaki noktadadır.
+- Anlam hiçbir yerde yalnızca renkle verilmez, yanında yazısı da vardır. Yazılar üstünde durduğu zeminde en az 4,5:1 kontrast verir.
 - Renkler CSS değişkenidir. Koyu tema yalnızca değişkenleri değiştirir, tek bir kural bile tekrarlanmaz.
 - "Sistem" seçiliyken `prefers-color-scheme` izlenir. Koyu renkler iki yerde yazılıdır, çünkü CSS'te "seçildiyse YA DA sistem koyuysa" tek seçiciyle yazılamaz.
-- Yazı tipleri paketin içindedir, internet istemez. Gövde yazısı Atkinson Hyperlegible: benzer harfleri (I, l, 1 ve 0, O) ayırt etmek için tasarlanmıştır.
+- Yazı tipi Onest, kod JetBrains Mono. İkisi de paketin içindedir, internet istemez. Onest'in dosyaları ve açık lisansı (OFL) `src/fonts/` içindedir.
 - `prefers-reduced-motion`: hareket istemeyen kullanıcıya geçiş gösterilmez.
 
 ## `App.test.tsx`
