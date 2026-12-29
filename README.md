@@ -1,41 +1,57 @@
 # TUTOD
 
-Başvurduğun işlerde aranan becerilere göre kısa quizler hazırlayan masaüstü uygulaması. Her yanıttan sonra bir mentor gibi açıklar, zayıf yerini bulur, unuttuğunu tam zamanında yeniden sorar. Mac ve Windows'ta çalışır.
+A desktop app that builds short quizzes around the skills asked for in the jobs you apply to. After each answer it explains the topic the way a mentor would, finds your weak spots, and asks again when you are about to forget. Runs on macOS and Windows, in English and Turkish.
 
-## Nasıl çalışır
+This README describes the current source. The published v0.2.0 download is older and does not include some of these features, such as mock interviews and company research.
 
-- **7 soruluk turlar.** Tekrar zamanı gelenler, zayıf konular ve yeni sorular karışık gelir. Bugün çözdüğün soru bugün geri gelmez, bir turda daha önce gördüğün en çok 2 soru olur.
-- **Seviye.** Otomatik, Kolay, Orta ya da Zor. Otomatik, zayıf konuda kolay, hazır olduğun konuda zor soru getirir. Konular ekranında her konuya ayrı seviye verebilirsin. Zamanı gelen tekrarlar seviyeye bakmaz.
-- **"Eminim" ya da "Tahmin ediyorum".** Emin olup yanıldığın soru en erken ertesi gün, bildiğin soru 3 gün sonra ve giderek seyrekleşerek döner.
-- **Mentor.** Bilgisayarındaki Claude Code ya da Codex, yeni soru azalınca arka planda yazar: günde en çok 2 parti, araları en az 5 saat; haftalık hakkının %20'sinden ya da biliniyorsa beş saatlik hakkının yarısından azı kaldıysa hiç. Ayarlar'dan kapatılır. Kendi sorusunu yanıtı görmeden çözer; tutmayan soru eklenmez.
-- **İlana göre hazırlık.** İlanı PDF, DOCX ya da metin olarak ekle. Mentor şartları dayanak cümleleriyle çıkarır; her ilana ne kadar hazır olduğunu ve en büyük açığını görürsün.
-- **Egzersiz.** Bir sektör ya da konu yaz, ona göre soru hazırlansın.
-- **Vakalar.** Kurgu mülakat senaryosunu yazarak çöz; önceden belirlenmiş ölçütlerle puanlanır.
-- **Mülakat provası.** İlana göre hazırlanan sorular, takip soruları ve soru soru değerlendirme; Türkçe ya da İngilizce; yazarak, konuşarak ya da kendi kameran açıkken. Sesin bu bilgisayarda yazıya çevrilir. İstersen soruları okuyan daha doğal bir ses indirirsin; onu yapay zekâ üretir ve internetsiz çalışır.
-- **Terminalsiz bağlanma.** Claude ya da ChatGPT hesabını uygulamadaki düğmeyle bağlarsın. Onay tarayıcında verilir; uygulama parola ve oturum bilgisi görmez.
-- **Hesap ve kullanım.** Hangi hesapla bağlı olduğunu, sınırının yüzde kaçının kaldığını ve TUTOD'un kaç token harcadığını görürsün. İstersen oradan çıkış yaparsın.
-- **Sohbetten erişim.** MCP sunucusunu Claude'a tanıtırsan sohbette "nerede zayıfım?" diye sorabilirsin. Şimdilik elle kurulur: [docs/03-mcp.md](docs/03-mcp.md).
+## How it works
 
-İlerlemen, iş listen, belgelerin ve özgeçmişin senin bilgisayarında durur. Mentor soru yazarken konu puanların, başvurduğun roller ve yazdığın kısa özgeçmiş, seçtiğin yapay zekâ hizmetine gider; iş listendeki şirket adları gitmez. Eklediğin belgelerin ve yapıştırdığın ilanların metni ise, içinde şirket adı olsa da, mentor onları okurken ve soru ya da vaka yazarken gider. Vaka cevapların puanlanırken, prova cevapların takip sorusu ve değerlendirme için gider. Sesli ve görüntülü provada ses ile görüntü bu bilgisayardan çıkmaz; mentora yalnızca düzelttiğin metin gider. Mentor bağlı değilse hiçbiri gitmez.
+- **Rounds of 7 questions.** Each round mixes questions due for review, weak topics and new questions. A question you answered today does not come back today, and a round has at most 2 questions you have seen before.
+- **Level.** Automatic, Easy, Medium or Hard. Automatic picks easy questions for weak topics and hard ones for topics you are ready in. You can set a level for each topic on the Topics screen. Reviews that are due ignore the level.
+- **"I'm sure" or "I'm guessing".** A question you were sure about but got wrong comes back the next day at the earliest. One you knew comes back after 3 days, then at growing intervals.
+- **Mentor.** Claude Code or Codex on your computer writes new questions in the background when few are left: at most 2 batches a day, at least 5 hours apart. It does not start if less than 20% of your weekly limit is left, or less than half of your five-hour limit when that is known. You can turn this off in Settings. The mentor solves its own questions without seeing the answer, and a question that does not match is not added.
+- **Preparing for a posting.** Add a job posting as PDF, DOCX or text. The mentor lists its requirements with the sentences they come from, and you see how ready you are for each posting and where your biggest gap is.
+- **Company research.** When you ask for it, the mentor looks up the company online. A fact is shown only if its source page opens and mentions the company.
+- **Practice.** Type a sector or a topic and get questions for it.
+- **Cases.** Solve a fictional interview scenario in writing. It is scored against criteria set in advance.
+- **Mock interviews.** Questions prepared from the posting, follow-up questions, and feedback on each answer, in English or Turkish. You can type, speak, or speak with your own camera on. Your speech is turned into text on your computer. You can also download a more natural voice to read the questions; it is AI-generated and works offline.
+- **No terminal needed.** Connect your Claude or ChatGPT account with a button in the app. You approve it in the browser, and the app never sees your password or session data.
+- **Account and usage.** See which account is connected, what percentage of your limit is left and how many tokens TUTOD has used. You can sign out from the same place.
+- **Access from chat.** Add the MCP server to Claude and you can ask "where am I weak?" in a chat. For now you set it up by hand: [docs/03-mcp.md](docs/03-mcp.md) (in Turkish).
 
-## Geliştirme
+## Privacy
 
-Gerekenler: [Rust](https://rustup.rs), [Node.js 22](https://nodejs.org) ve [Tauri'nin sistem gereksinimleri](https://v2.tauri.app/start/prerequisites/).
+Your progress, job list, documents and profile are stored on your computer. Some of this is sent to the AI service you chose when the mentor works:
+
+- **Writing questions:** your topic scores, the roles you applied for and the short profile you wrote. Company names in your job list are not sent.
+- **Documents and postings:** the text of documents you add and postings you paste, including any company name in it, when the mentor reads them or writes questions, cases or mock interviews.
+- **Company research:** the company name and the role, only when you ask for it. The facts found are later used when writing cases and mock interviews for that job.
+- **Your answers:** case answers for scoring, and mock interview answers for follow-up questions and feedback.
+
+In spoken and video interviews, sound and video never leave your computer; the mentor gets only the text, after you have corrected it. If no mentor is connected, none of this is sent.
+
+The MCP server is separate: if you set it up, the chat app you connect can read your preparation status, your profile and your job list, including company names.
+
+## Development
+
+You need [Rust](https://rustup.rs), [Node.js 22](https://nodejs.org), [CMake](https://cmake.org/download/) and [Tauri's system prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```sh
 npm install
-npm run tauri dev      # uygulamayı aç; kod değişince yenilenir
-cargo test             # çekirdek, mentor ve MCP testleri
-npm test               # arayüz testleri
-npm run tauri build    # bu bilgisayar için kurulum dosyası üret
+npm run tauri dev      # open the app; it reloads when the code changes
+cargo test             # Rust tests
+npm test               # interface tests
+npm run tauri build    # build an installer for this computer
 ```
 
-Mac ve Windows kurulumlarını GitHub Actions üretir: `package.json` içindeki `version` artıp `main`'e gönderilince çalışır, dosyalar Releases sayfasına düşer.
+GitHub Actions builds the macOS and Windows installers when a change to `package.json`, such as a new `version`, reaches `main`. The files go to the Releases page. The current source, with speech features, has not been built on Windows yet.
 
-## Kodu anlamak
+## Understanding the code
 
-[docs/00-basla.md](docs/00-basla.md) dosyasından başla. Her dosya satır satır, C# karşılıklarıyla anlatılır.
+Start with [docs/00-basla.md](docs/00-basla.md) (in Turkish). The docs walk through the code file by file, with C# equivalents.
 
-## Lisans
+## License
 
-Tüm hakları saklıdır. Bkz. [LICENSE](LICENSE).
+The source is public to read, but all rights are reserved. You have no permission to use, copy, modify or distribute it. See [LICENSE](LICENSE).
+
+TUTOD is not affiliated with, endorsed by or sponsored by Anthropic or OpenAI.
