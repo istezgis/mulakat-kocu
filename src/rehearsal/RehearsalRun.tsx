@@ -3,7 +3,7 @@
  * her cevap kaydedilir, uygulama kapanırsa prova aynı sorudan sürer.
  */
 import { useEffect, useId, useRef, useState } from "react";
-import { api, type Failure, type Heard, type Rehearsal, toFailure } from "../api";
+import { api, type BadQuestion, type Failure, type Heard, type Rehearsal, type Settings, toFailure } from "../api";
 import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import { Busy, Confirm } from "../ui";
@@ -13,6 +13,7 @@ import { SpokenAnswer } from "./SpokenAnswer";
 
 type Props = {
   run: Rehearsal;
+  settings: Settings;
   /** Prova sekmesi görünür mü? Başka ekrandayken süre işlemez. */
   active: boolean;
   /** Bu provanın saklanmamış video kayıtları. */
@@ -22,7 +23,7 @@ type Props = {
   onLeave: () => void;
 };
 
-export function RehearsalRun({ run, active, films, onFilms, onStep, onLeave }: Props) {
+export function RehearsalRun({ run, settings, active, films, onFilms, onStep, onLeave }: Props) {
   const t = useTexts();
   const [grading, setGrading] = useState(false);
   const [stuck, setStuck] = useState<{ failure: Failure; retry: () => void }>();
@@ -65,8 +66,10 @@ export function RehearsalRun({ run, active, films, onFilms, onStep, onLeave }: P
     <div className="column rehearsal">
       {step.at === "ask" && (
         <Answering
-          key={run.replies.length}
+          // Yenisi yazılan soruda eski sorunun yarım cevabı kalmasın.
+          key={`${run.replies.length} ${step.asked}`}
           run={run}
+          settings={settings}
           step={step}
           active={active}
           camera={camera}
@@ -74,6 +77,7 @@ export function RehearsalRun({ run, active, films, onFilms, onStep, onLeave }: P
             const reply = run.replies.length;
             onFilms([...films.filter((one) => one.reply !== reply), { run: run.id, reply, asked: step.asked, blob }]);
           }}
+          onReplace={(why) => go(() => api.replaceRehearsalQuestion(run.id, why)).then(after)}
           onSend={(text, seconds, heard) => go(() => api.answerRehearsal(run.id, text, seconds, heard)).then(after)}
         />
       )}
@@ -121,17 +125,21 @@ const hasAnswer = (run: Rehearsal) => run.replies.some((reply) => reply.text !==
 
 type AnsweringProps = {
   run: Rehearsal;
+  settings: Settings;
   step: Extract<Rehearsal["step"], { at: "ask" }>;
   active: boolean;
   camera: Camera;
   onFilm: (film: Blob) => void;
   onSend: (text: string, seconds: number, heard: Heard | null) => Promise<void>;
+  onReplace: (why: BadQuestion) => Promise<void>;
 };
 
-function Answering({ run, step, active, camera, onFilm, onSend }: AnsweringProps) {
+function Answering({ run, settings, step, active, camera, onFilm, onSend, onReplace }: AnsweringProps) {
   const t = useTexts();
   const id = useId();
-  const seconds = useSeconds(active);
+  const [replacing, setReplacing] = useState(false);
+  // Yeni soru yazılırken süre işlemez.
+  const seconds = useSeconds(active && !replacing);
   const [text, setText] = useState("");
   const [heard, setHeard] = useState<Heard | null>(null);
   const spoken = run.setup.format !== "written";
@@ -143,6 +151,11 @@ function Answering({ run, step, active, camera, onFilm, onSend }: AnsweringProps
     setSending(true);
     await onSend(answer, seconds, answer === "" ? null : heard);
     setSending(false);
+  };
+  const replace = async (why: BadQuestion) => {
+    setReplacing(true);
+    await onReplace(why);
+    setReplacing(false);
   };
   const skip = (
     <button type="button" className="secondary" disabled={sending} onClick={() => void send("")}>
@@ -160,7 +173,9 @@ function Answering({ run, step, active, camera, onFilm, onSend }: AnsweringProps
         <h1 className="question" lang={run.setup.lang}>
           {step.asked}
         </h1>
+        <BadMark busy={sending || replacing} followUp={step.follow_up} onPick={(why) => void replace(why)} />
       </div>
+      {replacing && <Busy onCancel={() => void api.cancel("rehearsal")}>{t.rehearsal.replacing}</Busy>}
       {camera.stream && <Mirror stream={camera.stream} />}
       {camera.failure && (
         <>
@@ -168,7 +183,7 @@ function Answering({ run, step, active, camera, onFilm, onSend }: AnsweringProps
           <p className="muted">{t.voice.noCamera}</p>
         </>
       )}
-      {typing ? (
+      {replacing ? null : typing ? (
         <form
           className="rehearsal-answer"
           onSubmit={(event) => {
@@ -204,6 +219,7 @@ function Answering({ run, step, active, camera, onFilm, onSend }: AnsweringProps
         <SpokenAnswer
           question={step.asked}
           lang={run.setup.lang}
+          settings={settings}
           active={active}
           camera={camera.stream}
           onFilm={onFilm}
@@ -217,6 +233,45 @@ function Answering({ run, step, active, camera, onFilm, onSend }: AnsweringProps
         />
       )}
     </>
+  );
+}
+
+const WHYS: BadQuestion[] = ["easy", "irrelevant", "unclear"];
+
+/** "Bu soru kötü": neden seçilince soru değişir. */
+function BadMark({ busy, followUp, onPick }: { busy: boolean; followUp: boolean; onPick: (why: BadQuestion) => void }) {
+  const t = useTexts();
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <button type="button" className="quiet" disabled={busy} onClick={() => setOpen(true)}>
+        {t.rehearsal.bad}
+      </button>
+    );
+  }
+  return (
+    <div className="bad-question" role="group" aria-label={t.rehearsal.badWhy}>
+      <p className="muted">{followUp ? t.rehearsal.badFollowUp : t.rehearsal.badWhy}</p>
+      <div className="row">
+        {WHYS.map((why) => (
+          <button
+            key={why}
+            type="button"
+            className="secondary small"
+            disabled={busy}
+            onClick={() => {
+              setOpen(false);
+              onPick(why);
+            }}
+          >
+            {t.rehearsal.whys[why]}
+          </button>
+        ))}
+        <button type="button" className="quiet" onClick={() => setOpen(false)}>
+          {t.common.cancel}
+        </button>
+      </div>
+    </div>
   );
 }
 

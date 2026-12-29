@@ -8,6 +8,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+use coach_core::asking::Why;
 use coach_core::cases;
 use coach_core::companies::CompanyView;
 use coach_core::documents;
@@ -487,15 +488,59 @@ pub struct Heard {
     seconds: u32,
 }
 
+/// İlanı olan ama şartları hiç çıkarılmamış iş ilk kez çalışılıyorsa şartlar bir kez çıkarılır.
+/// Olmazsa prova yine başlar: ilan metni zaten soruları yazan yönergede var.
+fn read_missing_requirements(state: &AppState, settings: &Settings, mentor: &dyn Model, job: Option<i64>) {
+    let Some(job) = job else { return };
+    let (bank, texts) = {
+        let coach = state.coach();
+        if !coach.needs_requirements(job).unwrap_or(false) {
+            return;
+        }
+        let Ok(texts) = coach.document_texts(job) else { return };
+        (coach.bank().clone(), texts)
+    };
+    if let Ok(found) = postings::read_requirements(mentor, &bank, &texts, settings.lang) {
+        let _ = state.coach().save_requirements(job, &found);
+    }
+}
+
 /// Mentor soruları yazar, prova kaydedilir. Sonraki her adım kayıttan sürer.
 #[tauri::command(async)]
 pub fn start_rehearsal(state: State<AppState>, setup: Setup) -> CommandResult<RehearsalView> {
     safely(|| {
         let settings = state.coach().settings()?;
         let (mentor, _working) = mentor_for(&state, &settings, Work::Rehearsal)?;
+        read_missing_requirements(&state, &settings, &mentor, setup.job);
         let brief = state.coach().rehearsal_brief(setup, now())?;
         let plan = mentor_rehearsal::plan(&mentor, &brief)?;
         Ok(state.coach().start_rehearsal(setup, mentor.name(), plan, now())?.into())
+    })
+}
+
+/// Ekrandaki soru kötü. Ana sorunun yerine mentor yenisini yazar; takip sorusu yalnızca düşer.
+/// Neden kaydedilir ve sonraki provaların yönergesine de girer.
+#[tauri::command(async)]
+pub fn replace_rehearsal_question(state: State<AppState>, id: i64, why: Why) -> CommandResult<RehearsalView> {
+    safely(|| {
+        let (settings, brief, old, beat) = {
+            let mut coach = state.coach();
+            let mut rehearsal = coach.rehearsal(id)?;
+            let old = rehearsal.complain(why)?;
+            // Mentora ulaşılamazsa da neden kaybolmasın.
+            coach.save_rehearsal(&rehearsal)?;
+            let Some(old) = old else { return Ok(rehearsal.into()) };
+            let beat = rehearsal.beat();
+            (coach.settings()?, coach.rehearsal_brief(rehearsal.setup, now())?, old, beat)
+        };
+        let (mentor, _working) = mentor_for(&state, &settings, Work::Rehearsal)?;
+        let new = mentor_rehearsal::another(&mentor, &brief, beat)?;
+        // Mentor yazarken kayıt değişmiş olabilir; eldeki kopya değil, güncel olan değiştirilir.
+        let coach = state.coach();
+        let mut rehearsal = coach.rehearsal(id)?;
+        rehearsal.replace(&old, new)?;
+        coach.save_rehearsal(&rehearsal)?;
+        Ok(rehearsal.into())
     })
 }
 

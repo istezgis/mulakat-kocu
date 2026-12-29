@@ -3,12 +3,16 @@
 //! Mikrofonu ve kamerayı arayüz açar, iznini işletim sistemi sorar. Buraya biten kaydın
 //! baytları gelir; internete çıkan tek komut dosya indirmedir.
 
+use std::cell::RefCell;
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::PoisonError;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{PoisonError, mpsc};
+use std::time::{Duration, Instant};
 
 use coach_core::model::Lang;
 use coach_voice::model::{self, Online, SPECS, Shelf, Shown, Size, Spec};
+use coach_voice::speak::{self, Ending, Speaker, Voice};
 use coach_voice::{Error, hear};
 use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request};
@@ -20,6 +24,17 @@ use crate::{AppState, data_folder};
 
 /// Tek kayıt için üst sınır: 5 dakikalık 16 kHz ses.
 const MAX_SOUND: usize = 5 * 60 * hear::RATE * 2;
+
+/// Bir soru bundan uzun sürmez; sentezleyici takılırsa düğme "Okumayı durdur"da kalmasın.
+const MAX_READING: Duration = Duration::from_secs(120);
+
+thread_local! {
+    /// Yalnızca ana iş parçacığında dolar.
+    static SPEAKER: RefCell<Option<Speaker>> = const { RefCell::new(None) };
+}
+
+/// Kaçıncı okuma? Yenisi başlayınca ya da durdurulunca eskisini bekleyen komut döner.
+static READING: AtomicU64 = AtomicU64::new(0);
 
 impl From<Error> for Failure {
     fn from(error: Error) -> Self {
@@ -168,4 +183,56 @@ mod tests {
         assert_eq!(safe_name("../../etc/passwd"), "etcpasswd");
         assert_eq!(safe_name("/.."), "TUTOD");
     }
+}
+
+/// Bir dilin kurulu sesleri, en doğalı önce. Mac dışında boştur; arayüz tarayıcının sesini kullanır.
+#[tauri::command(async)]
+pub fn voices(lang: Lang) -> Vec<Voice> {
+    speak::of(speak::voices(), lang)
+}
+
+/// Metni okur ve okuma bitince döner. `voice` boşsa ya da silinmişse en doğal ses okur.
+#[tauri::command(async)]
+pub fn speak(app: AppHandle, text: String, lang: Lang, voice: String) -> CommandResult<()> {
+    safely(|| {
+        let voices = voices(lang);
+        let Some(voice) = speak::pick(&voices, &voice).map(|voice| voice.id.clone()) else { return Ok(()) };
+        let mine = READING.fetch_add(1, Ordering::SeqCst) + 1;
+        on_main(&app, move |speaker| {
+            // Sıraya girerken yerine yenisi istendiyse ya da durdurulduysa hiç başlama.
+            if READING.load(Ordering::SeqCst) == mine {
+                speaker.say(&text, &voice, 1.0);
+            }
+        });
+        let start = Instant::now();
+        let mut ending = Ending::new(start);
+        while READING.load(Ordering::SeqCst) == mine && start.elapsed() < MAX_READING {
+            std::thread::sleep(Duration::from_millis(100));
+            let Some(speaking) = on_main(&app, |speaker| speaker.speaking()) else { break };
+            if ending.reached(speaking, Instant::now()) {
+                break;
+            }
+        }
+        Ok(())
+    })
+}
+
+#[tauri::command(async)]
+pub fn hush(app: AppHandle) {
+    READING.fetch_add(1, Ordering::SeqCst);
+    on_main(&app, |speaker| speaker.stop());
+}
+
+/// İşi ana iş parçacığında yapar ve sonucunu getirir (C#'taki `Dispatcher.Invoke`).
+fn on_main<T: Send + 'static>(
+    app: &AppHandle,
+    work: impl FnOnce(&mut Speaker) -> T + Send + 'static,
+) -> Option<T> {
+    let (send, receive) = mpsc::channel();
+    app.run_on_main_thread(move || {
+        let done = SPEAKER.with_borrow_mut(|speaker| work(speaker.get_or_insert_default()));
+        let _ = send.send(done);
+    })
+    .ok()?;
+    receive.recv().ok()
 }

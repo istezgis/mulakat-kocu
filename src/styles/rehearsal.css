@@ -127,3 +127,37 @@
   display: grid;
   gap: 16px;
 }
+
+/* "Bu soru kötü" sorunun altında durur, soruyla yarışmaz. */
+.question-head > .quiet {
+  justify-self: start;
+}
+.bad-question {
+  display: grid;
+  gap: 10px;
+}
+.no-posting {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.no-posting > textarea {
+  width: 100%;
+}
+.voices {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.voices .document {
+  align-items: center;
+}
+.voices .document > label {
+  flex: 1 1 200px;
+}
+.voices input[type="radio"] {
+  accent-color: var(--ink);
+}
+.voices > p {
+  margin-top: 10px;
+}

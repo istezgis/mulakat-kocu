@@ -27,7 +27,14 @@ import { App } from "./App";
 import { systemTexts, texts } from "./i18n";
 import { readReset } from "./mentor/resets";
 
-const settings: Settings = { lang: "tr", theme: "dark", mentor: "auto", profile: "", setup_done: true, level: "auto", refill: true };
+const settings: Settings = {
+  lang: "tr", theme: "dark", mentor: "auto", profile: "", setup_done: true, level: "auto",
+  refill: true,
+  read_aloud: true,
+  voice_tr: "",
+  voice_en: "",
+  profile_offered: true,
+};
 const topic = (id: string, name: string, score: number | null): Topic => ({
   id,
   name,
@@ -126,6 +133,7 @@ beforeEach(() => {
     cases: () => [vaka],
     case_results: () => [],
     rehearsals: () => [],
+    voices: () => [],
     voice_files: () => [ready, small],
     remove_question: () => true,
     refill: () => ({ added: 0, batches: 0, max: 2, hold: null, error: null }),
@@ -842,7 +850,7 @@ test("arka planda yazma Ayarlar'da kapatılır; bugünkü sayı ve bekleme neden
   await waitFor(() => expect(screen.queryByText(/şimdilik beklemede/)).toBeNull());
 });
 
-const work = { id: 5, company: "Örnek A.Ş.", role: "Dev", from_posting: true, topics: ["sql"], documents: [], score: null, measured: 0 };
+const work = { id: 5, company: "Örnek A.Ş.", role: "Dev", from_posting: true, topics: ["sql"], documents: [{ id: 1, name: "ilan.txt", bytes: 900 }], score: null, measured: 0 };
 const fact = (text: string, date: string | null) => ({ text, url: "https://www.ornek.example/hakkinda", date });
 const company: Company = {
   name: "Örnek A.Ş.",
@@ -976,6 +984,76 @@ test("prova: seçimler gider, cevaptan sonra takip sorusu gelir, bitince rapor o
   expect(called("repeat_rehearsal_question")).toEqual([{ id: 3, question: 0 }]);
   await click("Bu konudan çalış: SQL");
   expect(called("start_session").at(-1)).toEqual({ scope: { mode: "topics", ids: ["sql"] } });
+});
+
+test("kötü soru değişir; mentor yazamazsa soru ve yazılan cevap durur", async () => {
+  answers.rehearsals = () => [rehearsal];
+  let fails = true;
+  answers.replace_rehearsal_question = () => {
+    if (fails) throw { code: "offline", message: "" };
+    return { ...rehearsal, step: { ...rehearsal.step, asked: "The index was dropped by mistake. What now?" } };
+  };
+  render(<App />);
+  await goTo("Prova");
+  await click("Örnek A.Ş., Dev: Sürdür");
+  fireEvent.change(await screen.findByLabelText("Cevabın"), { target: { value: "yarım cevap" } });
+  await click("Bu soru kötü");
+  await click("Çok kolay");
+  await waitFor(() => expect(called("replace_rehearsal_question")).toEqual([{ id: 3, why: "easy" }]));
+  expect(await screen.findByLabelText("Cevabın")).toHaveProperty("value", "yarım cevap");
+  fails = false;
+  await click("Bu soru kötü");
+  await click("İşle ilgisiz");
+  await screen.findByRole("heading", { name: "The index was dropped by mistake. What now?" });
+  expect(screen.getByLabelText("Cevabın")).toHaveProperty("value", "");
+});
+
+test("ilan metni yoksa prova baştan söyler; metin yapıştırılır ya da yine de başlanır", async () => {
+  let documents: unknown[] = [];
+  answers.overview = () => ({ ...overview, jobs: [{ ...work, documents }] });
+  answers.mentor_status = () => [claude];
+  answers.attach_document = () => {
+    documents = work.documents;
+    return 1;
+  };
+  answers.settings = () => ({ ...settings, profile_offered: false });
+  render(<App />);
+  await screen.findByText("Claude bağlı");
+  await goTo("Prova");
+  await screen.findByText("Bu işin ilan metni yok, sorular genel kalır.");
+  expect(button("Yine de başla")).toHaveProperty("disabled", false);
+  await click("Şimdi değil");
+  await waitFor(() => expect(called("save_settings")).toMatchObject([{ settings: { profile_offered: true } }]));
+
+  const box = within(screen.getByText(/sorular genel kalır/).closest("div")!).getByRole("textbox");
+  fireEvent.change(box, { target: { value: "SQL bilen geliştirici arıyoruz." } });
+  await click("İlanı bu işe ekle");
+  await screen.findByRole("button", { name: "Provaya başla" });
+  expect(screen.queryByText(/sorular genel kalır/)).toBeNull();
+});
+
+test("ses seçilir, dinlenir ve sesli okuma kapatılır", async () => {
+  const reading = later<void>();
+  answers.voices = ({ lang }) =>
+    lang === "tr"
+      ? [
+          { id: "a", name: "Yelda", lang: "tr-TR", natural: true, female: true },
+          { id: "b", name: "Cem", lang: "tr-TR", natural: false, female: false },
+        ]
+      : [];
+  answers.speak = () => reading.promise;
+  answers.hush = () => undefined;
+  render(<App />);
+  await goTo("Ayarlar");
+  await click("Yelda, tr-TR: Sesi dinle");
+  await screen.findByRole("button", { name: "Yelda, tr-TR: Okumayı durdur" });
+  expect(called("speak")).toMatchObject([{ lang: "tr", voice: "a" }]);
+  await act(async () => reading.resolve());
+  await screen.findByRole("button", { name: "Yelda, tr-TR: Sesi dinle" });
+  fireEvent.click(screen.getByRole("radio", { name: /Cem/ }));
+  await waitFor(() => expect(called("save_settings").at(-1)).toMatchObject({ settings: { voice_tr: "b" } }));
+  fireEvent.click(screen.getByLabelText("Sesli okuma kapalı"));
+  await waitFor(() => expect(called("save_settings").at(-1)).toMatchObject({ settings: { read_aloud: false } }));
 });
 
 test("yarım prova sürer; mentor hata verince takip sorusu olmadan geçilir", async () => {

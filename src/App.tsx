@@ -236,6 +236,9 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
             }}
             onStart={start}
             onChange={refresh}
+            settings={settings}
+            onSave={onSave}
+            onProfile={() => go("settings")}
           />
         );
       case "score":

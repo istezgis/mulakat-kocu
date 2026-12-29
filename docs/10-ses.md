@@ -37,7 +37,13 @@ pub fn samples(bytes: &[u8]) -> Vec<f32> {
 
 ## `reading.ts`: soruyu okumak
 
-`speechSynthesis` cihazın kendi sesidir. Yalnızca `localService` olan sesler kullanılır; ötekiler metni internete yollar. O dilde ses yoksa uygulama bunu yazar, soru ekranda kalır.
+Mac'te okumayı Rust yapar (`crates/voice/src/speak.rs`, `AVSpeechSynthesizer`), öteki sistemlerde pencerenin `speechSynthesis`'i. İkisi de bilgisayarın kendi sesidir. Tarayıcıda yalnızca `localService` olan sesler kullanılır; ötekiler metni internete yollar. O dilde ses yoksa uygulama bunu yazar, soru ekranda kalır.
+
+- **Hangi ses?** Ayarlar'da seçilen; seçilmediyse kurulu en doğal ses. Her ses "Sesi dinle" ile denenir, sesli okuma kapatılabilir.
+- **Siri'nin sesleri listede yoktur.** macOS onları yalnızca Apple'ın kendi programlarına açar. `swift` komutuyla denerken görünmeleri yanıltır, çünkü o komutu Apple imzalar.
+- Sentezleyici **ana iş parçacığında** kurulur (`on_main`, WPF'teki `Dispatcher.Invoke`). Başka yerde olay döngüsü dönmediği için konuşmadan biter.
+- Sentezleyici "konuşuyorum" demeye biraz geç başlar. `Ending` bitişi ancak konuşma başladıktan sonra sayar.
+- Bu bilgisayardaki sesleri duyulmayacak kadar kısık denemek için: `cargo run -p coach-voice --example voices`
 
 ## `camera.ts` ve `Films.tsx`: görüntü
 

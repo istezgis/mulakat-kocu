@@ -7,6 +7,7 @@ import { AccountPanel } from "../mentor/AccountPanel";
 import { Connect } from "../mentor/Connect";
 import { useMentor } from "../mentor/MentorContext";
 import { VoiceFiles } from "../rehearsal/VoiceFiles";
+import { VoicePick } from "../rehearsal/VoicePick";
 import { Choice, WritingNote } from "../ui";
 
 type Props = { settings: Settings; writing: Writing | undefined; onWrite: (topics?: string[]) => void; onSave: (settings: Settings) => Promise<void> };
@@ -109,6 +110,8 @@ export function SettingsScreen({ settings, writing, onWrite, onSave }: Props) {
         <p className="muted">{t.voice.settingsHint}</p>
         <VoiceFiles files={voice} />
       </section>
+
+      <VoicePick settings={settings} onSave={save} />
 
       <section>
         <h2>

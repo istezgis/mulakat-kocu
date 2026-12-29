@@ -122,7 +122,17 @@ export type Settings = {
   level: LevelChoice;
   /** Yeni soru azalınca mentor arka planda yazsın mı? */
   refill: boolean;
+  /** Sesli provada soru kendiliğinden okunsun mu? */
+  read_aloud: boolean;
+  /** Soruyu okuyan sesin kimliği; boşsa kurulu en doğal ses. */
+  voice_tr: string;
+  voice_en: string;
+  /** Prova ekranındaki özgeçmiş önerisi bir kez gösterilir. */
+  profile_offered: boolean;
 };
+
+/** Bilgisayarda kurulu ses. */
+export type Voice = { id: string; name: string; lang: string; natural: boolean; female: boolean | null };
 
 export type MentorStatus = {
   provider: "claude" | "chatgpt";
@@ -282,6 +292,8 @@ export type CaseResult = {
 };
 
 /** Prova: crates/core/src/rehearsal.rs. */
+/** Bir sorunun neden kötü bulunduğu. */
+export type BadQuestion = "easy" | "irrelevant" | "unclear";
 export type RehearsalFormat = "written" | "voice" | "video";
 export type RehearsalKind = "intro" | "technical" | "case" | "mixed";
 export type RehearsalSetup = {
@@ -485,10 +497,18 @@ export const api = {
   /** Boş `text` soruyu geçer. `seconds`: soruda geçen süre. */
   answerRehearsal: (id: number, text: string, seconds: number, heard: Heard | null) =>
     invoke<Rehearsal>("answer_rehearsal", { id, text, seconds, heard }),
+  /** Mentor yeni soru yazar; takip sorusuysa yazmadan sıradakine geçilir. */
+  replaceRehearsalQuestion: (id: number, why: BadQuestion) =>
+    invoke<Rehearsal>("replace_rehearsal_question", { id, why }),
   /** Adım "deciding" iken çağrılır. `skip`: mentora sormadan sıradaki soruya geç. */
   followUpRehearsal: (id: number, skip: boolean) => invoke<Rehearsal>("follow_up_rehearsal", { id, skip }),
   endRehearsal: (id: number) => invoke<Rehearsal>("end_rehearsal", { id }),
   gradeRehearsal: (id: number) => invoke<Rehearsal>("grade_rehearsal", { id }),
+  /** Mac dışında boş döner. */
+  voices: (lang: Lang) => invoke<Voice[]>("voices", { lang }),
+  /** Okuma bitince ya da durdurulunca döner. Boş `voice`: en doğal ses. */
+  speak: (text: string, lang: Lang, voice: string) => invoke<void>("speak", { text, lang, voice }),
+  hush: () => invoke<void>("hush"),
   rehearsals: () => invoke<Rehearsal[]>("rehearsals"),
   removeRehearsal: (id: number) => invoke<void>("remove_rehearsal", { id }),
   /** Soru yarından itibaren tekrarlarda sorulur. */

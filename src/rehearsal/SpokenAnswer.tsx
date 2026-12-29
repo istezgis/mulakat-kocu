@@ -3,16 +3,17 @@
  * Çevrilen yazı gönderilmez; önce `onHeard` ile düzeltilebilir metin olarak önüne gelir.
  */
 import { useEffect, useRef, useState } from "react";
-import { api, type Failure, type Heard, type Lang, toFailure } from "../api";
+import { api, type Failure, type Heard, type Lang, type Settings, toFailure } from "../api";
 import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import { Busy } from "../ui";
-import { useReading } from "./reading";
+import { useReading, voiceOf } from "./reading";
 import { MAX_SECONDS, mediaFailure, type Recorder, startRecording, type Take } from "./recorder";
 
 type Props = {
   question: string;
   lang: Lang;
+  settings: Settings;
   /** Prova ekranı görünür mü? Görünmezken mikrofon açık kalmaz. */
   active: boolean;
   camera: MediaStream | null;
@@ -25,7 +26,7 @@ type Props = {
 
 type Stage = { at: "ready" } | { at: "opening" } | { at: "recording" } | { at: "hearing" };
 
-export function SpokenAnswer({ question, lang, active, camera, onHeard, onFilm, onType, skip }: Props) {
+export function SpokenAnswer({ question, lang, settings, active, camera, onHeard, onFilm, onType, skip }: Props) {
   const t = useTexts();
   const [stage, setStage] = useState<Stage>({ at: "ready" });
   const [failure, setFailure] = useState<Failure>();
@@ -34,7 +35,13 @@ export function SpokenAnswer({ question, lang, active, camera, onHeard, onFilm, 
   /** Çevrilemeyen kayıt; yeniden denerken bir daha konuşmak gerekmez. */
   const take = useRef<Take>(undefined);
   const gone = useRef(false);
-  const reading = useReading(question, lang, active && stage.at === "ready" && !failure);
+  const reading = useReading(
+    question,
+    lang,
+    voiceOf(settings, lang),
+    active && stage.at === "ready" && !failure,
+    settings.read_aloud,
+  );
 
   useEffect(() => {
     gone.current = false;
@@ -135,7 +142,7 @@ export function SpokenAnswer({ question, lang, active, camera, onHeard, onFilm, 
         )}
         {(reading.state === "reading" || reading.state === "idle") && !failure && (
           <button className="secondary" onClick={reading.state === "reading" ? reading.stop : reading.read}>
-            {reading.state === "reading" ? t.voice.hush : t.voice.again}
+            {reading.state === "reading" ? t.voice.hush : settings.read_aloud ? t.voice.again : t.voice.read}
           </button>
         )}
         <button className="secondary" onClick={onType}>

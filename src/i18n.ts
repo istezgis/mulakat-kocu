@@ -6,7 +6,21 @@
  */
 import { createContext, useContext } from "react";
 import type { Area } from "./areas";
-import type { ErrorCode, Lang, Level, LevelChoice, MentorChoice, Need, Outcome, Provider, RehearsalFormat, RehearsalKind, Spender, State, VoiceFile } from "./api";
+import type { BadQuestion, ErrorCode, Lang, Level, LevelChoice, MentorChoice, Need, Outcome, Provider, RehearsalFormat, RehearsalKind, Spender, State, VoiceFile } from "./api";
+
+/** "Sesi dinle" düğmesinin okuduğu cümleler: arayüzün değil, sesin dilinde. */
+const SAMPLES = {
+  tr: [
+    "Merhaba, hoş geldiniz. Hazırsanız ilk sorudan başlayalım.",
+    "Yayından sonra servis yavaşladı ve ekip nedenini bilmiyor. İlk neye bakarsınız?",
+    "Karşı çıktığınız hâlde uygulanan bir karar oldu mu? Sonraki hafta ne yaptınız?",
+  ],
+  en: [
+    "Hello and welcome. If you're ready, let's begin with the first question.",
+    "The service slowed down after the release and nobody knows why. Where do you look first?",
+    "Was there a decision you argued against that went ahead anyway? What did you do the week after?",
+  ],
+} satisfies Record<Lang, string[]>;
 
 const percent = (score: number) => Math.round(score * 100);
 /** İngilizcede tekil ve çoğul. */
@@ -445,6 +459,18 @@ const tr = {
   },
 
   rehearsal: {
+    noPosting: "Bu işin ilan metni yok, sorular genel kalır.",
+    noPostingHint: "İlanı yapıştırırsan sorular oradaki şartlara göre yazılır.",
+    addPosting: "İlanı bu işe ekle",
+    startAnyway: "Yine de başla",
+    noProfile: "Özgeçmişini eklersen sorular deneyimine göre yazılır. Eklediğin metin provada mentora gönderilir.",
+    addProfile: "Özgeçmiş ekle",
+    notNow: "Şimdi değil",
+    bad: "Bu soru kötü",
+    badWhy: "Nesi kötü? Yerine yeni bir soru yazılır, sonraki sorular da buna göre değişir.",
+    badFollowUp: "Nesi kötü? Bu takip sorusu geçilir, sonraki sorular buna göre değişir.",
+    whys: { easy: "Çok kolay", irrelevant: "İşle ilgisiz", unclear: "Anlaşılmıyor" } satisfies Record<BadQuestion, string>,
+    replacing: "Mentor yeni soru yazıyor",
     title: "Mülakat provası",
     intro: "Mentor ilana göre sorar, gerekirse her cevaptan sonra bir takip sorusu gelir. Sonunda soru soru değerlendirme alırsın.",
     job: "İş",
@@ -510,6 +536,17 @@ const tr = {
   },
 
   voice: {
+    reader: "Soruyu okuyan ses",
+    readAloud: "Sesli ve görüntülü provada",
+    readAloudChoices: { on: "Soru sesli okunsun", off: "Sesli okuma kapalı" },
+    read: "Soruyu oku",
+    readerOf: (lang: string) => `${lang} ses`,
+    female: "kadın",
+    male: "erkek",
+    natural: "doğal",
+    listen: "Sesi dinle",
+    basicOnly: "Bu dilde yalnızca bilgisayarın temel sesi kurulu, yapay duyulabilir. İşletim sisteminin ayarlarından gelişmiş bir ses indirirsen burada görünür.",
+    samples: SAMPLES,
     title: "Konuşma tanıma",
     settingsHint: "Sesli ve görüntülü prova bu dosyayla çalışır. Konuşman bu bilgisayarda yazıya çevrilir, sesin gönderilmez.",
     needed: "Konuşmanı bu bilgisayarda yazıya çevirmek için bir dosya gerekiyor. Bir kez iner.",
@@ -1110,6 +1147,18 @@ const en: Texts = {
   },
 
   rehearsal: {
+    noPosting: "This job has no posting text, so the questions will stay general.",
+    noPostingHint: "Paste the posting and the questions will follow its requirements.",
+    addPosting: "Add the posting to this job",
+    startAnyway: "Start anyway",
+    noProfile: "Add your CV and the questions will fit your experience. The text you add is sent to your mentor during rehearsals.",
+    addProfile: "Add CV",
+    notNow: "Not now",
+    bad: "This is a bad question",
+    badWhy: "What's wrong with it? You'll get a new question, and later ones will take this into account.",
+    badFollowUp: "What's wrong with it? This follow-up is skipped, and later questions will take this into account.",
+    whys: { easy: "Too easy", irrelevant: "Not about the job", unclear: "Unclear" },
+    replacing: "Your mentor is writing a new question",
     title: "Interview rehearsal",
     intro: "Your mentor asks questions based on the posting and may follow up once after each answer. At the end you get feedback question by question.",
     job: "Job",
@@ -1175,6 +1224,17 @@ const en: Texts = {
   },
 
   voice: {
+    reader: "Voice that reads the questions",
+    readAloud: "In voice and video rehearsals",
+    readAloudChoices: { on: "Read questions aloud", off: "Don't read aloud" },
+    read: "Read the question",
+    readerOf: (lang) => `${lang} voice`,
+    female: "female",
+    male: "male",
+    natural: "natural",
+    listen: "Listen",
+    basicOnly: "Only this computer's basic voice is installed for this language, so it may sound artificial. If you download an enhanced voice in your system settings, it will appear here.",
+    samples: SAMPLES,
     title: "Speech recognition",
     settingsHint: "Voice and video rehearsals use this file. Your speech is turned into text on this computer and your voice isn't sent anywhere.",
     needed: "A file is needed to turn your speech into text on this computer. You download it once.",

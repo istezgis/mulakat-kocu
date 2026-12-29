@@ -10,6 +10,7 @@ import {
   type RehearsalKind,
   type RehearsalSetup,
   type Scope,
+  type Settings,
   toFailure,
   type Topic,
 } from "../api";
@@ -38,9 +39,13 @@ type Props = {
   onAddJob: () => void;
   onStart: (scope: Scope, name?: string) => void;
   onChange: () => Promise<void>;
+  settings: Settings;
+  onSave: (settings: Settings) => Promise<void>;
+  /** Özgeçmişin yazıldığı yere götürür. */
+  onProfile: () => void;
 };
 
-export function Rehearsals({ jobs, topics, job, lang, active, onJob, onAddJob, onStart, onChange }: Props) {
+export function Rehearsals({ jobs, topics, job, lang, active, onJob, onAddJob, onStart, onChange, settings, onSave, onProfile }: Props) {
   const past = useLoad(api.rehearsals);
   const [open, setOpen] = useState<Rehearsal>();
   /** Saklanmamış videolar. Yalnızca bellektedir: yeni prova başlayınca ya da uygulama kapanınca gider. */
@@ -64,13 +69,17 @@ export function Rehearsals({ jobs, topics, job, lang, active, onJob, onAddJob, o
   if (open?.report) {
     return <RehearsalReport run={open} report={open.report} topics={topics} {...mine} onStep={step} onStart={onStart} onLeave={leave} />;
   }
-  if (open) return <RehearsalRun run={open} active={active} {...mine} onStep={step} onLeave={leave} />;
+  if (open) return <RehearsalRun run={open} settings={settings} active={active} {...mine} onStep={step} onLeave={leave} />;
   return (
     <div className="column stack">
       <NewRehearsal jobs={jobs} job={job} lang={lang} onJob={onJob} onAddJob={onAddJob} onStarted={(run) => {
           setFilms([]);
           show(run);
         }}
+        onChange={onChange}
+        settings={settings}
+        onSave={onSave}
+        onProfile={onProfile}
       />
       <Past
         past={past}
@@ -84,9 +93,9 @@ export function Rehearsals({ jobs, topics, job, lang, active, onJob, onAddJob, o
   );
 }
 
-type NewProps = Pick<Props, "jobs" | "job" | "lang" | "onJob" | "onAddJob"> & { onStarted: (run: Rehearsal) => void };
+type NewProps = Pick<Props, "jobs" | "job" | "lang" | "onJob" | "onAddJob" | "onChange" | "settings" | "onSave" | "onProfile"> & { onStarted: (run: Rehearsal) => void };
 
-function NewRehearsal({ jobs, job, lang, onJob, onAddJob, onStarted }: NewProps) {
+function NewRehearsal({ jobs, job, lang, onJob, onAddJob, onStarted, onChange, settings, onSave, onProfile }: NewProps) {
   const t = useTexts();
   const mentor = useMentor();
   const [choice, setChoice] = useState<Omit<RehearsalSetup, "job">>({ lang, format: "written", kind: "mixed", minutes: 10 });
@@ -107,6 +116,7 @@ function NewRehearsal({ jobs, job, lang, onJob, onAddJob, onStarted }: NewProps)
       setPlanning(false);
     }
   };
+  const blind = target?.documents.length === 0;
   const ask = () => target && mentor.withMentor(() => void start(target.id));
 
   return (
@@ -132,6 +142,7 @@ function NewRehearsal({ jobs, job, lang, onJob, onAddJob, onStarted }: NewProps)
               ))}
             </select>
           </label>
+          {blind && <NoPosting key={target.id} job={target} disabled={planning} onAdded={onChange} />}
           <Choice<RehearsalKind>
             label={t.rehearsal.kind}
             value={choice.kind}
@@ -169,11 +180,30 @@ function NewRehearsal({ jobs, job, lang, onJob, onAddJob, onStarted }: NewProps)
               onChange={(minutes) => setChoice({ ...choice, minutes: Number(minutes) })}
             />
           </div>
+          {settings.profile === "" && !settings.profile_offered && (
+            <div className="panel">
+              <p>{t.rehearsal.noProfile}</p>
+              <div className="row">
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    void onSave({ ...settings, profile_offered: true }).catch(() => {});
+                    onProfile();
+                  }}
+                >
+                  {t.rehearsal.addProfile}
+                </button>
+                <button className="quiet" onClick={() => void onSave({ ...settings, profile_offered: true }).catch(() => {})}>
+                  {t.rehearsal.notNow}
+                </button>
+              </div>
+            </div>
+          )}
           {planning ? (
             <Busy onCancel={() => void api.cancel("rehearsal")}>{t.rehearsal.planning}</Busy>
           ) : (
             <button className="primary" disabled={deaf} onClick={ask}>
-              {mentor.statuses && !mentor.connected ? t.mentor.connectAny : t.rehearsal.start}
+              {mentor.statuses && !mentor.connected ? t.mentor.connectAny : blind ? t.rehearsal.startAnyway : t.rehearsal.start}
             </button>
           )}
           {failure && <ErrorNote failure={failure} onRetry={ask} />}
@@ -184,6 +214,45 @@ function NewRehearsal({ jobs, job, lang, onJob, onAddJob, onStarted }: NewProps)
         </>
       )}
     </section>
+  );
+}
+
+/** İlan metni olmayan iş: sorular genel kalır. Metin burada yapıştırılır ya da provaya yine de başlanır. */
+function NoPosting({ job, disabled, onAdded }: { job: Job; disabled: boolean; onAdded: () => Promise<void> }) {
+  const t = useTexts();
+  const [text, setText] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [failure, setFailure] = useState<Failure>();
+  const add = async () => {
+    setAdding(true);
+    setFailure(undefined);
+    try {
+      await api.attachDocument(job.id, new File([text], t.jobs.pasteName, { type: "text/plain" }));
+      // Yenilenen listede işin belgesi olur ve bu kutu kalkar.
+      await onAdded();
+    } catch (error) {
+      setFailure(toFailure(error));
+      setAdding(false);
+    }
+  };
+  return (
+    <div className="panel no-posting">
+      <p>
+        <strong>{t.rehearsal.noPosting}</strong> {t.rehearsal.noPostingHint}
+      </p>
+      <textarea
+        rows={4}
+        aria-label={t.jobs.paste}
+        placeholder={t.jobs.paste}
+        value={text}
+        disabled={disabled || adding}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <button className="secondary" disabled={disabled || adding || text.trim() === ""} onClick={() => void add()}>
+        {t.rehearsal.addPosting}
+      </button>
+      {failure && <ErrorNote failure={failure} />}
+    </div>
   );
 }
 

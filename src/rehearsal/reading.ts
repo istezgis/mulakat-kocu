@@ -1,6 +1,11 @@
-/** Soruyu bilgisayarın kendi sesiyle okur. Metin hiçbir servise gönderilmez. */
-import { useCallback, useEffect, useState } from "react";
-import type { Lang } from "../api";
+/**
+ * Soruyu bilgisayarın kendi sesiyle okur. Metin hiçbir servise gönderilmez.
+ *
+ * Mac'te okumayı Rust yapar: pencerenin tarayıcısı sonradan indirilen gelişmiş sesleri göstermeyebilir.
+ * Öteki sistemlerde ses listesi boş gelir ve tarayıcının sesi kullanılır.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, type Lang, type Settings } from "../api";
 
 /** Ses listesi sayfa açıldıktan kısa süre sonra dolar; bu kadar beklenir. */
 const WAIT = 2000;
@@ -8,7 +13,33 @@ const WAIT = 2000;
 /** `silent`: bu dilde bir ses kurulu değil. */
 export type Reading = { state: "waiting" | "reading" | "idle" | "silent"; read: () => void; stop: () => void };
 
-async function voiceFor(lang: Lang): Promise<SpeechSynthesisVoice | undefined> {
+/** Okuma bitince çözülen söz veren okuyucu. */
+type Speaker = { speak: (text: string) => Promise<void>; stop: () => void };
+
+export const voiceOf = (settings: Settings, lang: Lang) => (lang === "tr" ? settings.voice_tr : settings.voice_en);
+
+async function speakerFor(lang: Lang, voice: string): Promise<Speaker | undefined> {
+  const native = await api.voices(lang).catch(() => []);
+  if (native.length > 0) {
+    return { speak: (text) => api.speak(text, lang, voice), stop: () => void api.hush().catch(() => {}) };
+  }
+  const browser = await browserVoice(lang);
+  if (!browser) return undefined;
+  return {
+    speak: (text) =>
+      new Promise((done) => {
+        const words = new SpeechSynthesisUtterance(text);
+        words.voice = browser;
+        words.lang = browser.lang;
+        words.onend = words.onerror = () => done();
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(words);
+      }),
+    stop: () => window.speechSynthesis.cancel(),
+  };
+}
+
+async function browserVoice(lang: Lang): Promise<SpeechSynthesisVoice | undefined> {
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;
   if (!synth) return undefined;
   if (synth.getVoices().length === 0) {
@@ -22,42 +53,41 @@ async function voiceFor(lang: Lang): Promise<SpeechSynthesisVoice | undefined> {
   return mine.find((voice) => voice.default) ?? mine[0];
 }
 
-/** `on` iken soru gelir gelmez okunur; başka ekrana geçilince susar. */
-export function useReading(text: string, lang: Lang, on: boolean): Reading {
+/** `on` iken okunabilir, kapanınca susar. `aloud`: soru gelir gelmez kendiliğinden okunur. */
+export function useReading(text: string, lang: Lang, voice: string, on: boolean, aloud: boolean): Reading {
   const [state, setState] = useState<Reading["state"]>("waiting");
-  const [voice, setVoice] = useState<SpeechSynthesisVoice>();
+  const speaker = useRef<Speaker>(undefined);
+  /** Kaçıncı okuma; durdurulan okumanın geç gelen bitişi yenisini bitmiş göstermesin. */
+  const turn = useRef(0);
 
   const stop = useCallback(() => {
-    window.speechSynthesis?.cancel();
+    turn.current++;
+    speaker.current?.stop();
     setState((now) => (now === "reading" ? "idle" : now));
   }, []);
-  const say = useCallback(
-    (voice: SpeechSynthesisVoice) => {
-      const words = new SpeechSynthesisUtterance(text);
-      words.voice = voice;
-      words.lang = voice.lang;
-      words.onend = words.onerror = () => setState("idle");
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(words);
-      setState("reading");
-    },
-    [text],
-  );
+  const read = useCallback(() => {
+    if (!speaker.current) return;
+    const mine = ++turn.current;
+    const done = () => turn.current === mine && setState("idle");
+    setState("reading");
+    speaker.current.speak(text).then(done, done);
+  }, [text]);
 
   useEffect(() => {
     if (!on) return;
     let gone = false;
-    void voiceFor(lang).then((found) => {
+    void speakerFor(lang, voice).then((found) => {
       if (gone) return;
-      setVoice(found);
-      if (found) say(found);
-      else setState("silent");
+      speaker.current = found;
+      if (!found) setState("silent");
+      else if (aloud) read();
+      else setState("idle");
     });
     return () => {
       gone = true;
       stop();
     };
-  }, [on, lang, say, stop]);
+  }, [on, aloud, lang, voice, read, stop]);
 
-  return { state, read: () => voice && say(voice), stop };
+  return { state, read, stop };
 }
