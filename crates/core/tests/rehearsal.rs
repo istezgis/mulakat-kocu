@@ -1,11 +1,14 @@
 //! Mülakat provası: adımlar, süre, kayıt ve quizden ayrılık.
 
 use coach_core::Coach;
+use coach_core::asking::{Beat, Why, closing};
+use coach_core::level::{Level, LevelChoice};
 use coach_core::model::{Job, Lang};
 use coach_core::rehearsal::{Format, Kind, Planned, Rehearsal, Report, Review, Setup, Step};
 use coach_core::schedule::DAY;
 use coach_core::session::{Reason, Scope};
 use coach_core::store::Store;
+use coach_core::view::Settings;
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 
@@ -20,6 +23,7 @@ fn plan(count: usize) -> Vec<Planned> {
             topic: (number != 2).then(|| "sql".to_string()),
             concept: Some(format!("prova-{number}")),
             looks_for: vec!["bir".into(), "iki".into()],
+            ..Planned::default()
         })
         .collect()
 }
@@ -190,4 +194,67 @@ fn the_brief_uses_only_this_job_and_what_was_asked_before() {
     assert!(brief.case.brief.documents[0].text.contains("Bu işin ilanı"));
     assert_eq!(brief.asked_before, ["Soru 1", "Soru 2"]);
     assert!(coach.rehearsal_brief(setup(None), 1).is_err());
+}
+
+#[test]
+fn a_bad_question_is_replaced_once_and_remembered_everywhere() {
+    let (mut coach, job) = coach();
+    let mut run = coach.start_rehearsal(setup(Some(job)), "Claude", plan(2), 0).unwrap();
+    assert_eq!(run.complain(Why::Easy).unwrap().as_deref(), Some("Soru 1"));
+    run.complain(Why::Irrelevant).unwrap();
+    assert_eq!(run.complaints.len(), 1, "yeniden deneme ikinci kayıt açmaz");
+    assert_eq!(asked(&run).0, "Soru 1", "yenisi gelene kadar soru durur");
+    let new = Planned { question: "Yeni".into(), ..plan(1).remove(0) };
+    run.replace("Soru 1", new.clone()).unwrap();
+    assert_eq!(asked(&run), ("Yeni".into(), false));
+    assert!(run.replace("Soru 1", new).is_err(), "kullanıcı ilerlediyse geç gelen soru yazılmaz");
+    coach.save_rehearsal(&run).unwrap();
+
+    let other = Job {
+        company: "Öteki".into(),
+        role: "Dev".into(),
+        from_posting: false,
+        topics: vec![],
+        status: None,
+    };
+    let other = coach.add_job(&other).unwrap();
+    let brief = coach.rehearsal_brief(setup(Some(other)), 1).unwrap();
+    assert_eq!((brief.complaints[0].question.as_str(), brief.complaints[0].why), ("Soru 1", Why::Irrelevant));
+    assert!(brief.asked_before.is_empty());
+}
+
+#[test]
+fn a_bad_follow_up_is_dropped_without_a_replacement() {
+    let mut run = rehearsal(2);
+    run.answer("cevap", 5, None).unwrap();
+    assert!(run.complain(Why::Easy).is_err(), "mentor düşünürken ekranda soru yok");
+    run.follow_up(Some("Takip?".into())).unwrap();
+    assert_eq!(run.complain(Why::Unclear).unwrap(), None);
+    assert_eq!(asked(&run), ("Soru 2".into(), false));
+}
+
+#[test]
+fn the_brief_follows_the_chosen_level_and_forgets_the_fixed_closing() {
+    let (mut coach, job) = coach();
+    coach.save_settings(&Settings { level: LevelChoice::Hard, ..coach.settings().unwrap() }).unwrap();
+    let mut questions = plan(1);
+    questions.push(closing(Lang::Tr));
+    coach.start_rehearsal(setup(Some(job)), "Claude", questions, 0).unwrap();
+    let brief = coach.rehearsal_brief(setup(Some(job)), 1).unwrap();
+    assert_eq!(brief.case.level, Level::Hard);
+    assert_eq!(brief.asked_before, ["Soru 1"]);
+}
+
+#[test]
+fn a_rehearsal_saved_by_an_older_version_still_opens() {
+    let mut old = serde_json::to_value(rehearsal(2)).unwrap();
+    old.as_object_mut().unwrap().remove("complaints");
+    for planned in old["plan"].as_array_mut().unwrap() {
+        for field in ["measures", "trap", "beat"] {
+            planned.as_object_mut().unwrap().remove(field);
+        }
+    }
+    let read: Rehearsal = serde_json::from_value(old).unwrap();
+    assert_eq!(read, rehearsal(2));
+    assert_eq!(read.beat(), Beat::Technical);
 }

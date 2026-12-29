@@ -2,6 +2,7 @@
 //!
 //! `Coach`'un bu konudaki yöntemleri ayrı dosyada durur (C#'taki `partial class`).
 
+use crate::asking::{Beat, Complaint};
 use crate::cases;
 use crate::companies::{self, Company, CompanyView};
 use crate::error::{Error, Result};
@@ -30,10 +31,14 @@ pub struct RehearsalBrief {
     pub case: CaseBrief,
     /// Bu iş için önceki provalarda sorulanlar; yeniden sorulmaz.
     pub asked_before: Vec<String>,
+    /// Kullanıcının kötü bulduğu sorular, bütün işlerden; en yenisi önce.
+    pub complaints: Vec<Complaint>,
 }
 
 /// Önceki provalardan mentora hatırlatılacak soru sayısı.
 const MAX_ASKED_BEFORE: usize = 20;
+/// Mentora hatırlatılacak "Bu soru kötü" sayısı.
+const MAX_COMPLAINTS: usize = 8;
 /// Tekrara eklenen sorunun ilk kartı: yarın sorulur.
 const FIRST_CARD: Card = Card { interval: 1.0, ease: 2.5, due: 0, streak: 0 };
 
@@ -141,7 +146,9 @@ impl Coach {
             .job
             .ok_or_else(|| Error::InvalidContent { id: "prova".into(), reason: "iş seçilmedi".into() })?;
         let saved = self.saved_job(job)?;
-        let mut case = self.case_brief(job, LevelChoice::Auto, now)?;
+        // Kullanıcının seçtiği genel seviye; önceden hep "Otomatik" gidiyordu ve seçim provayı etkilemiyordu.
+        let level = self.settings()?.level;
+        let mut case = self.case_brief(job, level, now)?;
         case.brief.lang = setup.lang;
         // Yalnızca bu işin ilanı: aynı konuları isteyen başka ilanlar provayı bulandırırdı.
         let text = self.store.document_texts(job)?.join("\n\n");
@@ -153,10 +160,19 @@ impl Coach {
             .company(&companies::key(&saved.company))?
             .map(|company| company.interview_context())
             .unwrap_or_default();
-        let past = self.store.rehearsals()?.into_iter().filter(|one| one.setup.job == Some(job));
-        let asked_before =
-            past.flat_map(|one| one.plan).map(|planned| planned.question).take(MAX_ASKED_BEFORE).collect();
-        Ok(RehearsalBrief { setup, case, asked_before })
+        let past = self.store.rehearsals()?;
+        let complaints =
+            past.iter().flat_map(|one| one.complaints.iter().rev()).take(MAX_COMPLAINTS).cloned().collect();
+        let asked_before = past
+            .into_iter()
+            .filter(|one| one.setup.job == Some(job))
+            .flat_map(|one| one.plan)
+            // Kapanış sorusu her görüşmede aynıdır.
+            .filter(|planned| planned.beat != Some(Beat::Closing))
+            .map(|planned| planned.question)
+            .take(MAX_ASKED_BEFORE)
+            .collect();
+        Ok(RehearsalBrief { setup, case, asked_before, complaints })
     }
 
     pub fn start_rehearsal(

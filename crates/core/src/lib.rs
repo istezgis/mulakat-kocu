@@ -9,6 +9,7 @@
 /// `src-tauri/tauri.conf.json` içindeki `identifier` ile aynı olmalıdır; bunu bir test denetler.
 pub const APP_ID: &str = "com.istezgis.interviewcoach";
 
+pub mod asking;
 pub mod cases;
 pub mod companies;
 pub mod content;
@@ -406,6 +407,8 @@ impl Coach {
         let text = documents::text_of(name, content)?;
         let mut known = self.saved_job(job)?;
         self.store.add_document(job, name, &text, content)?;
+        // Yeni belge yeni şart getirebilir; şartı olmayan işte bir kez daha bakılsın.
+        self.store.remove_setting(&read_key(job))?;
         let before = known.topics.len();
         merge(&mut known.topics, self.topics_in(&text));
         let added = known.topics.len() - before;
@@ -431,8 +434,16 @@ impl Coach {
     pub fn save_requirements(&mut self, job: i64, found: &[Requirement]) -> Result<()> {
         let mut saved = self.saved_job(job)?;
         self.store.replace_requirements(job, found)?;
+        self.store.set_setting(&read_key(job), "yes")?;
         merge(&mut saved.topics, found.iter().filter_map(|requirement| requirement.topic.clone()).collect());
         self.store.update_job(job, &saved)
+    }
+
+    /// İlanı var ama şartları hiç çıkarılmamış mı? Bir kez çıkarılıp boş kalan işte yeniden sorulmaz.
+    pub fn needs_requirements(&self, job: i64) -> Result<bool> {
+        Ok(self.store.setting(&read_key(job))?.is_none()
+            && self.store.requirements(job)?.is_empty()
+            && !self.store.document_texts(job)?.is_empty())
     }
 
     pub fn update_requirement(&self, requirement: &Requirement) -> Result<()> {
@@ -593,6 +604,10 @@ impl Coach {
             setup_done: get("setup_done", "")? == "yes",
             refill: get("refill", "on")? == "on",
             level: LevelChoice::parse(&get("level", "auto")?).unwrap_or_default(),
+            read_aloud: get("read_aloud", "on")? == "on",
+            voice_tr: get("voice_tr", "")?,
+            voice_en: get("voice_en", "")?,
+            profile_offered: get("profile_offered", "")? == "yes",
         })
     }
 
@@ -609,6 +624,10 @@ impl Coach {
         self.store.set_setting("setup_done", if settings.setup_done { "yes" } else { "" })?;
         self.store.set_setting("level", settings.level.as_str())?;
         self.store.set_setting("refill", if settings.refill { "on" } else { "off" })?;
+        self.store.set_setting("read_aloud", if settings.read_aloud { "on" } else { "off" })?;
+        self.store.set_setting("voice_tr", &settings.voice_tr)?;
+        self.store.set_setting("voice_en", &settings.voice_en)?;
+        self.store.set_setting("profile_offered", if settings.profile_offered { "yes" } else { "" })?;
         if settings.lang != self.lang {
             self.lang = settings.lang;
             self.bank = Bank::embedded(self.lang)?;
@@ -887,6 +906,11 @@ fn mastery_by_topic(attempts: &[Attempt]) -> HashMap<String, f64> {
 }
 
 /// `new` içinde olup `known` içinde olmayanları sırayı bozmadan ekler.
+/// Şartların bu iş için bir kez çıkarıldığını tutan ayar.
+pub(crate) fn read_key(job: i64) -> String {
+    format!("requirements_read_{job}")
+}
+
 fn merge(known: &mut Vec<String>, new: Vec<String>) {
     for item in new {
         if !known.contains(&item) {

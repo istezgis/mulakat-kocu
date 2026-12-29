@@ -11,6 +11,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::asking::{Beat, Complaint, Why};
 use crate::error::{Error, Result};
 use crate::model::Lang;
 use crate::speech::Speech;
@@ -59,8 +60,8 @@ impl Setup {
     }
 }
 
-/// Mentorun prova başında yazdığı soru.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// Mentorun prova başında yazdığı soru. Soru dışındaki her şey cevap verilene kadar gizlidir.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Planned {
     pub question: String,
     pub topic: Option<String>,
@@ -68,6 +69,14 @@ pub struct Planned {
     pub concept: Option<String>,
     /// İyi bir cevapta aranacaklar. Soruyla birlikte, cevaptan önce yazılır.
     pub looks_for: Vec<String>,
+    /// Sorunun neyi ölçtüğü, tek cümle. Eski provalarda boş.
+    #[serde(default)]
+    pub measures: String,
+    /// Zayıf cevabın düştüğü tuzak.
+    #[serde(default)]
+    pub trap: String,
+    #[serde(default)]
+    pub beat: Option<Beat>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -154,6 +163,9 @@ pub struct Rehearsal {
     /// Tekrara eklenmiş sorular; düğme ikinci kez basılmasın.
     #[serde(default)]
     pub repeated: Vec<usize>,
+    /// "Bu soru kötü" denenler.
+    #[serde(default)]
+    pub complaints: Vec<Complaint>,
 }
 
 impl Rehearsal {
@@ -184,6 +196,7 @@ impl Rehearsal {
             stage: Stage::Question,
             report: None,
             repeated: Vec::new(),
+            complaints: Vec::new(),
         })
     }
 
@@ -233,6 +246,40 @@ impl Rehearsal {
             None => self.advance(),
         }
         Ok(())
+    }
+
+    /// Kullanıcı ekrandaki soruyu kötü buldu. Ana soruysa yerine yenisi yazılacak soruyu döndürür;
+    /// takip sorusunun yerine yenisi yazılmaz, sıradakine geçilir.
+    pub fn complain(&mut self, why: Why) -> Result<Option<String>> {
+        let Step::Ask { asked, follow_up, .. } = self.step() else {
+            return Err(self.unexpected());
+        };
+        // Yenisi yazılamayıp yeniden denenirse aynı şikâyet ikinci kez yazılmaz.
+        self.complaints.retain(|one| one.question != asked);
+        self.complaints.push(Complaint { question: asked.clone(), why });
+        if follow_up {
+            self.advance();
+            return Ok(None);
+        }
+        Ok(Some(asked))
+    }
+
+    /// Kötü bulunan sorunun yerine yenisini koyar. Mentor yazarken kullanıcı ilerlediyse hata verir.
+    pub fn replace(&mut self, old: &str, new: Planned) -> Result<()> {
+        if self.stage != Stage::Question || self.plan[self.next].question != old {
+            return Err(self.unexpected());
+        }
+        self.plan[self.next] = new;
+        Ok(())
+    }
+
+    /// Ekrandaki ana sorunun görüşmedeki yeri. Eski provalarda yazmaz.
+    pub fn beat(&self) -> Beat {
+        self.plan.get(self.next).and_then(|planned| planned.beat).unwrap_or(match self.setup.kind {
+            Kind::Intro => Beat::Behavioural,
+            Kind::Case => Beat::Design,
+            Kind::Technical | Kind::Mixed => Beat::Technical,
+        })
     }
 
     /// Kullanıcı erken bitirdi. Verdiği cevaplar değerlendirilir.

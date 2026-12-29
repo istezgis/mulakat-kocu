@@ -405,6 +405,8 @@ enum Stage { Question, Deciding, FollowUp { asked: String }, Done }
 - Prova puanı `JobReadiness::rehearsal` alanında ayrı durur, quiz skoruna katılmaz.
 - `Coach::repeat_later` zorlanılan soruyu tekrara ekler: yanıt yazmaz, yalnızca yarına bir kart koyar. Aynı kavram daha önce çalışıldıysa yeni kart açmaz, onunkini öne çeker.
 
+`asking.rs` soruların sırasını (`arc`) ve kural tabanlı eleyiciyi (`flaw`) tutar. Eleyici yalnızca metne bakar, mentora gitmez: aynı soruya hep aynı yanıtı verir ve token harcamaz. `Planned` alanlarına sonradan eklenenler `#[serde(default)]` taşır; eski sürümde kaydedilen prova bu yüzden açılmaya devam eder (C#'ta eksik JSON alanının varsayılan değeri alması gibi).
+
 `speech.rs` sesli cevabın süresini, dakikadaki kelimesini ve dolgu olabilecek sözleri sayar.
 
 ## Yeni tablolar

@@ -45,11 +45,12 @@ impl Task {
         }
     }
 
-    /// Doğruluk isteyen işler küçük modele verilmez.
+    /// Doğruluk ve muhakeme isteyen işler küçük modele verilmez. Takip sorusu da öyle: cevaptaki
+    /// boşluğu görmek ilan okumaktan zordur.
     pub(crate) fn size(self) -> Size {
         match self {
-            Task::Research | Task::Extract | Task::FollowUp => Size::Small,
-            Task::Write | Task::Check | Task::Plan | Task::Grade | Task::Talk => Size::Usual,
+            Task::Research | Task::Extract => Size::Small,
+            Task::Write | Task::Check | Task::Plan | Task::FollowUp | Task::Grade | Task::Talk => Size::Usual,
         }
     }
 

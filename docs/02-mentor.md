@@ -85,7 +85,7 @@ Aynı iş, farklı alışkanlık: Codex şemayı dosyadan okur (`--output-schema
 |---|---|---|---|
 | Soru yazma, denetleme, serbest soru | `Usual` (sonnet, gpt-6.2-sol) | 2 | 8 |
 | Şirket araştırma | `Small` (haiku, gpt-6-luna) | 3 | 12 |
-| İlan okuma, takip sorusu | `Small` | yok | 4 |
+| İlan okuma | `Small` | yok | 4 |
 | Vaka, prova planı, değerlendirme | `Usual` | yok | 4 |
 
 - **Codex'te arama sınırı seçeneği yok.** `--json` olaylarındaki aramalar sayılır, sınır geçilince program durdurulur (`run_watched`). C#'ta `OutputDataReceived` içinde sayıp `Process.Kill` demek gibi.
@@ -208,8 +208,14 @@ Bu denetim cümlenin sayfada aynen geçtiğini kanıtlamaz; ekran bu yüzden ön
 
 ## `rehearsal.rs`: prova
 
-Prova başına bir plan, cevap başına en çok bir takip ve sonda bir değerlendirme çağrısı; üçü de `Web::Off`.
+Prova başına bir plan, cevap başına en çok bir takip ve sonda bir değerlendirme çağrısı; üçü de `Web::Off`. Soru yazan iki iş de normal modelle yapılır, tasarruf soru kalitesinden değil bağlamdan gelir.
 
+- **Akış Rust'ta kurulur** (`coach_core::asking::arc`): ısınma, teknik, tasarım, davranışsal, adayın soruları. Mentora "şu yere şu tür soru" denir, sırayı o seçmez.
+- **Yönerge** her tür için iki iyi, iki kötü örnek taşır. Kötüler, kullanıcının gerçekten gördüğü sorulardan genellendi. İlan yoksa yönerge bunu söyler, mentor olmayan bir şartı ilandaymış gibi göstermez.
+- **Denetim kuraldır** (`asking::flaw`): birden çok soru, tanım sorusu, fazla uzun, durumsuz ya da kopya soru geçmez. Takılanlar nedeniyle birlikte tek bir çağrıda yeniden yazdırılır; yine geçmeyen atılır ve prova o soru olmadan sürer.
+- **Her sorunun gizli ölçütü** var: neyi ölçtüğü, güçlü cevabın üç işareti ve tuzak. Ekrana gitmez.
+- **Takip sorusu bir alıntıya dayanır.** Mentor adayın sözünü aynen verir; o söz son cevapta yoksa soru sorulmaz. Altı kelimeden kısa cevapta mentora hiç gidilmez.
+- **"Bu soru kötü"** (`another`): aynı yere yeni soru yazılır. Neden, sonraki provaların yönergesine de girer (`RehearsalBrief::complaints`).
 - Aranacak noktalar soruyla birlikte, cevaptan önce yazılır (vakadaki rubrik gibi).
 - Örnek güçlü cevap yalnızca kullanıcının söylediğine dayanır; eksik bilgi yerine köşeli parantez konur, deneyim uydurulmaz.
 - İngilizce provada dil düzeltmesi de gelir. `real_fixes` kullanıcının gerçekten söylemediği sözün düzeltmesini atar. Telaffuz puanı yoktur, çünkü mentor sesi görmez.

@@ -278,6 +278,11 @@ impl Store {
             .optional()?)
     }
 
+    pub fn remove_setting(&self, key: &str) -> Result<()> {
+        self.db.execute("DELETE FROM settings WHERE key = ?1", [key])?;
+        Ok(())
+    }
+
     pub fn set_setting(&self, key: &str, value: &str) -> Result<()> {
         self.db.execute(
             "INSERT INTO settings (key, value) VALUES (?1, ?2)
@@ -314,6 +319,7 @@ impl Store {
         tx.execute("DELETE FROM documents WHERE job = ?1", [id])?;
         tx.execute("DELETE FROM requirements WHERE job = ?1", [id])?;
         tx.execute("DELETE FROM cases WHERE job = ?1", [id])?;
+        tx.execute("DELETE FROM settings WHERE key = ?1", [crate::read_key(id)])?;
         // SQLite silinen son satırın numarasını yeniden verebilir; eski sonuç yeni işe ait görünmesin.
         tx.execute(
             "UPDATE case_results SET json = json_set(json, '$.job', NULL)

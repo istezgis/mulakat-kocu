@@ -216,6 +216,17 @@ pub struct Settings {
     /// Yeni soru azalınca mentor arka planda yazsın mı?
     #[serde(default = "yes")]
     pub refill: bool,
+    /// Sesli provada soru okunsun mu?
+    #[serde(default = "yes")]
+    pub read_aloud: bool,
+    /// Soruyu okuyan sesin kimliği; boşsa kurulu en doğal ses.
+    #[serde(default)]
+    pub voice_tr: String,
+    #[serde(default)]
+    pub voice_en: String,
+    /// Prova ekranındaki "Özgeçmişini ekle" önerisi bir kez gösterilir.
+    #[serde(default)]
+    pub profile_offered: bool,
 }
 
 fn yes() -> bool {
