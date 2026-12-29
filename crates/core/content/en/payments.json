@@ -21,6 +21,29 @@
    "mentor": "The classic real-life mistake: trusting the \"success\" value on the return page without verifying the signature. Anything from the browser can be altered. Compare the amount and order number with your own record too."
   },
   {
+   "id": "pay-capture-final",
+   "topic": "payments",
+   "kind": "choice",
+   "q": "A grocery order places a 600 TL authorization on the card. After weighing, the amount is 540 TL. A weekly job captures 600 TL from everyone; customers complain about being overcharged, and some captures come back with \"authorization expired\". What do you do?",
+   "answer": "Capture 540 TL once the amount is final and release the other 60 TL",
+   "wrong": [
+    {
+     "t": "Keep capturing 600 TL and give the 60 TL as a discount next time",
+     "why": "You are charging an amount the customer didn't agree to. The expired authorizations aren't solved either."
+    },
+    {
+     "t": "Run the job nightly instead of weekly, capture 600 TL and refund the rest monthly",
+     "why": "Fewer expire, but the overcharging continues and customers wait weeks for the difference."
+    },
+    {
+     "t": "Void the authorization at weighing and ask the card again for 540 TL",
+     "why": "You give up the limit you had reserved. If the second approval is declined, a prepared order has no payment."
+    }
+   ],
+   "explain": "An authorization reserves the amount; the capture takes the money and may be lower than what was reserved. Authorizations expire, so tie the capture to the order becoming final, not to the calendar. If the rest isn't released, the customer's limit stays blocked for nothing.",
+   "mentor": "Ask the opposite too: what if it weighs in at 640 TL? A capture usually can't exceed the authorization. So a small margin is added up front, or the authorization is raised where the card scheme supports it; you settle which with the bank."
+  },
+  {
    "id": "pay-auth-capture",
    "topic": "payments",
    "kind": "choice",
@@ -42,6 +65,29 @@
    ],
    "explain": "Authorization reserves the limit, capture takes the money. Used when the amount isn't known up front or goods ship later.",
    "mentor": "An authorization expires; if it isn't captured, the block falls away and you can't collect. The period depends on the card scheme and the bank. \"I'd build a job that watches uncaptured authorizations\" sets you apart."
+  },
+  {
+   "id": "pay-late-cancel",
+   "topic": "payments",
+   "kind": "choice",
+   "q": "A customer paid for an order at 22:30 and cancelled it at 23:50. The bank closes its batch at 23:00. The code calls void on every cancellation; the bank rejects it, yet the order shows \"money refunded\". How do you fix it?",
+   "answer": "If the batch has closed, call refund; take the status from the bank's reply",
+   "wrong": [
+    {
+     "t": "Queue the rejected void request and try it again in the morning",
+     "why": "Once the batch has closed, void is no longer valid. The same rejection comes back in the morning."
+    },
+    {
+     "t": "Ask the customer on the cancel screen whether they want a void or a refund",
+     "why": "Customers can't know the bank's batch time. The system should choose the right operation."
+    },
+    {
+     "t": "Treat the order as cancelled and wait for reconciliation to find the gap",
+     "why": "The customer has been told something untrue. Reconciliation shows the gap, it doesn't send the money."
+    }
+   ],
+   "explain": "A void cancels a transaction that hasn't gone to settlement. After the batch closes the money is on its way, so a new transaction in the other direction is needed: a refund. The status shown must rest on the bank's reply, not on the request.",
+   "mentor": "A refund can stay pending at the bank; don't show \"refunded\" before it is confirmed. There is also a race at the edge: you can send a void at 22:59 and get the rejection after 23:00. Describe a flow that switches to refund on a \"closed\" reply and uses one key so that only one of the two happens."
   },
   {
    "id": "pay-void-refund",
@@ -111,6 +157,21 @@
    ],
    "explain": "The CVV exists to show that the customer has the card at that moment. Storing it defeats the purpose. Apart from very narrow exceptions such as card issuers, it is prohibited.",
    "mentor": "The real trap in practice is logging: a middleware that logs the raw request body writes the CVV to disk. Be sure to say \"I mask card data in logs.\""
+  },
+  {
+   "id": "pay-recall-recon-gap",
+   "topic": "payments",
+   "kind": "recall",
+   "q": "At month end the bank's report is 48,200 TL lower than your records. Finance wants an explanation tomorrow morning. You have the transaction lists of both sides. How do you proceed, and how do you stop it happening again?",
+   "points": [
+    "I compare transactions, not totals; the shared key is the transaction reference number",
+    "I set aside commission and transactions whose value date falls in the next month; those aren't errors",
+    "I split the rest by type: only in ours, only at the bank, different amount",
+    "For the ones only in ours I ask the bank for the result; I fix records with a reversing entry, never by deleting",
+    "I run the comparison automatically every day and set an alert for unexplained differences"
+   ],
+   "explain": "A single total difference says nothing; differences may even cancel each other out. Matching transaction by transaction breaks the 48,200 TL into a few named items.",
+   "mentor": "Also say what you will tell finance tomorrow: the explained amount, the unexplained amount and the next step for it. Putting a number on the uncertainty is more reassuring than an incomplete \"solved\"."
   },
   {
    "id": "pay-recall-recon",

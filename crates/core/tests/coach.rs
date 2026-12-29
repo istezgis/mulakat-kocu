@@ -51,7 +51,7 @@ fn give(coach: &mut Coach, id: &str, correct: bool, confident: bool, now: i64) -
 }
 
 fn ids_of(coach: &Coach, topic: &str) -> Vec<String> {
-    coach.bank().questions.iter().filter(|q| q.topic == topic).map(|q| q.id.clone()).collect()
+    coach.bank().askable().filter(|q| q.topic == topic).map(|q| q.id.clone()).collect()
 }
 
 fn mentor_question(id: &str, lang: Lang) -> Question {
@@ -84,7 +84,7 @@ fn both_languages_have_the_same_questions() {
             .collect()
     };
     let tr = shape(Lang::Tr);
-    assert_eq!(tr.len(), 108);
+    assert_eq!(tr.len(), 127, "108 sorulan, 19 emekli");
     assert_eq!(tr, shape(Lang::En));
 }
 
@@ -191,7 +191,7 @@ fn weak_topic_is_found_prioritised_and_listed_first() {
     let overview = coach.overview(NOW).unwrap();
     assert_eq!(overview.topics[0].id, "kubernetes");
     // Açık uçlu soruda "eminim" denmez; o yüzden tuzak listesine girmez.
-    let recalls = coach.bank().questions.iter().filter(|q| q.topic == "kubernetes");
+    let recalls = coach.bank().askable().filter(|q| q.topic == "kubernetes");
     let recalls = recalls.filter(|q| matches!(q.body, Body::Recall { .. })).count();
     assert_eq!(overview.traps.len(), overview.topics[0].seen - recalls);
 

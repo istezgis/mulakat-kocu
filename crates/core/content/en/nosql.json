@@ -74,6 +74,29 @@
    "mentor": "The short rule: \"What is accessed together is stored together.\" Copying the product's price at that moment into the order line is a deliberate choice, not a mistake: the invoice must not change when the price does."
   },
   {
+   "id": "no-elastic-brand",
+   "topic": "nosql",
+   "kind": "choice",
+   "q": "In Elasticsearch the brand field is of type text. Typing \"philips\" in the search box brings the right products. But the brand filter uses match, and choosing \"Philips Hue\" also lists the brands \"Philips\" and \"Philips Hue Outdoor\". How do you fix the filter without breaking search?",
+   "answer": "Add a keyword sub-field and run the filter on that",
+   "wrong": [
+    {
+     "t": "Change the field to keyword and do both on the same field",
+     "why": "The filter works but search breaks: typing \"philips\" no longer finds a \"Philips Hue\" product."
+    },
+    {
+     "t": "Use a match_phrase query instead of match in the filter",
+     "why": "The words are matched side by side, but the brand \"Philips Hue Outdoor\" matches too. A filter needs exact equality."
+    },
+    {
+     "t": "Turn on fielddata and keep filtering on the text field",
+     "why": "fielddata loads the split words into memory. You still don't have the exact value."
+    }
+   ],
+   "explain": "A text field is split into words and serves search. keyword stores the value whole, for filtering, sorting and grouping. With multi-fields the same field can be kept both ways.",
+   "mentor": "The step people forget in production: the sub-field is only filled for documents written afterwards. Mention _update_by_query or reindexing for the old ones and you sound like someone who has done it."
+  },
+  {
    "id": "no-elastic",
    "topic": "nosql",
    "kind": "choice",

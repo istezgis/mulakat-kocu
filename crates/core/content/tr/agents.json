@@ -5,6 +5,29 @@
  },
  "questions": [
   {
+   "id": "ag-fixed-steps",
+   "topic": "agents",
+   "kind": "choice",
+   "q": "Her fatura aynı dört adımdan geçiyor: oku, siparişle karşılaştır, kaydet, haber ver. Ekip bunu ajan olarak yazdı ve model bazen karşılaştırmayı atlıyor. Denetçi her faturada aynı yolu görmek istiyor. Neyi değiştirirsin?",
+   "answer": "Adımları koda sabitler, modeli yalnızca fatura okumada kullanırım",
+   "wrong": [
+    {
+     "t": "Sistem istemine karşılaştırmanın asla atlanmayacağını yazarım",
+     "why": "İstem atlamayı seyrekleştirir ama garanti etmez. Yolu hâlâ model seçer."
+    },
+    {
+     "t": "Daha güçlü bir modele geçer, sıcaklığı da sıfıra indiririm",
+     "why": "Hata azalabilir, ama hangi adımın çalışacağı yine modelin kararıdır. Denetçiye söz veremezsin."
+    },
+    {
+     "t": "İkinci bir ajan ekler, her faturadan sonra yolu ona denetletirim",
+     "why": "Denetleyen de bir modeldir, o da yanılabilir. Maliyet ikiye çıkar, garanti gelmez."
+    }
+   ],
+   "explain": "Adımları baştan belli olan iş bir iş akışıdır (workflow): yolu kod çizer, model tek bir adımda yardım eder. Ajan, sonraki adımın ara sonuca göre değiştiği işler içindir.",
+   "mentor": "Kıdemli cevap ajanı savunmak değil, gerekmediği yeri göstermektir: \"Yol belliyse kodda tutarım; ucuz, hızlı ve test edilebilir olur. Modele yalnızca belirsiz kısmı bırakırım.\""
+  },
+  {
    "id": "ag-loop",
    "topic": "agents",
    "kind": "choice",
@@ -28,6 +51,29 @@
    "mentor": "Kıdemli cevap: \"Adımlar belliyse ajan değil iş akışı kurarım; daha ucuz, hızlı ve test edilebilirdir.\" Ajanı her yere koymamayı savunmak bu mülakatlarda seni öne çıkarır."
   },
   {
+   "id": "ag-mcp-refund",
+   "topic": "agents",
+   "kind": "choice",
+   "q": "Muhasebe asistanına bir MCP sunucusu yazıyorsun. Asistan iade politikasını okuyabilmeli ve iade başlatabilmeli, ama hiçbir iade insan onayı olmadan yapılmamalı. Sunucuya farklı istemciler bağlanacak. Nasıl kurarsın?",
+   "answer": "Politikayı resource, iadeyi tool yapar; onay kaydını sunucuda ararım",
+   "wrong": [
+    {
+     "t": "İkisini de tool yapar; iadenin açıklamasına önce onay almasını yazarım",
+     "why": "Açıklama modele verilen bir öneridir. Model atlarsa sunucu iadeyi yine yapar."
+    },
+    {
+     "t": "Politikayı resource, iadeyi tool yapar; onayı istemcinin sormasına bırakırım",
+     "why": "İstemcinin sorması önerilir ama zorunlu değildir. Farklı istemciler bağlanacağı için güvenceyi sunucu vermelidir."
+    },
+    {
+     "t": "Politikayı resource, iadeyi prompt yapar; kullanıcı seçince para iade edilir",
+     "why": "Prompt yalnızca hazır bir ileti şablonudur, iş yapmaz. İade için yine bir tool çağrılması gerekir."
+    }
+   ],
+   "explain": "Resource okunacak veridir, tool ise yan etkisi olabilen iştir. MCP istemciye hassas işlemde onay sormasını önerir; yetki denetimini ise sunucudan zorunlu olarak ister.",
+   "mentor": "Onayı nasıl taşıyacağını da söyle: insan muhasebe ekranında onaylar, sunucu o onay kaydını arar. \"Onaylandı\" bilgisini modelin gönderdiği bir parametreden okursan hiçbir şeyi korumamış olursun."
+  },
+  {
    "id": "ag-mcp-prim",
    "topic": "agents",
    "kind": "choice",
@@ -49,6 +95,29 @@
    ],
    "explain": "MCP üç yapı sunar. Tool'u model, resource'u uygulama, prompt'u kullanıcı yönetir. Kimin tetiklediğini bilirsen hangisini seçeceğini de bilirsin.",
    "mentor": "Bu projede crates/mcp klasöründe çalışan bir örnek var. Tool açıklamasını modelin okuduğunu unutma: iyi açıklama, iyi bir metot adından daha önemlidir."
+  },
+  {
+   "id": "ag-mcp-scale",
+   "topic": "agents",
+   "kind": "choice",
+   "q": "MCP sunucun alışveriş sepetini oturuma bağlı olarak bellekte tutuyor. Yük artınca üç kopyaya çıkacaksın; aradaki yük dengeleyici istekleri sırayla dağıtıyor. Aynı anda MCP'nin 2026-07-28 sürümüne de geçiyorsun. Sepeti nasıl taşırsın?",
+   "answer": "Sepeti ortak depoda tutar, kimliğini araç parametresi olarak isterim",
+   "wrong": [
+    {
+     "t": "Mcp-Session-Id başlığına göre aynı kopyaya yönlendirme açarım",
+     "why": "Bu sürümde protokol oturumu ve bu başlık kaldırıldı. Yönlendirecek bir oturum kimliği gelmez."
+    },
+    {
+     "t": "Sepeti initialize yanıtında istemciye verir, orada saklatırım",
+     "why": "Bu sürümde initialize el sıkışması yok. Her istek kendi başına gelir."
+    },
+    {
+     "t": "Sepeti her kopyanın belleğinde tutar, değişikliği ötekilere yayarım",
+     "why": "Art arda gelen iki istek farklı kopyalara düşer. Yayın yetişmezse müşteri sepetini eksik görür."
+    }
+   ],
+   "explain": "Bu sürümde istekler durumsuzdur. Çağrılar arasında durum gerekiyorsa sunucu bir kimlik üretir ve bu kimlik sonraki çağrılarda sıradan bir araç parametresi olarak geri gelir.",
+   "mentor": "Güvenliği sen ekle: kimlik tahmin edilemez olmalı ve sunucu her çağrıda sepetin o kullanıcıya ait olduğunu denetlemeli. Kimliği bilmek yetki değildir."
   },
   {
    "id": "ag-mcp-stateless",

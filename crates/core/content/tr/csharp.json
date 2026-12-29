@@ -113,6 +113,21 @@
    "mentor": "En kötü nesne orta yaşta ölendir: Gen 2'ye kadar çıkar, sonra çöpe döner. 85.000 byte ve üstü nesneler ise doğrudan Large Object Heap'e gider; büyük tamponlar için ArrayPool<T> kullanılmasının sebebi budur."
   },
   {
+   "id": "cs-recall-starvation",
+   "topic": "csharp",
+   "kind": "recall",
+   "q": "API yük altında yanıt vermemeye başladı. CPU yüzde 15, ama thread pool'daki thread sayısı durmadan artıyor. Kodda, 2 saniyede dönen bir servisi .Result ile bekleyen yerler var. Ekip \"sunucu ekleyelim\" diyor. Ne olduğunu ve ne yapacağını bir dakikada anlat.",
+   "points": [
+    ".Result dış servisi beklerken thread'i bloke eder; havuzda boş thread kalmaz, CPU ise boş durur",
+    "Havuz yeni thread'i yavaş ekler, bu yüzden istekler kuyrukta bekler (thread pool starvation)",
+    "await ile bekleyen metot thread'i geri verir; iş bitince kaldığı yerden sürer",
+    "Çağrı zincirini baştan sona async yapar, dış servise zaman aşımı koyarım",
+    "Önce ve sonra dotnet-counters ile thread sayısını ve kuyruk uzunluğunu ölçerim"
+   ],
+   "explain": "Sorun işlem gücü değil, beklerken tutulan thread'lerdir. Sunucu eklemek aynı kusuru çoğaltır ve yalnızca zaman kazandırır.",
+   "mentor": "Belirtiden sebebe git: \"CPU boş, thread artıyor\" cümlesi teşhisin kendisidir. async tek isteği hızlandırmaz, aynı thread sayısıyla daha çok isteği taşır; bunu da söylersen konuyu ezberlemediğin anlaşılır."
+  },
+  {
    "id": "cs-recall-async",
    "topic": "csharp",
    "kind": "recall",

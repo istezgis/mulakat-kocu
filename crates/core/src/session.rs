@@ -67,6 +67,7 @@ pub struct Planned {
 /// `'a` bir yaşam süresi (lifetime) işaretidir: "bu struct, ödünç aldığı verilerden
 /// uzun yaşayamaz" der. C#'ta çöp toplayıcının yaptığı işi burada derleyici denetler.
 pub struct Input<'a> {
+    /// Emekli sorular da içindedir: kavramın son yanıtı onlardan birinde olabilir.
     pub questions: &'a [Question],
     pub cards: &'a HashMap<String, Card>,
     /// Soru → son yanıtının zamanı.
@@ -151,6 +152,7 @@ pub fn due<'a>(input: &Input<'a>, pool: &[&'a Question]) -> Vec<&'a Question> {
 pub fn plan(input: &Input, scope: &Scope, rng: &mut impl Rng) -> Vec<Planned> {
     let mut pool: Vec<&Question> =
         input.questions.iter().filter(|question| in_scope(question, scope, input.mastery)).collect();
+    pool.retain(|question| question.successor.is_none());
     // Önce karıştır, sonra kararlı sırala: eşit öncelikliler her turda farklı gelir.
     pool.shuffle(rng);
 

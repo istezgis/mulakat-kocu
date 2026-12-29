@@ -89,6 +89,29 @@
    "mentor": "Üçlüyü soruya göre ayır: metrik \"sorun var mı\", trace \"nerede\", log \"neden\". .NET'te OpenTelemetry ile üçü de aynı standartla toplanır."
   },
   {
+   "id": "sd-cap-wallet",
+   "topic": "system-design",
+   "kind": "choice",
+   "q": "Cüzdan uygulaması iki bölgede çalışıyor ve aralarındaki ağ koptu. Aynı bakiye iki bölgede birden harcanmamalı, ama uygulama da tamamen kapanmamalı. Kampanya listesi de aynı uygulamada. Kopukluk sürerken ne yaparsın?",
+   "answer": "Harcamayı cüzdanın ana bölgesinde sürdürür, listeyi hep gösteririm",
+   "wrong": [
+    {
+     "t": "İki bölgede de harcama kabul eder, ağ gelince fazlasını düzeltirim",
+     "why": "Aynı bakiye iki kez harcanabilir. Harcanmış parayı geri istemek düzeltme değildir."
+    },
+    {
+     "t": "Ağ düzelene kadar iki bölgede de bütün istekleri reddederim",
+     "why": "Bakiye korunur ama uygulama kapanır. Kampanya listesinin eski görünmesi kimseye zarar vermezdi."
+    },
+    {
+     "t": "Her harcamadan önce iki bölgeyi kapsayan ortak bir kilit alırım",
+     "why": "Bölgeler konuşamadığı için kilit alınamaz. Süreli kilitte ise iki taraf da kendini sahip sanabilir."
+    }
+   ],
+   "explain": "Ağ bölününce tutarlılık ile erişilebilirlik arasında seçim yapılır, ama bu seçim sistem için değil işlem içindir. Bakiye tutarlılık ister, kampanya listesi eski veriyle de iş görür.",
+   "mentor": "Her cüzdanın ana bölgesi kopukluktan önce belli olmalı. İki taraf karşısının öldüğünü sanıp kendini ana ilan ederse sorun geri gelir (split brain); üçüncü bir yerdeki hakem bunu önler."
+  },
+  {
    "id": "sd-cap",
    "topic": "system-design",
    "kind": "choice",

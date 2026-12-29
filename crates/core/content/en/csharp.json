@@ -113,6 +113,21 @@
    "mentor": "The worst object is one that dies in middle age: it reaches Gen 2, then becomes garbage. Objects of 85,000 bytes or more go straight to the Large Object Heap, which is why ArrayPool<T> is used for large buffers."
   },
   {
+   "id": "cs-recall-starvation",
+   "topic": "csharp",
+   "kind": "recall",
+   "q": "Your API stops responding under load. CPU is at 15 percent, but the number of thread-pool threads keeps climbing. The code waits with .Result on a service that takes 2 seconds. The team says \"let's add servers\". Explain in one minute what is happening and what you will do.",
+   "points": [
+    ".Result blocks a thread while waiting for the service; the pool has no free threads while the CPU sits idle",
+    "The pool adds threads slowly, so requests wait in the queue (thread pool starvation)",
+    "A method that waits with await gives its thread back and continues where it left off when the work is done",
+    "I make the call chain async from end to end and put a timeout on the external service",
+    "I measure thread count and queue length with dotnet-counters before and after"
+   ],
+   "explain": "The problem isn't computing power but threads held while waiting. Adding servers multiplies the same flaw and only buys time.",
+   "mentor": "Go from symptom to cause: \"CPU idle, threads climbing\" is the diagnosis itself. async doesn't make one request faster, it carries more requests on the same threads; saying so shows you didn't memorise it."
+  },
+  {
    "id": "cs-recall-async",
    "topic": "csharp",
    "kind": "recall",

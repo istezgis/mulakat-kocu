@@ -75,6 +75,29 @@
    "mentor": "In short: the client first sends the hash of a secret, then the secret itself. An eavesdropper saw only the hash. For finance, also mention the BFF pattern, which keeps tokens out of the browser entirely."
   },
   {
+   "id": "sec-hash-upgrade",
+   "topic": "security",
+   "kind": "choice",
+   "q": "The passwords of 300 thousand users are stored as salted SHA-256. You are moving to Argon2id. Nobody should have to reset a password, and records of people who haven't signed in for months must not stay weak. How do you migrate?",
+   "answer": "Run the old hashes through Argon2id now; at sign-in, rehash the password",
+   "wrong": [
+    {
+     "t": "Renew the hash of anyone who signs in and leave the rest until they do",
+     "why": "Records of people who stay away for months remain weak. If the database leaks, they are the first to be cracked."
+    },
+    {
+     "t": "Repeat SHA-256 a thousand times per password and keep the same column",
+     "why": "SHA-256 is very fast on graphics cards, so a thousand rounds is little. It needs no memory either, so attacks stay cheap."
+    },
+    {
+     "t": "Encrypt the existing hashes with AES and keep the key in a vault",
+     "why": "The hash itself stays weak. If the key leaks as well, all the protection is gone."
+    }
+   ],
+   "explain": "You don't have the plain passwords, so the old hash becomes the input of the new function and everyone is protected from day one. When a user signs in, the password is briefly available and is written again with Argon2id directly.",
+   "mentor": "Keep the old salt and a field that says which method a record uses, or you won't know what to do at sign-in. Mention that old backups still hold the weak hashes; forgetting them undoes the migration."
+  },
+  {
    "id": "sec-password",
    "topic": "security",
    "kind": "choice",

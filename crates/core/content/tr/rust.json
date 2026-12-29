@@ -76,6 +76,30 @@
    "mentor": "Denemesi iki dakika: model.rs'te Outcome'a Skipped ekle ve cargo check çalıştır. Çıkan hata mesajlarını oku, Rust derleyicisinin ne kadar iyi bir öğretmen olduğunu görürsün."
   },
   {
+   "id": "rs-borrow-retain",
+   "topic": "rust",
+   "kind": "choice",
+   "q": "Kapanmış işleri listeden silmek istiyorsun ama derleyici bu kodu reddediyor. Listede 100 bin iş var, bu yüzden kopyalamak istemiyorsun. Nasıl yazarsın?",
+   "code": "for job in &jobs {\n    if job.closed {\n        jobs.retain(|other| other.id != job.id);\n    }\n}",
+   "answer": "jobs.retain(|job| !job.closed) ile tek geçişte silerim",
+   "wrong": [
+    {
+     "t": "jobs.clone() üzerinde döner, asıl listeden silerim",
+     "why": "Derlenir ama 100 bin işi kopyalar. Her silmede liste baştan tarandığı için çok da yavaştır."
+    },
+    {
+     "t": "Döngüyü for job in &mut jobs diye değiştiririm",
+     "why": "Liste bu kez de döngü tarafından ödünç alınmıştır. retain çağrısı yine derlenmez."
+    },
+    {
+     "t": "jobs'u RefCell içine alır, döngüde borrow_mut çağırırım",
+     "why": "Derlenir, ama döngü listeyi okurken yazma izni istediği için çalışırken panikler."
+    }
+   ],
+   "explain": "Döngü listeyi okumak için ödünç alır; retain ise yazma izni ister. Rust ikisine aynı anda izin vermez. Koşulu retain'e verince tek yazma izniyle liste bir kez gezilir.",
+   "mentor": "C#'ta aynı hata InvalidOperationException olarak çalışırken çıkar; oradaki karşılığı List.RemoveAll'dur. Derleyicinin reddi çoğu zaman daha iyi bir yazım olduğunu söyler."
+  },
+  {
    "id": "rs-borrow",
    "topic": "rust",
    "kind": "choice",

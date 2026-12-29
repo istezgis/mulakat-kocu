@@ -21,6 +21,29 @@
    "mentor": "Gerçek hayattaki klasik hata: dönüş sayfasına gelen \"başarılı\" bilgisine imzayı doğrulamadan güvenmek. Tarayıcıdan gelen her şey değiştirilebilir. Tutarı ve sipariş numarasını da kendi kaydınla karşılaştır."
   },
   {
+   "id": "pay-capture-final",
+   "topic": "payments",
+   "kind": "choice",
+   "q": "Market siparişinde karttan 600 TL ön provizyon alınıyor. Tartım sonunda tutar 540 TL çıkıyor. Haftalık bir iş herkesten 600 TL çekiyor; müşteriler fazla çekimden şikâyetçi, bazı çekimler de \"provizyon süresi doldu\" diye dönüyor. Ne yaparsın?",
+   "answer": "Tutar kesinleşince 540 TL çeker, artan 60 TL'nin provizyonunu bırakırım",
+   "wrong": [
+    {
+     "t": "600 TL çekmeyi sürdürür, 60 TL farkı sonraki alışverişe indirim yazarım",
+     "why": "Müşteriden onaylamadığı tutarı çekmiş olursun. Süresi dolan provizyonlar da çözülmez."
+    },
+    {
+     "t": "İşi haftada bir yerine her gece çalıştırır, 600 TL çekip farkı ay sonunda iade ederim",
+     "why": "Süre sorunu azalır ama fazla çekim sürer. Müşteri farkı haftalarca bekler."
+    },
+    {
+     "t": "Provizyonu tartımda iptal eder, 540 TL için karttan yeniden onay isterim",
+     "why": "Ayrılmış limiti bırakmış olursun. İkinci onay reddedilirse hazırlanmış sipariş ödemesiz kalır."
+    }
+   ],
+   "explain": "Ön provizyon tutarı ayırır, kapama (capture) parayı çeker ve ayrılandan az olabilir. Provizyonun süresi sınırlıdır; bu yüzden çekim takvime değil siparişin kesinleşmesine bağlanır. Artan provizyon bırakılmazsa müşterinin limiti boşuna tutulur.",
+   "mentor": "Tersini de sor: tartım 640 TL çıkarsa? Kapama provizyonu genelde aşamaz. Bu yüzden baştan küçük bir pay eklenir ya da kart şeması destekliyorsa provizyon artırılır; hangisi olduğunu bankayla netleştirirsin."
+  },
+  {
    "id": "pay-auth-capture",
    "topic": "payments",
    "kind": "choice",
@@ -42,6 +65,29 @@
    ],
    "explain": "Ön provizyon (authorization) limiti ayırır, kapama (capture) parayı çeker. Tutar baştan belli değilse ya da ürün sonra gönderilecekse kullanılır.",
    "mentor": "Ön provizyonun süresi sınırlıdır; kapanmazsa bloke düşer ve tahsilat yapılamaz. Süre kart şemasına ve bankaya göre değişir. \"Kapatılmamış provizyonları izleyen bir iş kurarım\" demek seni ayırır."
+  },
+  {
+   "id": "pay-late-cancel",
+   "topic": "payments",
+   "kind": "choice",
+   "q": "Müşteri 22.30'da ödediği siparişi 23.50'de iptal etti. Bankanın gün sonu 23.00'te kapanıyor. Kod her iptalde void çağırıyor; banka bunu reddettiği hâlde sipariş \"para iade edildi\" görünüyor. Nasıl düzeltirsin?",
+   "answer": "Gün sonu kapandıysa refund çağırır, durumu bankanın yanıtından yazarım",
+   "wrong": [
+    {
+     "t": "Reddedilen void isteğini kuyruğa alır, sabah yeniden denerim",
+     "why": "Gün sonu kapandıktan sonra void artık geçerli değildir. Sabah da aynı ret gelir."
+    },
+    {
+     "t": "İptal ekranında müşteriye void mi refund mı istediğini sorarım",
+     "why": "Müşteri bankanın gün sonunu bilemez. Doğru işlemi sistem seçmelidir."
+    },
+    {
+     "t": "Siparişi iptal edilmiş sayar, farkı mutabakatın bulmasını beklerim",
+     "why": "Müşteriye yanlış bilgi verilmiş olur. Mutabakat farkı gösterir, parayı göndermez."
+    }
+   ],
+   "explain": "Void, takasa gitmemiş işlemi geçersiz kılar. Gün sonundan sonra para yola çıkmıştır ve ters yönde yeni bir işlem, yani refund gerekir. Ekrandaki durum isteğe değil bankanın yanıtına dayanmalıdır.",
+   "mentor": "İade bankada bir süre beklemede kalabilir; onay gelmeden \"iade edildi\" yazılmaz. Sınırda bir yarış da var: saat 22.59'da void gönderip 23.00'ten sonra ret alabilirsin. \"Kapandı\" yanıtında refund'a geçen ve ikisini aynı anahtarla tek sefer yapan bir akış anlat."
   },
   {
    "id": "pay-void-refund",
@@ -111,6 +157,21 @@
    ],
    "explain": "CVV'nin varlık sebebi, kartın o anda müşterinin elinde olduğunu göstermektir. Saklanırsa bu anlam kaybolur. Kart çıkaran kuruluşlar gibi çok dar istisnalar dışında yasaktır.",
    "mentor": "Uygulamadaki asıl tuzak loglardır: istek gövdesini olduğu gibi loglayan bir middleware CVV'yi diske yazar. \"Loglarda kart verisini maskelerim\" cümlesini mutlaka söyle."
+  },
+  {
+   "id": "pay-recall-recon-gap",
+   "topic": "payments",
+   "kind": "recall",
+   "q": "Ay sonunda bankanın raporu senin kayıtlarından 48.200 TL az çıktı. Finans yarın sabah açıklama bekliyor. Elinde iki tarafın işlem listesi var. Nasıl ilerlersin ve bunun tekrarını nasıl önlersin?",
+   "points": [
+    "Toplamları değil işlemleri karşılaştırırım; ortak anahtar işlem referans numarasıdır",
+    "Komisyonu ve valörü sonraki aya sarkan işlemleri ayırırım, bunlar hata değildir",
+    "Kalanı türlere bölerim: yalnızca bizde var, yalnızca bankada var, tutar farklı",
+    "Yalnızca bizde olanların sonucunu bankadan sorgularım; kaydı silmez, ters kayıtla düzeltirim",
+    "Karşılaştırmayı her gün otomatik yapar, açıklanamayan fark için uyarı kurarım"
+   ],
+   "explain": "Tek bir toplam farkı hiçbir şey anlatmaz; farklar birbirini de götürüyor olabilir. İşlem işlem eşleştirince 48.200 TL birkaç adı konmuş kaleme ayrılır.",
+   "mentor": "Finansa yarın ne söyleyeceğini de anlat: açıklanan tutar, açıklanamayan tutar ve onun için sonraki adım. Belirsizliği sayıyla vermek, eksik bir \"çözdük\"ten daha güven vericidir."
   },
   {
    "id": "pay-recall-recon",

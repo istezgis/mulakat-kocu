@@ -102,6 +102,7 @@ impl CoachServer {
                     mentor: new.mentor,
                     level: new.level.as_deref().and_then(Level::parse),
                     concept: new.concept.filter(|concept| !concept.trim().is_empty()),
+                    successor: None,
                     origin: Some(Origin { author: new.author, lang, source: None, video: None }),
                 };
             if coach.has_copy_of(&question) {

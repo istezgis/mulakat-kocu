@@ -107,10 +107,10 @@ fn when_a_level_runs_out_the_nearest_comes_and_says_so() {
 #[test]
 fn due_questions_come_back_whatever_the_level_is() {
     let mut coach = coach(LevelChoice::Hard);
-    answer(&mut coach, "py-comp", false, NOW);
+    answer(&mut coach, "py-count-lines", false, NOW);
     let later = NOW + 5 * DAY;
     let round = round(&mut coach, &Scope::Daily, later);
-    let back = round.iter().find(|question| question.id == "py-comp").unwrap();
+    let back = round.iter().find(|question| question.id == "py-count-lines").unwrap();
     assert_eq!((back.reason, back.level, back.wanted), (Reason::Due, Some(Level::Easy), None));
 }
 

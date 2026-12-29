@@ -52,6 +52,30 @@
    "mentor": "Güncel bilgi puan kazandırır: GIL'siz (free-threaded) CPython 3.13'te deneysel geldi, 3.14'te resmen destekleniyor ama varsayılan değil."
   },
   {
+   "id": "py-count-lines",
+   "topic": "python",
+   "kind": "choice",
+   "q": "Bu kod 12 GB'lık bir günlük dosyasında hatalı satırları sayıyor. Hatanın çok olduğu günlerde 512 MB'lık konteynerde bellek yetmiyor. Sayım aynı kalmalı. Son iki satırın yerine ne yazarsın?",
+   "code": "with open(\"app.log\") as f:\n    errors = [line for line in f if \"ERROR\" in line]\n    print(len(errors))",
+   "answer": "print(sum(1 for line in f if \"ERROR\" in line))",
+   "wrong": [
+    {
+     "t": "print(len(list(line for line in f if \"ERROR\" in line)))",
+     "why": "list() bütün satırları yine belleğe toplar. Generator'ın kazancı kaybolur."
+    },
+    {
+     "t": "print(f.read().count(\"ERROR\"))",
+     "why": "12 GB'ı tek seferde belleğe okur. Bir satırda iki kez geçen sözcüğü de iki sayar."
+    },
+    {
+     "t": "print(len({line for line in f if \"ERROR\" in line}))",
+     "why": "Küme de satırları bellekte tutar. Birebir aynı satırları teke indirdiği için sayı da değişir."
+    }
+   ],
+   "explain": "Köşeli parantez listeyi hemen kurar. Yuvarlak parantez içindeki generator ise satırları tek tek üretir; sum her birini sayıp bırakır, bellekte aynı anda tek satır durur.",
+   "mentor": "C# karşılığı: liste kurmak ToList().Count, generator ise File.ReadLines(path).Count(...) gibidir. ReadAllLines ile ReadLines farkını biliyorsan bunu da biliyorsun; mülakatta köprüyü böyle kur."
+  },
+  {
    "id": "py-comp",
    "topic": "python",
    "kind": "choice",
@@ -74,6 +98,30 @@
    ],
    "explain": "Buna list comprehension denir. Baş kısım Select, if kısmı Where'dir. Parantez türü sonucun tipini belirler.",
    "mentor": "Ezber haritası: LINQ → comprehension, yield return → generator, using → with, IEnumerable → iterable. Bu dört eşleme Python kodunun yarısını okutur."
+  },
+  {
+   "id": "py-pydantic-amount",
+   "topic": "python",
+   "kind": "choice",
+   "q": "Bir istemci amount alanına -50 gönderdi ve bu ödeme iade gibi işlendi. Finans ayrıca toplamlarda kuruş farkı buluyor; servisin geri kalanı Decimal kullanıyor. İkisini de girişte durdurmak istiyorsun (Pydantic v2). amount satırını nasıl yazarsın?",
+   "code": "class Payment(BaseModel):\n    order_id: int\n    amount: float",
+   "answer": "amount: Decimal = Field(gt=0, decimal_places=2)",
+   "wrong": [
+    {
+     "t": "amount: float = Field(gt=0, allow_inf_nan=False)",
+     "why": "Eksi tutar durur ama float ikilik tabanda yuvarlar. Kuruş farkı sürer."
+    },
+    {
+     "t": "amount: Annotated[Decimal, \"gt=0\", \"2 decimals\"]",
+     "why": "Düz metin yalnızca nottur, Pydantic onu kural saymaz. -50 yine geçer."
+    },
+    {
+     "t": "amount: Decimal = Decimal(\"0.00\")",
+     "why": "Bu yalnızca varsayılan değerdir. Alan gelmezse 0 yazar, -50 gelirse kabul eder."
+    }
+   ],
+   "explain": "Pydantic tipi ve Field içindeki kuralları istek gelince uygular; uymayan istekte FastAPI 422 döner ve kodun hiç çalışmaz. Decimal onluk tabanda tuttuğu için kuruşlar kaymaz.",
+   "mentor": "JSON'da tutarı metin olarak (\"19.90\") isteyeceğini de söyle; sayı olarak gelirse istemci tarafında zaten float'a dönmüş olabilir. ASP.NET Core'daki karşılığı decimal ile [Range] doğrulamasıdır."
   },
   {
    "id": "py-pydantic",

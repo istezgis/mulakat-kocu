@@ -151,9 +151,9 @@ impl Coach {
         }
         let record = self.record(level, now)?;
         if *scope == Scope::Mistakes {
-            let mistakes = latest(&record.attempts).filter(|attempt| !attempt.outcome.is_correct());
+            let mistakes = self.unsettled(&record.attempts).filter(|attempt| !attempt.outcome.is_correct());
             return Ok(mistakes
-                .filter_map(|attempt| self.bank.question(&attempt.question_id))
+                .filter_map(|attempt| self.bank.current(&attempt.question_id))
                 .take(SESSION_SIZE)
                 .map(|question| self.view(question, Reason::Past, &record, rng))
                 .collect());
@@ -177,7 +177,7 @@ impl Coach {
             Some(LastAnswer { at: attempt.at, outcome: attempt.outcome })
         };
         view.last = last(&|id| id == question.id);
-        if view.last.is_none() && reason == Reason::Due {
+        if view.last.is_none() && matches!(reason, Reason::Due | Reason::Past) {
             let same = |id: &str| self.bank.question(id).is_some_and(|q| q.concept() == question.concept());
             view.related = last(&same);
         }
@@ -256,8 +256,8 @@ impl Coach {
         let record = self.record(None, now)?;
         Ok(ids
             .iter()
-            .filter(|id| record.last.get(*id).is_none_or(|last| *last < record.today))
-            .filter_map(|id| self.bank.question(id))
+            .filter_map(|id| self.bank.current(id))
+            .filter(|question| record.last.get(&question.id).is_none_or(|last| *last < record.today))
             .map(|question| self.view(question, Reason::Exercise, &record, rng))
             .collect())
     }
@@ -287,7 +287,16 @@ impl Coach {
         let feedback = Feedback::new(question, outcome, days, self.bank.videos(&question.topic));
         let attempt =
             Attempt { question_id: question.id.clone(), topic: question.topic.clone(), outcome, at: now };
-        self.store.record(&attempt, card, exercise)?;
+        // Emekli sorunun yerine gelen, egzersizin listesindeki eski yeri doldurur; yoksa "2 sorudan 3'ü" çıkardı.
+        let slot = match exercise {
+            Some(id) => {
+                let listed = self.store.exercise_questions(id)?;
+                let fills = |old: &String| self.bank.current(old).is_some_and(|now| now.id == question.id);
+                Some((id, listed.into_iter().find(fills).unwrap_or_else(|| question.id.clone())))
+            }
+            None => None,
+        };
+        self.store.record(&attempt, card, slot.as_ref().map(|(id, place)| (*id, place.as_str())))?;
         Ok(feedback)
     }
 
@@ -297,14 +306,14 @@ impl Coach {
         let record = self.record(None, now)?;
         let Record { attempts, cards, mastery, demand, levels, .. } = &record;
         let jobs = self.store.jobs()?;
-        let questions: Vec<&Question> = self.bank.questions.iter().collect();
+        let questions: Vec<&Question> = self.bank.askable().collect();
 
         let mut topics: Vec<TopicView> = self
             .bank
             .topics
             .iter()
             .map(|topic| {
-                let ids = || self.bank.questions.iter().filter(|q| q.topic == topic.id);
+                let ids = || self.bank.askable().filter(|q| q.topic == topic.id);
                 Ok(TopicView {
                     level: levels[&topic.id],
                     own_level: self.store.topic_level(&topic.id)?,
@@ -329,7 +338,8 @@ impl Coach {
             .collect::<Result<_>>()?;
         Ok(Overview {
             due: session::due(&self.input(&record), &questions).len(),
-            mistakes: latest(attempts)
+            mistakes: self
+                .unsettled(attempts)
                 .filter(|attempt| !attempt.outcome.is_correct())
                 .filter(|attempt| self.bank.question(&attempt.question_id).is_some())
                 .count(),
@@ -536,7 +546,7 @@ impl Coach {
             question.level.map_or(u8::MAX, |level| level.distance(levels[&question.topic]))
         };
         let mut rest: Vec<&Question> =
-            self.bank.questions.iter().filter(|question| topics.contains(&question.topic)).collect();
+            self.bank.askable().filter(|question| topics.contains(&question.topic)).collect();
         rest.retain(|question| !last.contains_key(&question.id));
         rest.sort_by_key(|question| gap(question));
         merge(&mut picked, rest.iter().map(|question| question.id.clone()).collect());
@@ -657,7 +667,7 @@ impl Coach {
             .filter_map(|topic| {
                 let id = topic.id.as_str();
                 let level = Some(record.levels[id]);
-                let own = self.bank.questions.iter().filter(|q| q.topic == id && q.level == level);
+                let own = self.bank.askable().filter(|q| q.topic == id && q.level == level);
                 let left = own.filter(|q| !record.last.contains_key(&q.id)).count();
                 let weak = State::of(record.mastery.get(id).copied()) == State::Weak;
                 let need = share(demand(id), most_wanted)
@@ -798,7 +808,7 @@ impl Coach {
     }
 
     fn existing(&self, topic: &str) -> Vec<Known> {
-        let own = self.bank.questions.iter().filter(|q| q.topic == topic);
+        let own = self.bank.askable().filter(|q| q.topic == topic);
         own.map(|q| Known { concept: q.concept.clone(), q: q.q.clone() }).collect()
     }
 
@@ -806,7 +816,7 @@ impl Coach {
     fn concepts_to_vary(&self, topic: &str, record: &Record) -> Vec<String> {
         let latest = session::latest_by_concept(&self.bank.questions, &record.last);
         let unseen = |concept: &str| {
-            let mut own = self.bank.questions.iter().filter(|q| q.concept() == concept);
+            let mut own = self.bank.askable().filter(|q| q.concept() == concept);
             own.any(|q| !record.last.contains_key(&q.id))
         };
         let mut found: Vec<(Card, &String)> = latest
@@ -859,9 +869,19 @@ impl Coach {
         Ok(documents)
     }
 
+    /// Her sorunun son yanıtı. Emekli soru, yerine geçen yanıtlanınca kapanır; bir daha
+    /// sorulmayacağı için yanlışı yoksa sonsuza dek listede kalırdı.
+    fn unsettled<'a>(&'a self, attempts: &'a [Attempt]) -> impl Iterator<Item = &'a Attempt> {
+        let answered: HashSet<&str> = attempts.iter().map(|attempt| attempt.question_id.as_str()).collect();
+        latest(attempts).filter(move |attempt| {
+            let next = self.bank.question(&attempt.question_id).and_then(|known| known.successor.as_deref());
+            next.is_none_or(|next| !answered.contains(next))
+        })
+    }
+
     /// Emin olup yanıldığın ve henüz düzeltmediğin sorular.
     fn traps(&self, attempts: &[Attempt]) -> Vec<Trap> {
-        latest(attempts)
+        self.unsettled(attempts)
             .filter(|attempt| attempt.outcome == Outcome::Overconfident)
             .filter_map(|attempt| self.bank.question(&attempt.question_id))
             .map(|question| Trap {

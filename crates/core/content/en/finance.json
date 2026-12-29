@@ -52,6 +52,29 @@
    "mentor": "Carry it into a design question: instead of updating a balance column, write immutable movements and derive the balance. You may cache the balance for speed, but the movements are the truth."
   },
   {
+   "id": "fin-valor-holiday",
+   "topic": "finance",
+   "kind": "choice",
+   "q": "A EUR/USD deal with a T+2 value date was traded on Wednesday and entered in the treasury system the same day. The code used AddDays(2) and wrote Friday, but the euro payment system is closed that Friday. End-of-day reconciliation doesn't match. What is your lasting fix?",
+   "answer": "Compute the value date in business days using both currencies' calendars",
+   "wrong": [
+    {
+     "t": "Write a business-day counter that skips weekends and use it for the date",
+     "why": "This holiday falls on a Friday, not a weekend. The counter still returns Friday."
+    },
+    {
+     "t": "Compute the date from the public holidays of the branch that entered the deal",
+     "why": "The money changes hands in the euro and dollar payment systems. The branch's holidays say nothing about those two."
+    },
+    {
+     "t": "Allow a few days of tolerance for value-date differences in reconciliation",
+     "why": "The warning goes quiet but the record stays wrong. Interest and position are computed for the wrong day."
+    }
+   ],
+   "explain": "The value date is the day the money actually changes hands, so both sides have to be open. Here it moves to the first suitable day that is a business day for both currencies.",
+   "mentor": "One step further: calendars aren't hard-coded, they are read from maintained data; for the euro that is the calendar of the T2 system, not of a country. T+2 isn't universal either; USD/CAD is usually T+1. Say you would read the number of days from the pair's definition."
+  },
+  {
    "id": "fin-valor",
    "topic": "finance",
    "kind": "choice",
@@ -73,6 +96,29 @@
    ],
    "explain": "Most spot FX deals settle at T+2. The trade date and the value date, when money changes hands, are different, and interest and positions are calculated from the value date.",
    "mentor": "The trap in software is \"business day\": the holiday calendars of both currencies count. Code that says AddDays(2) is wrong at the first public holiday. Say this and it's clear you know the field."
+  },
+  {
+   "id": "fin-branch-history",
+   "topic": "finance",
+   "kind": "choice",
+   "q": "A customer moved from branch A to branch B in March. The star-schema report now shows January and February revenue under B as well. The manager doesn't want the past to change, and customers can move several times. What do you do in the customer dimension?",
+   "answer": "Open a new row at each move and keep its validity dates",
+   "wrong": [
+    {
+     "t": "Update the branch field and archive the old reports as PDFs",
+     "why": "A PDF can't answer a new question. The warehouse still tells the past wrongly."
+    },
+    {
+     "t": "Add one more column to the table, called \"previous branch\"",
+     "why": "It holds only one earlier value. When the customer moves a second time, the first branch is lost."
+    },
+    {
+     "t": "Take the branch out of the customer and reload all sales",
+     "why": "If the source only has today's branch, reloading produces the same mistake."
+    }
+   ],
+   "explain": "This is SCD Type 2. Each row has its own key: the January sale points to the row with A and the April sale to the row with B, so the report describes the day of the transaction.",
+   "mentor": "Also ask how to repair the past that is already wrong: does another system hold the date of the move? Fixing the design saves everything from today on; to point the January and February sales back to the right row you need that date."
   },
   {
    "id": "fin-star",

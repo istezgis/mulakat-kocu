@@ -233,7 +233,7 @@ let (interval, ease, streak) = match outcome {
 
 **Nasıl:** `resolve(state)` seçimi seviyeye çevirir. `Auto` için: Zayıf → Kolay, Gelişiyor ve Ölçülmedi → Orta, Hazır → Zor.
 
-**Hazır soruların etiketi** `content/levels.json` içindedir, soru dosyalarında değil. İki dil aynı listeyi okur, bu yüzden Türkçe ve İngilizce soru farklı seviyede olamaz. Test, 108 sorunun her birinin tam bir kez geçtiğini denetler. Python, liderlik, ajanlar ve Rust konularında zor hazır soru yoktur.
+**Hazır soruların etiketi** `content/levels.json` içindedir, soru dosyalarında değil. İki dil aynı listeyi okur, bu yüzden Türkçe ve İngilizce soru farklı seviyede olamaz. Test, hazır soruların her birinin tam bir kez geçtiğini denetler. Python, liderlik, ajanlar ve Rust konularında zor hazır soru yoktur.
 
 **Eski mentor soruları** seviyesizdir (`None`), ekranda "seviyesi belirsiz" yazar. Tahminle etiketlenmez, silinmez.
 
@@ -470,3 +470,35 @@ Okumaya değer üç test:
 - `both_languages_have_the_same_questions`: iki dilde aynı kimlikler var mı? Çeviri unutulursa burası kırılır.
 - `brief_never_contains_company_names`: iş listesindeki şirket adları özete girmez. Eklediğin belgenin metni ise girer; içinde şirket adı geçebilir. README ve ekran bunu açıkça söyler.
 - `everything_survives_a_restart`: dosyayı kapatıp yeniden açar.
+
+## Emekliye ayrılan sorular
+
+Tanım ya da ezber soran 19 hazır sorunun yerine durum, kısıt ve karar isteyen sorular geldi. Eskiler silinmedi: silinseydi yanıt geçmişi, tekrar zamanı ve "yanlışların" listesi neye ait olduğunu bilemezdi.
+
+- **Eşleme** `content/retired.json` içindedir: eski kimlik → yerine geçen. İkisi `concepts.json` içinde aynı kavramdadır.
+- **Yeni turlarda** `Bank::askable()` kullanılır; emekliler günlük turda, egzersizde, konu sayılarında ve "az soru kaldı" hesabında yoktur.
+- **Tekrar** zaten kavrama bağlıdır. Eskisinin zamanı gelince yenisi sorulur ve aralık kaldığı yerden büyür.
+- **Eski yanlış** yeni soruyu açar; yenisi yanıtlanınca listeden düşer (`Coach::unsettled`).
+- **Kayıtlı egzersizde** yeni soru eskisinin yerini doldurur, sayı değişmez.
+
+Testleri: `crates/core/tests/retired.rs`.
+
+### Yeni soruların dayanağı
+
+| Soru | Denetlendiği yer |
+|---|---|
+| `ag-fixed-steps` | [Anthropic, Building effective agents](https://www.anthropic.com/engineering/building-effective-agents) |
+| `ag-mcp-refund` | [MCP 2026-07-28, tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools), [resources](https://modelcontextprotocol.io/specification/2026-07-28/server/resources) |
+| `ag-mcp-scale` | [MCP 2026-07-28, değişiklikler](https://modelcontextprotocol.io/specification/2026-07-28/changelog) |
+| `arc-cqrs-first-step` | [Microsoft, CQRS](https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs) |
+| `arc-aggregate-limit` | [Microsoft, domain model](https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/microservice-domain-model) |
+| `cs-recall-starvation` | [Microsoft, thread pool starvation](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/debug-threadpool-starvation) |
+| `fin-branch-history` | [Kimball, Type 2](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/type-2/) |
+| `k8s-oom-native` | [Microsoft, GC ayarları](https://learn.microsoft.com/en-us/dotnet/core/runtime-config/garbage-collector) |
+| `no-elastic-brand` | [Elastic, multi-fields](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/multi-fields) |
+| `pay-capture-final` | [Stripe, provizyon](https://docs.stripe.com/payments/place-a-hold-on-a-payment-method) |
+| `sec-hash-upgrade` | [OWASP, parola saklama](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) |
+| `py-pydantic-amount` | [Pydantic, fields](https://docs.pydantic.dev/latest/concepts/fields/) |
+| `rs-borrow-retain`, `py-count-lines` | Kod çalıştırılarak |
+
+`arc-refund-contract`, `fin-valor-holiday`, `pay-late-cancel`, `pay-recall-recon-gap` ve `sd-cap-wallet` alanın yerleşik bilgisine dayanır, tek bir belgeye bağlanmadı. On yedi çoktan seçmeli soru, cevabı görmeyen iki ayrı gözle iki dilde çözüldü; ikisi de 17/17 aynı şıkkı seçti. Birden çok şıkkın savunulabildiği yerler (örneğin `match_phrase`) senaryoya eklenen bilgiyle kapatıldı.

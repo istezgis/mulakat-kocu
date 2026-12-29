@@ -75,6 +75,29 @@
    "mentor": "Kısaca anlat: istemci önce sırrın hash'ini gönderir, sonra sırrın kendisini. Araya giren yalnızca hash'i görmüştür. Finans tarafında token'ı tarayıcıda hiç tutmayan BFF kalıbını da an."
   },
   {
+   "id": "sec-hash-upgrade",
+   "topic": "security",
+   "kind": "choice",
+   "q": "300 bin kullanıcının parolası, salt eklenmiş SHA-256 olarak duruyor. Argon2id'ye geçiyorsun. Kimse parolasını sıfırlamak zorunda kalmamalı, aylarca giriş yapmayanların kaydı da zayıf kalmamalı. Nasıl geçersin?",
+   "answer": "Eski hash'leri Argon2id'den geçirir, girişte parolayla yenilerim",
+   "wrong": [
+    {
+     "t": "Giriş yapanın hash'ini yeniler, ötekileri girene kadar bırakırım",
+     "why": "Aylarca girmeyenlerin kaydı zayıf kalır. Veritabanı sızarsa ilk kırılanlar onlar olur."
+    },
+    {
+     "t": "SHA-256'yı her parolada bin kez yineler, aynı sütunda tutarım",
+     "why": "SHA-256 ekran kartında çok hızlıdır, bin tur az gelir. Bellek de istemediği için saldırı ucuz kalır."
+    },
+    {
+     "t": "Var olan hash'leri AES ile şifreler, anahtarı ayrı bir kasada saklarım",
+     "why": "Hash'in kendisi zayıf kalır. Anahtar da sızarsa korumanın tamamı gider."
+    }
+   ],
+   "explain": "Düz parola elinde olmadığı için eski hash yeni işlevin girdisi yapılır; böylece herkes ilk günden korunur. Kullanıcı girince parola bir anlığına eldedir ve doğrudan Argon2id ile yeniden yazılır.",
+   "mentor": "Kayıtta eski salt'ı ve hangi yöntemin kullanıldığını gösteren bir alan tut, yoksa girişte ne yapacağını bilemezsin. Eski yedeklerde zayıf hash'lerin durduğunu da söyle; onları unutmak geçişi boşa çıkarır."
+  },
+  {
    "id": "sec-password",
    "topic": "security",
    "kind": "choice",

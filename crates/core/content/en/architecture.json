@@ -29,6 +29,29 @@
    "mentor": "Tie this to your own payment gateway integrations. Add some balance: for two fixed options a switch is easier to read, and patterns pay off when change is expected. Job ads mention YAGNI by name."
   },
   {
+   "id": "arc-refund-contract",
+   "topic": "architecture",
+   "kind": "choice",
+   "q": "IPaymentProvider has Charge and Refund. The new bank doesn't support refunds, so its Refund throws NotSupportedException and the nightly refund batch stops at that bank. Two more banks without refunds arrive next month. What do you do?",
+   "answer": "Move Refund to IRefundable; the batch takes only banks with it",
+   "wrong": [
+    {
+     "t": "Catch NotSupportedException in the batch, log it and move to the next one",
+     "why": "The batch keeps going, but the refund silently never happens. Every caller of Refund has to write the same catch."
+    },
+    {
+     "t": "Leave the new bank's Refund empty and return success",
+     "why": "The system records the refund as done and the customer never gets the money. That silence is worse than the error."
+    },
+    {
+     "t": "Add a condition to the batch that checks the bank's name",
+     "why": "Next month you need two more. The bank's type should say whether it can refund, not the caller."
+    }
+   ],
+   "explain": "A type that promises Refund is being replaced by one that doesn't keep the promise: a Liskov Substitution violation. With the ability in its own interface, passing a bank that can't refund to the batch won't compile.",
+   "mentor": "Don't forget the refunds of the banks you separated: they should land in a manual queue that finance can see. Fixing the design and leaving the work undone is half an answer."
+  },
+  {
    "id": "arc-lsp",
    "topic": "architecture",
    "kind": "choice",
@@ -52,6 +75,29 @@
    "mentor": "The fix is often to split the interface: only those that can refund implement IRefundable. So an LSP violation is often fixed by Interface Segregation."
   },
   {
+   "id": "arc-cqrs-first-step",
+   "topic": "architecture",
+   "kind": "choice",
+   "q": "The order list joins 12 tables and takes 4 seconds to open; the query and indexes are already tuned. The write-side rules are complex but solid. Customers must see their order in the list as soon as they save it. The team proposes a second database fed by Kafka. What is your first step?",
+   "answer": "Keep a list table in the same database, written with the order",
+   "wrong": [
+    {
+     "t": "Set up the second database and move orders there with events",
+     "why": "The read side lags a little, so customers may not see a new order right away. You also have two more systems to run."
+    },
+    {
+     "t": "Add every field the list needs to the Order class",
+     "why": "The class that carries the write rules gets bloated for a screen, and the 12-table join stays."
+    },
+    {
+     "t": "Move the write rules into triggers and slim down Order",
+     "why": "Reading is the slow part. You would be moving rules that work to a place that is hard to test."
+    }
+   ],
+   "explain": "CQRS means separating the read and write models; a separate database isn't required. The list table is the read model, written in the same transaction as the order; the list reads one table and a new order shows up immediately.",
+   "mentor": "You are expected to ask whether the query plan was checked; architecture comes after that. Add which number would make you open the second store, so you are saying \"not yet\" rather than \"no\"."
+  },
+  {
    "id": "arc-cqrs",
    "topic": "architecture",
    "kind": "choice",
@@ -73,6 +119,29 @@
    ],
    "explain": "The write side protects business rules, the read side quickly returns the shape a screen needs. Squeezing both into one model makes both harder.",
    "mentor": "A senior answer includes when not to use it: on a simple CRUD screen, CQRS only adds files."
+  },
+  {
+   "id": "arc-aggregate-limit",
+   "topic": "architecture",
+   "kind": "choice",
+   "q": "An order total may not exceed 50,000 TL. Two endpoints insert lines straight into the OrderLines table, and orders above the limit have appeared in production. Some came from two requests in the same second. What is your lasting fix?",
+   "answer": "Add lines only through Order, checking its version on each add",
+   "wrong": [
+    {
+     "t": "Write the same total check in both endpoints before the insert",
+     "why": "Two simultaneous requests both read the old total and pass. A third endpoint may forget the check."
+    },
+    {
+     "t": "Add a rule to OrderLine that checks its own amount",
+     "why": "A line doesn't know the others and can't check the total. The rule belongs to the whole order."
+    },
+    {
+     "t": "Run a nightly job that finds and fixes orders above the limit",
+     "why": "By then the order may be confirmed and paid. The rule is protected on write, not afterwards."
+    }
+   ],
+   "explain": "Order is the aggregate root here: the total rule goes through one door. The version check (optimistic concurrency) rejects the second simultaneous write, and that request retries with the current total.",
+   "mentor": "The second half is what the interviewer is waiting for. One door stops people forgetting the rule but doesn't solve the race; in EF Core, inserting only a line doesn't change Order's rowversion; updating the total on Order does."
   },
   {
    "id": "arc-ddd",

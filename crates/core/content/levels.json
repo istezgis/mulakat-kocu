@@ -17,7 +17,10 @@
     "fe-unknown", "fe-angular",
     "sd-first", "sd-percentile", "sd-trace", "sd-cap",
     "ld-star", "ld-why-leave",
-    "rs-ownership", "rs-result", "rs-match", "rs-borrow"
+    "rs-ownership", "rs-result", "rs-match", "rs-borrow",
+    "rs-borrow-retain",
+    "py-count-lines",
+    "py-pydantic-amount"
   ],
   "medium": [
     "cs-async-block", "cs-struct",
@@ -37,7 +40,21 @@
     "fe-stale", "fe-effect", "fe-key",
     "sd-ratelimit",
     "ld-estimate", "ld-review", "ld-conflict", "ld-recall-failure",
-    "rs-flow", "rs-recall-why"
+    "rs-flow", "rs-recall-why",
+    "ag-fixed-steps",
+    "ag-mcp-refund",
+    "ag-mcp-scale",
+    "arc-refund-contract",
+    "arc-cqrs-first-step",
+    "arc-aggregate-limit",
+    "fin-valor-holiday",
+    "fin-branch-history",
+    "k8s-oom-native",
+    "no-elastic-brand",
+    "pay-late-cancel",
+    "pay-capture-final",
+    "sd-cap-wallet",
+    "sec-hash-upgrade"
   ],
   "hard": [
     "cs-recall-async",
@@ -53,6 +70,8 @@
     "sec-recall-breach",
     "llm-injection", "llm-recall-cost",
     "fe-recall-slow",
-    "sd-recall-notify"
+    "sd-recall-notify",
+    "cs-recall-starvation",
+    "pay-recall-recon-gap"
   ]
 }

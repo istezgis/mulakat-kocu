@@ -125,7 +125,7 @@ fn midnight_does_not_bring_back_a_question_solved_minutes_ago() {
 #[test]
 fn late_reviews_wait_in_line_and_none_is_lost() {
     let mut coach = coach();
-    let all: Vec<String> = coach.bank().questions.iter().map(|q| q.id.clone()).take(40).collect();
+    let all: Vec<String> = coach.bank().askable().map(|q| q.id.clone()).take(40).collect();
     for id in &all {
         give(&mut coach, id, false, false, NOW);
     }
@@ -211,7 +211,7 @@ fn new_questions_are_written_when_few_are_left_and_never_more_than_twice_a_day()
     };
     coach.add_job(&job(&["payments", "sql"])).unwrap();
     coach.add_job(&Job { role: "Lead".into(), ..job(&["payments"]) }).unwrap();
-    for id in ["rs-ownership", "rs-result", "rs-match", "rs-borrow"] {
+    for id in ["rs-ownership", "rs-result", "rs-match", "rs-borrow-retain"] {
         give(&mut coach, id, false, true, NOW);
     }
     // Rust hem zayıf hem en çok çalışılan; ödemeler en çok istenen. Kimsenin istemediği konu yok.

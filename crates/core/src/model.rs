@@ -39,6 +39,10 @@ pub struct Question {
     /// `None`: kavram etiketi eklenmeden önce yazılmış mentor sorusu; tek başına bir kavram sayılır.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub concept: Option<String>,
+    /// Emekliye ayrılmış hazır soruda, yerine geçen sorunun kimliği (`content/retired.json`).
+    /// Emekli soru yeni turlarda sorulmaz; geçmiş yanıtlar okunabilsin diye bankada kalır.
+    #[serde(skip)]
+    pub successor: Option<String>,
     /// Yalnızca yapay zekâ mentorun ürettiği sorularda doludur.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,

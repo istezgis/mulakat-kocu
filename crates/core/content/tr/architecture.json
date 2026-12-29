@@ -29,6 +29,29 @@
    "mentor": "Kendi Sanal POS entegrasyonlarını bu soruya bağla. Bir de denge kur: iki sabit seçenek için switch daha okunaklıdır, kalıp değişim beklentisi varsa kazandırır. YAGNI ilanlarda açıkça geçiyor."
   },
   {
+   "id": "arc-refund-contract",
+   "topic": "architecture",
+   "kind": "choice",
+   "q": "IPaymentProvider içinde Charge ve Refund var. Yeni banka iade desteklemiyor, bu yüzden Refund metodu NotSupportedException fırlatıyor ve gece çalışan toplu iade o bankada duruyor. Gelecek ay iadesiz iki banka daha geliyor. Ne yaparsın?",
+   "answer": "Refund'ı IRefundable'a ayırır, toplu iadeye onu uygulayanı alırım",
+   "wrong": [
+    {
+     "t": "Toplu iadede NotSupportedException'ı yakalar, kaydedip sıradakine geçerim",
+     "why": "İş durmaz ama iade sessizce yapılmamış kalır. Refund çağıran her yer aynı yakalamayı yazmak zorundadır."
+    },
+    {
+     "t": "Yeni bankanın Refund metodunu boş bırakır, başarılı döndürürüm",
+     "why": "Sistem iadeyi yapıldı sayar, müşterinin parası gelmez. Hatadan daha kötü bir sessizlik olur."
+    },
+    {
+     "t": "Toplu iadeye bankanın adını denetleyen bir koşul eklerim",
+     "why": "Gelecek ay iki koşul daha gerekir. İadenin olup olmadığını bankanın tipi söylemeli, çağıran değil."
+    }
+   ],
+   "explain": "Refund sözü veren bir tipin yerine o sözü tutmayan biri geçiyor; bu Liskov Substitution ihlalidir. Yeteneği ayrı bir interface yapınca iade edemeyen bankayı toplu iadeye vermek derlenmez.",
+   "mentor": "Ayrılan bankaların iadesini de unutma: onlar elle işlem kuyruğuna düşmeli ve finans bunu görmeli. Tasarımı düzeltip işi ortada bırakmak yarım cevaptır."
+  },
+  {
    "id": "arc-lsp",
    "topic": "architecture",
    "kind": "choice",
@@ -52,6 +75,29 @@
    "mentor": "Çözüm çoğu zaman interface'i bölmektir: iade yapabilenler ayrıca IRefundable uygular. Gördüğün gibi LSP ihlali çoğu zaman Interface Segregation ile düzelir."
   },
   {
+   "id": "arc-cqrs-first-step",
+   "topic": "architecture",
+   "kind": "choice",
+   "q": "Sipariş listesi 12 tabloyu birleştiriyor ve 4 saniyede açılıyor; sorgu ve indeksler zaten iyileştirildi. Yazma tarafındaki kurallar karmaşık ama sağlam. Müşteri siparişini kaydeder kaydetmez listede görmeli. Ekip Kafka ile beslenen ikinci bir veritabanı öneriyor. İlk adımın ne olur?",
+   "answer": "Aynı veritabanında, siparişle birlikte yazılan bir liste tablosu açarım",
+   "wrong": [
+    {
+     "t": "İkinci veritabanını kurar, siparişleri Kafka olaylarıyla oraya taşırım",
+     "why": "Okuma tarafı biraz geriden gelir, müşteri yeni siparişini hemen göremeyebilir. İşletilecek iki sistem de eklenir."
+    },
+    {
+     "t": "Order sınıfına listenin istediği bütün alanları eklerim",
+     "why": "Yazma kurallarını taşıyan sınıf ekran için şişer. 12 tablonun birleşmesi de yerinde kalır."
+    },
+    {
+     "t": "Yazma kurallarını trigger'lara taşır, Order'ı sadeleştiririm",
+     "why": "Yavaş olan okuma tarafı. Sağlam çalışan kuralları test etmesi zor bir yere taşımış olursun."
+    }
+   ],
+   "explain": "CQRS okuma ve yazma modellerini ayırmaktır, ayrı veritabanı şart değildir. Okuma modeli olan liste tablosu siparişle aynı transaction içinde yazılır; liste tek tabloyu okur ve yeni sipariş hemen görünür.",
+   "mentor": "Önce sorgu planına bakıldığını sorman beklenir; mimari ondan sonra değişir. İkinci depoyu hangi sayıyı görünce açacağını da ekle; böylece \"hayır\" değil \"henüz değil\" demiş olursun."
+  },
+  {
    "id": "arc-cqrs",
    "topic": "architecture",
    "kind": "choice",
@@ -73,6 +119,29 @@
    ],
    "explain": "Yazma tarafı iş kurallarını korur, okuma tarafı ekranın istediği şekli hızlıca verir. İkisini tek modele sığdırmak ikisini de zorlaştırır.",
    "mentor": "Kıdemli cevap ne zaman kullanmayacağını da içerir: basit CRUD ekranında CQRS yalnızca dosya sayısını artırır."
+  },
+  {
+   "id": "arc-aggregate-limit",
+   "topic": "architecture",
+   "kind": "choice",
+   "q": "Bir siparişin toplamı 50.000 TL'yi geçemez. İki ayrı uç nokta satırları doğrudan OrderLines tablosuna ekliyor ve üretimde limiti aşan siparişler çıktı. Bazıları aynı saniyede gelen iki istekten oluşmuş. Kalıcı çözümün ne olur?",
+   "answer": "Satırı Order üzerinden ekler, her eklemede sürümünü artırıp denetlerim",
+   "wrong": [
+    {
+     "t": "İki uç noktaya da satır eklemeden önce aynı toplam kontrolünü yazarım",
+     "why": "Aynı anda gelen iki istek de eski toplamı okur ve geçer. Üçüncü uç nokta kontrolü unutabilir."
+    },
+    {
+     "t": "OrderLine sınıfına kendi tutarını denetleyen bir kural eklerim",
+     "why": "Satır ötekileri bilmez, toplamı denetleyemez. Kural siparişin bütününe aittir."
+    },
+    {
+     "t": "Gece çalışan bir işle limiti aşan siparişleri bulup düzeltirim",
+     "why": "Sipariş o saate kadar onaylanmış ve ödenmiş olabilir. Kural sonradan değil, yazarken korunur."
+    }
+   ],
+   "explain": "Order burada aggregate root'tur: satırların toplam kuralı tek kapıdan geçer. Sürüm denetimi (optimistic concurrency) ise aynı anda gelen ikinci yazmayı reddeder, o istek güncel toplamla yeniden denenir.",
+   "mentor": "Mülakatçının asıl beklediği ikinci yarıdır. Tek kapı kuralı unutturmaz ama yarışı çözmez; EF Core'da yalnızca satır eklemek Order'ın rowversion'ını değiştirmez; Order'daki toplamı da güncellersen değişir."
   },
   {
    "id": "arc-ddd",

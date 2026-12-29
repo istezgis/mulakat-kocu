@@ -74,6 +74,29 @@
    "mentor": "Kısa kural: \"Birlikte erişilen, birlikte saklanır.\" Sipariş satırında ürünün o anki fiyatını kopyalamak da hata değil, bilinçli tasarımdır: fiyat sonra değişse de fatura değişmemeli."
   },
   {
+   "id": "no-elastic-brand",
+   "topic": "nosql",
+   "kind": "choice",
+   "q": "Elasticsearch'te marka alanı text tipinde. Arama kutusunda \"philips\" yazınca doğru ürünler geliyor. Ama match ile çalışan marka filtresinde \"Philips Hue\" seçilince \"Philips\" ve \"Philips Hue Outdoor\" markaları da listeleniyor. Arama bozulmadan filtreyi nasıl düzeltirsin?",
+   "answer": "Alana keyword alt alanı ekler, filtreyi onun üzerinden yaparım",
+   "wrong": [
+    {
+     "t": "Alanı keyword tipine çevirir, ikisini de aynı alanda yaparım",
+     "why": "Filtre düzelir ama arama bozulur: \"philips\" yazan \"Philips Hue\" ürününü bulamaz."
+    },
+    {
+     "t": "Filtrede match yerine match_phrase sorgusunu kullanırım",
+     "why": "Sözcükler yan yana aranır, ama \"Philips Hue Outdoor\" markası da eşleşir. Filtre tam eşitlik ister."
+    },
+    {
+     "t": "Alanda fielddata ayarını açar, filtreyi text üzerinden sürdürürüm",
+     "why": "fielddata parçalanmış sözcükleri belleğe yükler. Tam değer yine elde olmaz."
+    }
+   ],
+   "explain": "text alanı sözcüklere ayrılır ve aramaya yarar. keyword değeri bütün olarak saklar; filtreleme, sıralama ve gruplama içindir. Aynı alan multi-fields ile iki biçimde birden tutulabilir.",
+   "mentor": "Canlıda unutulan adım: alt alan yalnızca sonradan yazılan belgelerde dolar. Eski belgeler için _update_by_query ya da yeniden indeksleme gerektiğini söylersen bunu gerçekten yapmış gibi konuşursun."
+  },
+  {
    "id": "no-elastic",
    "topic": "nosql",
    "kind": "choice",

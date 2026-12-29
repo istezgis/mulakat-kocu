@@ -5,6 +5,29 @@
  },
  "questions": [
   {
+   "id": "ag-fixed-steps",
+   "topic": "agents",
+   "kind": "choice",
+   "q": "Every invoice goes through the same four steps: read, match to the order, book, notify. The team built it as an agent, and the model sometimes skips the matching. The auditor wants to see the same path for every invoice. What do you change?",
+   "answer": "Fix the steps in code and use the model only to read the invoice",
+   "wrong": [
+    {
+     "t": "State in the system prompt that matching must never be skipped",
+     "why": "A prompt makes skipping rarer but guarantees nothing. The model still picks the path."
+    },
+    {
+     "t": "Move to a stronger model and also set the temperature to zero",
+     "why": "Errors may drop, but which step runs is still the model's decision. You can't promise the auditor anything."
+    },
+    {
+     "t": "Add a second agent that checks the path after every invoice",
+     "why": "The checker is a model too and can be wrong. Cost doubles and the guarantee still isn't there."
+    }
+   ],
+   "explain": "When the steps are known in advance, it is a workflow: code draws the path and the model helps inside one step. An agent is for work where the next step depends on what came back.",
+   "mentor": "The senior answer isn't defending agents but showing where they aren't needed: \"If the path is known I keep it in code; it's cheap, fast and testable. The model only gets the ambiguous part.\""
+  },
+  {
    "id": "ag-loop",
    "topic": "agents",
    "kind": "choice",
@@ -28,6 +51,29 @@
    "mentor": "The senior answer: \"If the steps are known I build a workflow, not an agent; it is cheaper, faster and testable.\" Arguing against agents everywhere makes you stand out in these interviews."
   },
   {
+   "id": "ag-mcp-refund",
+   "topic": "agents",
+   "kind": "choice",
+   "q": "You are writing an MCP server for an accounting assistant. It must be able to read the refund policy and start refunds, but no refund may go out without human approval. Different clients will connect to the server. How do you set it up?",
+   "answer": "Policy as a resource, refund as a tool; the server looks up the approval record",
+   "wrong": [
+    {
+     "t": "Both as tools; the refund description says to get approval first",
+     "why": "A description is advice to the model. If the model skips it, the server still pays the refund."
+    },
+    {
+     "t": "Policy as a resource, refund as a tool; asking for approval is left to the client",
+     "why": "Clients are advised to ask, not forced to. With different clients connecting, the server has to give the guarantee."
+    },
+    {
+     "t": "Policy as a resource, refund as a prompt; money moves when the user picks it",
+     "why": "A prompt is only a ready-made message template and does no work. A tool still has to be called for the refund."
+    }
+   ],
+   "explain": "A resource is data to read; a tool is work that may have side effects. MCP advises clients to ask for confirmation on sensitive operations, but it requires access control from the server.",
+   "mentor": "Say how the approval travels too: a person approves in the accounting screen and the server looks up that record. If you read \"approved\" from an argument the model sent, you have protected nothing."
+  },
+  {
    "id": "ag-mcp-prim",
    "topic": "agents",
    "kind": "choice",
@@ -49,6 +95,29 @@
    ],
    "explain": "MCP offers three primitives. The model controls tools, the application controls resources, the user controls prompts. Know who triggers it and you know which to choose.",
    "mentor": "This project has a working example in crates/mcp. Remember that the model reads the tool description: a good description matters more than a good method name."
+  },
+  {
+   "id": "ag-mcp-scale",
+   "topic": "agents",
+   "kind": "choice",
+   "q": "Your MCP server keeps the shopping cart in memory, tied to the session. Load is growing, so you will run three copies behind a round-robin load balancer. You are also moving to the 2026-07-28 version of MCP. How do you carry the cart?",
+   "answer": "Keep the cart in a shared store and take its id as a tool argument",
+   "wrong": [
+    {
+     "t": "Route to the same copy based on the Mcp-Session-Id header",
+     "why": "This version removed protocol sessions and that header. No session id arrives to route by."
+    },
+    {
+     "t": "Hand the cart to the client in the initialize response and keep it there",
+     "why": "This version has no initialize handshake. Every request stands on its own."
+    },
+    {
+     "t": "Keep the cart in each copy's memory and broadcast changes to the others",
+     "why": "Two requests in a row land on different copies. If the broadcast is late, the customer sees an incomplete cart."
+    }
+   ],
+   "explain": "Requests are stateless in this version. If state is needed across calls, the server mints a handle, and later calls bring it back as an ordinary tool argument.",
+   "mentor": "Add the security part yourself: the id must be unguessable, and on every call the server must check that the cart belongs to that user. Knowing the id is not permission."
   },
   {
    "id": "ag-mcp-stateless",

@@ -28,6 +28,29 @@
    "mentor": "A way to remember: liveness is the pulse, readiness is \"are you available?\" In ASP.NET Core expose /health/live and /health/ready, and put dependencies only in the second."
   },
   {
+   "id": "k8s-oom-native",
+   "topic": "kubernetes",
+   "kind": "choice",
+   "q": "The pod of a .NET service that produces PDFs is OOMKilled every few hours. The memory limit is 512 MB. The GC heap stays flat at 200 MB, but the pod's memory grows a little after each PDF. What do you look at first?",
+   "answer": "Memory the PDF library keeps outside the GC heap",
+   "wrong": [
+    {
+     "t": "The effect of lowering the hard limit of the GC heap",
+     "why": "The heap is already flat. What grows is outside it, and this setting doesn't touch that."
+    },
+    {
+     "t": "Whether the CPU limit is slowing down garbage collection",
+     "why": "If the GC fell behind, the heap would grow. The heap is flat, so collection keeps up."
+    },
+    {
+     "t": "Whether the node's disk is filling up with PDF files",
+     "why": "Under disk pressure the pod is Evicted. OOMKilled says the memory limit was exceeded."
+    }
+   ],
+   "explain": "Process memory is larger than the GC heap: what native libraries allocate doesn't show in the heap. When the heap is flat and the total grows, the cause is usually native objects that are never disposed.",
+   "mentor": "Raising the limit buys time, it isn't the root cause; say it that way. For evidence, watch heap and working set side by side in dotnet-counters, then run a single PDF job in a loop and measure the growth."
+  },
+  {
    "id": "k8s-requests",
    "topic": "kubernetes",
    "kind": "choice",

@@ -239,6 +239,7 @@ fn finish(
         mentor: draft.mentor,
         level,
         concept: label(&draft.concept),
+        successor: None,
         origin: Some(Origin {
             author: model.name().to_string(),
             lang,

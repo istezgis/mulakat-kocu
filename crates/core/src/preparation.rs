@@ -229,6 +229,7 @@ impl Coach {
             mentor: filled(&review.missing),
             level: None,
             concept: planned.concept.clone(),
+            successor: None,
             // Arayüzün dili: İngilizce provanın sorusu Türkçe arayüzde de gelsin.
             origin: Some(Origin {
                 author: rehearsal.author.clone(),

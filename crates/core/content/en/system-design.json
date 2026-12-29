@@ -89,6 +89,29 @@
    "mentor": "Separate the three by question: metrics tell you if there is a problem, traces where, logs why. In .NET, OpenTelemetry collects all three with one standard."
   },
   {
+   "id": "sd-cap-wallet",
+   "topic": "system-design",
+   "kind": "choice",
+   "q": "A wallet app runs in two regions and the network between them has failed. The same balance must not be spent in both, but the app must not shut down completely either. The campaign list lives in the same app. What do you do while the split lasts?",
+   "answer": "Allow spending only in the wallet's home region and show the list in both",
+   "wrong": [
+    {
+     "t": "Accept spending in both regions and correct the excess when the network returns",
+     "why": "The same balance can be spent twice. Asking for spent money back is not a correction."
+    },
+    {
+     "t": "Reject every request in both regions until the network is back",
+     "why": "The balance is safe but the app is down. A slightly old campaign list would have hurt no one."
+    },
+    {
+     "t": "Take a shared lock covering both regions before each payment",
+     "why": "The regions can't talk, so the lock can't be taken. With a lease, both sides may believe they own it."
+    }
+   ],
+   "explain": "When the network splits you choose between consistency and availability, but per operation, not for the whole system. A balance needs consistency; a campaign list is fine with older data.",
+   "mentor": "Each wallet's home region must be settled before the split. If each side assumes the other is dead and promotes itself, the problem returns (split brain); an arbiter in a third place prevents it."
+  },
+  {
    "id": "sd-cap",
    "topic": "system-design",
    "kind": "choice",

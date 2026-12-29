@@ -52,6 +52,30 @@
    "mentor": "Current knowledge earns points: GIL-free (free-threaded) CPython arrived as experimental in 3.13 and is officially supported in 3.14, but isn't the default."
   },
   {
+   "id": "py-count-lines",
+   "topic": "python",
+   "kind": "choice",
+   "q": "This code counts the error lines in a 12 GB log file. On days with many errors it runs out of memory in a 512 MB container. The count must stay the same. What do you write instead of the last two lines?",
+   "code": "with open(\"app.log\") as f:\n    errors = [line for line in f if \"ERROR\" in line]\n    print(len(errors))",
+   "answer": "print(sum(1 for line in f if \"ERROR\" in line))",
+   "wrong": [
+    {
+     "t": "print(len(list(line for line in f if \"ERROR\" in line)))",
+     "why": "list() still collects every line in memory. The benefit of the generator is lost."
+    },
+    {
+     "t": "print(f.read().count(\"ERROR\"))",
+     "why": "It reads 12 GB into memory at once. It also counts a word that appears twice in a line as two."
+    },
+    {
+     "t": "print(len({line for line in f if \"ERROR\" in line}))",
+     "why": "A set keeps the lines in memory too. It also merges identical lines, so the count changes."
+    }
+   ],
+   "explain": "Square brackets build the list right away. The generator in round brackets yields lines one by one; sum counts each and lets it go, so only one line is in memory at a time.",
+   "mentor": "In C# terms, building the list is ToList().Count and the generator is like File.ReadLines(path).Count(...). If you know ReadAllLines versus ReadLines, you know this; build that bridge in the interview."
+  },
+  {
    "id": "py-comp",
    "topic": "python",
    "kind": "choice",
@@ -74,6 +98,30 @@
    ],
    "explain": "This is a list comprehension. The front is Select and the if part is Where. The type of bracket decides the type of the result.",
    "mentor": "A map to memorize: LINQ → comprehension, yield return → generator, using → with, IEnumerable → iterable. These four let you read half of all Python code."
+  },
+  {
+   "id": "py-pydantic-amount",
+   "topic": "python",
+   "kind": "choice",
+   "q": "A client sent -50 in the amount field and the payment was processed like a refund. Finance also finds small rounding differences in totals; the rest of the service uses Decimal. You want to stop both at the door (Pydantic v2). How do you write the amount line?",
+   "code": "class Payment(BaseModel):\n    order_id: int\n    amount: float",
+   "answer": "amount: Decimal = Field(gt=0, decimal_places=2)",
+   "wrong": [
+    {
+     "t": "amount: float = Field(gt=0, allow_inf_nan=False)",
+     "why": "The negative amount is stopped, but float rounds in base two. The rounding differences continue."
+    },
+    {
+     "t": "amount: Annotated[Decimal, \"gt=0\", \"2 decimals\"]",
+     "why": "Plain text is only a note; Pydantic doesn't treat it as a rule. -50 still gets through."
+    },
+    {
+     "t": "amount: Decimal = Decimal(\"0.00\")",
+     "why": "This is only a default value. It writes 0 when the field is missing and accepts -50 when it is sent."
+    }
+   ],
+   "explain": "Pydantic applies the type and the rules in Field when the request arrives; if they don't fit, FastAPI returns 422 and your code never runs. Decimal works in base ten, so the amounts don't drift.",
+   "mentor": "Also say you would ask for the amount as text (\"19.90\") in JSON; if it comes as a number, the client may already have turned it into a float. The ASP.NET Core counterpart is decimal with [Range] validation."
   },
   {
    "id": "py-pydantic",

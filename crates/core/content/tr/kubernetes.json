@@ -28,6 +28,29 @@
    "mentor": "Akılda tutma yolu: liveness = nabız, readiness = \"müsait misin?\". ASP.NET Core'da /health/live ve /health/ready diye iki endpoint açıp yalnızca ikincisine bağımlılık koyarsın."
   },
   {
+   "id": "k8s-oom-native",
+   "topic": "kubernetes",
+   "kind": "choice",
+   "q": "PDF üreten .NET servisinin pod'u birkaç saatte bir OOMKilled oluyor. Bellek limiti 512 MB. GC heap 200 MB'ta sabit duruyor, ama pod'un belleği her PDF'ten sonra biraz artıyor. Önce neye bakarsın?",
+   "answer": "PDF kitaplığının heap dışında ayırıp bırakmadığı belleğe bakarım",
+   "wrong": [
+    {
+     "t": "GC heap'ine daha düşük bir üst sınır koymanın etkisine bakarım",
+     "why": "Heap zaten sabit. Büyüyen kısım heap'in dışında, bu ayar ona dokunmaz."
+    },
+    {
+     "t": "CPU limitinin GC'yi yavaşlatıp yavaşlatmadığına bakarım",
+     "why": "GC geri kalsaydı heap büyürdü. Heap sabit olduğuna göre toplama yetişiyor."
+    },
+    {
+     "t": "Node'daki diskin PDF dosyalarıyla dolup dolmadığına bakarım",
+     "why": "Disk baskısında pod Evicted olur. OOMKilled bellek sınırının aşıldığını söyler."
+    }
+   ],
+   "explain": "Süreç belleği GC heap'inden büyüktür: yerel (native) kitaplıkların ayırdığı bellek heap'te görünmez. Heap sabitken toplam artıyorsa sebep çoğu zaman Dispose edilmeyen yerel nesnelerdir.",
+   "mentor": "Limiti yükseltmek kök neden değil, zaman kazanma adımıdır; öyle söyle. Kanıt için dotnet-counters'ta heap ile working set'i yan yana izle, sonra tek bir PDF işini döngüde çalıştırıp artışı ölç."
+  },
+  {
    "id": "k8s-requests",
    "topic": "kubernetes",
    "kind": "choice",

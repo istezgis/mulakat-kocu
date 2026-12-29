@@ -76,6 +76,30 @@
    "mentor": "Trying it takes two minutes: add Skipped to Outcome in model.rs and run cargo check. Read the messages and you will see what a good teacher the Rust compiler is."
   },
   {
+   "id": "rs-borrow-retain",
+   "topic": "rust",
+   "kind": "choice",
+   "q": "You want to remove closed jobs from the list, but the compiler rejects this code. The list has 100 thousand jobs, so you don't want to copy it. How do you write it?",
+   "code": "for job in &jobs {\n    if job.closed {\n        jobs.retain(|other| other.id != job.id);\n    }\n}",
+   "answer": "Remove them in one pass with jobs.retain(|job| !job.closed)",
+   "wrong": [
+    {
+     "t": "Loop over jobs.clone() and remove from the original list",
+     "why": "It compiles but copies 100 thousand jobs. Every removal scans the whole list, so it is very slow too."
+    },
+    {
+     "t": "Change the loop to for job in &mut jobs",
+     "why": "The loop still holds a borrow of the list, this time a mutable one. The retain call still doesn't compile."
+    },
+    {
+     "t": "Put jobs in a RefCell and call borrow_mut inside the loop",
+     "why": "It compiles, but panics at run time because it asks for write access while the loop is reading."
+    }
+   ],
+   "explain": "The loop borrows the list for reading; retain needs write access. Rust doesn't allow both at once. Give the condition to retain and the list is walked once with a single write borrow.",
+   "mentor": "In C# the same mistake shows up at run time as InvalidOperationException; the counterpart there is List.RemoveAll. When the compiler says no, there is often a better way to write it."
+  },
+  {
    "id": "rs-borrow",
    "topic": "rust",
    "kind": "choice",

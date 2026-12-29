@@ -46,6 +46,9 @@ const FILES: &[(&str, &str)] = topic_files![
 /// Kavram → onu ölçen hazır sorular. İki dil aynı dosyayı kullanır.
 const CONCEPTS: &str = include_str!("../content/concepts.json");
 
+/// Emekliye ayrılan soru → yerine geçen soru. İkisi aynı kavramı ölçer.
+const RETIRED: &str = include_str!("../content/retired.json");
+
 /// Konu başına elle seçilmiş ve YouTube'dan doğrulanmış videolar.
 const VIDEOS: &str = include_str!("../content/videos.json");
 
@@ -68,6 +71,7 @@ impl Bank {
         let mut bank = Bank { videos: serde_json::from_str(VIDEOS)?, ..Bank::default() };
         let levels = level::built_in()?;
         let concepts = concepts()?;
+        let mut retired: HashMap<String, String> = serde_json::from_str(RETIRED)?;
         for (tr, en) in FILES {
             let text = match lang {
                 Lang::Tr => tr,
@@ -78,6 +82,7 @@ impl Bank {
             for mut question in file.questions {
                 question.level = levels.get(&question.id).copied();
                 question.concept = concepts.get(&question.id).cloned();
+                question.successor = retired.remove(&question.id);
                 bank.add(question)?;
             }
         }
@@ -100,6 +105,17 @@ impl Bank {
     /// `&str` ödünç alınmış metindir (kopya yok), `Option<&Question>` ise "belki bulunur" demektir.
     pub fn question(&self, id: &str) -> Option<&Question> {
         self.questions.iter().find(|question| question.id == id)
+    }
+
+    /// Yeni turlarda sorulabilecekler: emekliye ayrılanlar dışındaki bütün sorular.
+    pub fn askable(&self) -> impl Iterator<Item = &Question> {
+        self.questions.iter().filter(|question| question.successor.is_none())
+    }
+
+    /// Kimliğin bugünkü sorusu: emekliye ayrıldıysa yerine geçen, değilse kendisi.
+    pub fn current(&self, id: &str) -> Option<&Question> {
+        let question = self.question(id)?;
+        question.successor.as_deref().map_or(Some(question), |next| self.question(next))
     }
 
     pub fn topic_name<'a>(&'a self, id: &'a str) -> &'a str {

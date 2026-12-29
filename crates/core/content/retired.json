@@ -1,0 +1,21 @@
+{
+  "ag-loop": "ag-fixed-steps",
+  "ag-mcp-prim": "ag-mcp-refund",
+  "ag-mcp-stateless": "ag-mcp-scale",
+  "arc-lsp": "arc-refund-contract",
+  "arc-cqrs": "arc-cqrs-first-step",
+  "arc-ddd": "arc-aggregate-limit",
+  "cs-recall-async": "cs-recall-starvation",
+  "fin-valor": "fin-valor-holiday",
+  "fin-star": "fin-branch-history",
+  "k8s-requests": "k8s-oom-native",
+  "no-elastic": "no-elastic-brand",
+  "pay-void-refund": "pay-late-cancel",
+  "pay-recall-recon": "pay-recall-recon-gap",
+  "pay-auth-capture": "pay-capture-final",
+  "rs-borrow": "rs-borrow-retain",
+  "sd-cap": "sd-cap-wallet",
+  "sec-password": "sec-hash-upgrade",
+  "py-comp": "py-count-lines",
+  "py-pydantic": "py-pydantic-amount"
+}

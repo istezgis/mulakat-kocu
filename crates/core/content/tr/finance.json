@@ -52,6 +52,29 @@
    "mentor": "Tasarım sorusuna taşı: bakiyeyi tek sütunda güncellemek yerine değişmez hareketler yazıp bakiyeyi onlardan türet. Hız için bakiye önbelleği tutulur ama gerçek kaynak hareketlerdir."
   },
   {
+   "id": "fin-valor-holiday",
+   "topic": "finance",
+   "kind": "choice",
+   "q": "Hazine yazılımında valörü T+2 olan bir EUR/USD işlemi çarşamba günü yapıldı ve aynı gün girildi. Kod valörü AddDays(2) ile cuma yazdı, ama o cuma euro ödeme sistemi tatil. Gün sonu mutabakatı tutmuyor. Kalıcı düzeltmen ne olur?",
+   "answer": "Valörü iki para biriminin tatil takvimine bakarak iş günüyle hesaplarım",
+   "wrong": [
+    {
+     "t": "Hafta sonlarını atlayan bir iş günü sayacı yazar, valörü onunla bulurum",
+     "why": "Bu tatil cumaya denk geliyor, hafta sonu değil. Sayaç yine cumayı verir."
+    },
+    {
+     "t": "Valörü işlemi giren şubenin ülkesindeki resmî tatillere göre hesaplarım",
+     "why": "Para euro ve dolar ödeme sistemlerinde el değiştirir. Şubenin tatili bu ikisini anlatmaz."
+    },
+    {
+     "t": "Mutabakatta valör farkı için birkaç günlük tolerans tanırım",
+     "why": "Uyarı susar ama kayıt yanlış kalır. Faiz ve pozisyon yanlış güne göre hesaplanır."
+    }
+   ],
+   "explain": "Valör, paranın gerçekten el değiştirdiği gündür ve iki tarafın da açık olması gerekir. Bu işlemde valör, iki para birimi için de iş günü olan ilk uygun güne kayar.",
+   "mentor": "Bir adım ötesi: takvim koda gömülmez, güncellenen veriden okunur; euroda bakılan bir ülkenin değil T2 sisteminin takvimidir. T+2 de her çift için geçerli değildir; USD/CAD genelde T+1'dir. Gün sayısını çiftin tanımından okuyacağını söyle."
+  },
+  {
    "id": "fin-valor",
    "topic": "finance",
    "kind": "choice",
@@ -73,6 +96,29 @@
    ],
    "explain": "Spot döviz işlemlerinin çoğunda valör T+2'dir. İşlem tarihi ile paranın el değiştirdiği valör tarihi ayrıdır, faiz ve pozisyon hesapları valöre göre yapılır.",
    "mentor": "Yazılım tarafındaki tuzak \"iş günü\"dür: iki para biriminin de tatil takvimi hesaba katılır. AddDays(2) yazan kod ilk bayramda yanlış sonuç verir. Bunu söylersen alanı bildiğin anlaşılır."
+  },
+  {
+   "id": "fin-branch-history",
+   "topic": "finance",
+   "kind": "choice",
+   "q": "Müşteri mart ayında A şubesinden B şubesine geçti. Yıldız şemadaki rapor artık ocak ve şubat cirosunu da B'de gösteriyor. Müdür geçmişin değişmesini istemiyor, müşteriler birkaç kez şube değiştirebiliyor. Müşteri boyutunda ne yaparsın?",
+   "answer": "Her geçişte yeni satır açar, geçerlilik tarihlerini tutarım",
+   "wrong": [
+    {
+     "t": "Şube alanını günceller, eski raporların PDF'ini saklarım",
+     "why": "PDF'ten yeni bir soru yanıtlanamaz. Veri ambarı geçmişi yine yanlış anlatır."
+    },
+    {
+     "t": "Tabloya \"önceki şube\" adında bir sütun daha eklerim",
+     "why": "Yalnızca bir önceki değeri tutar. Müşteri ikinci kez şube değiştirince ilk şube kaybolur."
+    },
+    {
+     "t": "Şubeyi müşteriden çıkarır, bütün satışları yeniden yüklerim",
+     "why": "Kaynakta yalnızca bugünkü şube varsa yeniden yüklemek de aynı yanlışı üretir."
+    }
+   ],
+   "explain": "Buna SCD Type 2 denir. Her satırın kendi anahtarı olur; ocak satışı A'lı satıra, nisan satışı B'li satıra bağlanır. Böylece rapor işlemin yapıldığı günü anlatır.",
+   "mentor": "Bozulmuş geçmişi nasıl onaracağını da sor: geçiş tarihi başka bir sistemde duruyor mu? Tasarımı düzeltmek bugünden sonrasını kurtarır. Ocak ve şubat satışlarını doğru satıra yeniden bağlamak için o tarihe ihtiyacın var."
   },
   {
    "id": "fin-star",

@@ -174,7 +174,8 @@ impl Store {
     /// Yanıtı ve yeni tekrar tarihini birlikte yazar. Transaction sayesinde ya ikisi de
     /// kaydolur ya hiçbiri.
     /// `exercise` doluysa yanıt o egzersizin sonucuna da yazılır.
-    pub fn record(&mut self, attempt: &Attempt, card: Card, exercise: Option<i64>) -> Result<()> {
+    /// `exercise`: egzersiz ve yanıtın onun listesinde doldurduğu yer.
+    pub fn record(&mut self, attempt: &Attempt, card: Card, exercise: Option<(i64, &str)>) -> Result<()> {
         let tx = self.db.transaction()?;
         tx.execute(
             "INSERT INTO attempts (question_id, topic, outcome, at) VALUES (?1, ?2, ?3, ?4)",
@@ -187,12 +188,12 @@ impl Store {
                  due = excluded.due, streak = excluded.streak",
             params![attempt.question_id, card.interval, card.ease, card.due, card.streak],
         )?;
-        if let Some(exercise) = exercise {
+        if let Some((exercise, place)) = exercise {
             // Aynı egzersiz yeniden çözülürse son sonuç geçerlidir.
             tx.execute(
                 "INSERT INTO exercise_answers (exercise, question_id, correct) VALUES (?1, ?2, ?3)
                  ON CONFLICT (exercise, question_id) DO UPDATE SET correct = excluded.correct",
-                params![exercise, attempt.question_id, attempt.outcome.is_correct()],
+                params![exercise, place, attempt.outcome.is_correct()],
             )?;
         }
         // commit çağrılmazsa transaction kendiliğinden geri alınır (C#'taki `using` + Rollback).
