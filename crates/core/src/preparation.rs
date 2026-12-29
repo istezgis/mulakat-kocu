@@ -17,6 +17,8 @@ pub struct CaseBrief {
     pub brief: Brief,
     pub role: String,
     pub requirements: Vec<Requirement>,
+    /// Şirketin ne yaptığı, ürünleri ve teknolojileri; araştırılmadıysa boş.
+    pub company: Vec<String>,
     pub level: Level,
 }
 
@@ -40,6 +42,12 @@ impl Coach {
         let company = self.store.company(&companies::key(&name))?;
         let stale = company.as_ref().is_some_and(|company| company.is_stale(now));
         Ok(CompanyView { skip: companies::skip(&name), company, stale })
+    }
+
+    /// Vakaya ve provaya verilecek kaynaklı cümleler.
+    fn company_context(&self, name: &str) -> Result<Vec<String>> {
+        let company = self.store.company(&companies::key(name))?;
+        Ok(company.map(|company| company.context()).unwrap_or_default())
     }
 
     /// Aramaya çıkacak tek bilgi: şirketin ve rolün adı.
@@ -94,6 +102,7 @@ impl Coach {
         Ok(CaseBrief {
             level: level.resolve(State::of(average)),
             requirements: self.store.requirements(job)?,
+            company: self.company_context(&saved.company)?,
             role: saved.role,
             brief,
         })

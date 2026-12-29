@@ -8,7 +8,9 @@ use std::io::{Cursor, Write};
 use coach_core::Coach;
 use coach_core::documents::{MAX_BYTES, Problem, text_of};
 use coach_core::error::Error;
-use coach_core::model::Job;
+use coach_core::level::LevelChoice;
+use coach_core::model::{Job, Need, Requirement};
+use coach_core::schedule::DAY;
 use coach_core::store::Store;
 use zip::write::{SimpleFileOptions, ZipWriter};
 
@@ -298,4 +300,61 @@ fn words_are_not_split_between_letters() {
     let text = text_of("liste.pdf", include_bytes!("fixtures/applications.pdf")).unwrap();
     assert!(text.contains("7. Fındıklı Enerji - Backend Developer"), "{text}");
     assert!(text.contains("Durum: Yanıt bekleniyor. Kaynak: şirketin kariyer sayfası."), "{text}");
+}
+
+#[test]
+fn questions_see_what_the_jobs_ask_for_and_the_sector_changes_daily() {
+    use coach_core::companies::{Company, Fact, Match};
+    use coach_core::model::Lang;
+    let mut coach = Coach::new(Store::in_memory().unwrap()).unwrap();
+    for number in 0..6 {
+        let company = format!("Örnek {number}");
+        let topics = vec!["sql".to_string()];
+        let id = coach
+            .add_job(&Job {
+                company: company.clone(),
+                role: "Dev".into(),
+                from_posting: true,
+                topics,
+                status: None,
+            })
+            .unwrap();
+        let need = |text: &str, topic: &str| Requirement {
+            id: 0,
+            text: text.into(),
+            need: Need::Must,
+            years: None,
+            quote: "q".into(),
+            topic: Some(topic.into()),
+            met: None,
+        };
+        coach
+            .save_requirements(id, &[need("Sorgu planı okuma", "sql"), need("Kafka", "microservices")])
+            .unwrap();
+        let fact = |text: String| Fact { text, url: "https://ornek.example/".into(), date: None };
+        coach
+            .save_company(&Company {
+                name: company,
+                at: 0,
+                author: "Claude".into(),
+                lang: Lang::Tr,
+                found: Match::Employer,
+                about: vec![fact(format!("{number}. sektör"))],
+                products: vec![fact("Ürün".into())],
+                technologies: vec![],
+                news: vec![fact("Haber".into())],
+                reasons: vec![],
+            })
+            .unwrap();
+    }
+    let mut brief = |now| coach.topic_brief(&["sql".into()], now).unwrap();
+    let (today, tomorrow) = (brief(0), brief(DAY));
+    assert_eq!(today.requirements, ["Sorgu planı okuma"], "yalnızca sorulan konunun şartı, bir kez");
+    assert_eq!(today.fields, ["5. sektör", "4. sektör", "3. sektör", "2. sektör"]);
+    assert_ne!(today.fields, tomorrow.fields);
+
+    // Vaka, işin kendi şirketini görür; haberler vakaya girmez.
+    let job = coach.overview(0).unwrap().jobs[0].id;
+    let case = coach.case_brief(job, LevelChoice::Auto, 0).unwrap();
+    assert_eq!(case.company, ["0. sektör", "Ürün"]);
 }

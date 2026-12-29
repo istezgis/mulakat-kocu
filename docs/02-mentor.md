@@ -175,6 +175,8 @@ Mülakatta "LLM uygulamasını nasıl güvenli yaparsınız?" sorusunun somut ce
 3. **Kaynak var mı?** `open_all` sayfaları aynı anda açar. Açılmayan ya da şirketin adını taşımayan sayfanın bilgisi atılır. Otomatik isteği geri çeviren bir site doğru olsa bile elenir; eksik bilgi yanlış bilgiden iyidir.
 4. **Güncel mi?** Tarihi okunamayan ya da 12 aydan eski gelişme haber sayılmaz. 30 günden eski kayıt ekranda söylenir.
 
+**Eğitimde nasıl kullanılır?** `Coach::add_job_context` soru yazarken o konuyu isteyen ilanların şartlarını ve en çok dört işverenin ne iş yaptığını verir; hangi dördü olduğu her gün değişir. İstem, partide en çok bir sorunun bu sektörlerden birinde geçmesine izin verir ve şirketin kendisini sormayı yasaklar. Vaka yazarken yalnızca o işin şirketi verilir (`CaseBrief::company`), senaryo o sektörün gerçek sorununa benzer.
+
 Bu denetim cümlenin sayfada aynen geçtiğini kanıtlamaz; ekran bu yüzden önemli olanı kaynağından okumayı söyler.
 
 ## `connect.rs`: terminalsiz giriş

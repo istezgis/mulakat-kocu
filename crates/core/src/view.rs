@@ -245,6 +245,10 @@ pub struct Brief {
     pub roles: Vec<String>,
     /// Bu konuları isteyen işlere bağlanmış belgelerin baş kısımları.
     pub documents: Vec<BriefDocument>,
+    /// Bu konuları isteyen ilanlardaki şartlar.
+    pub requirements: Vec<String>,
+    /// Bu konuları isteyen işverenlerin işi, birer cümleyle. Soruya sektör verir, soru konusu olmaz.
+    pub fields: Vec<String>,
     pub topics: Vec<BriefTopic>,
 }
 

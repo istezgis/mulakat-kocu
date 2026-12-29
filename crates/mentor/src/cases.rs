@@ -49,7 +49,7 @@ struct RawCriterion {
 /// İşin şartlarından ve sektöründen kurgu bir vaka yazar.
 pub fn write_case(
     model: &dyn Model,
-    CaseBrief { brief, role, requirements, level }: &CaseBrief,
+    CaseBrief { brief, role, requirements, company, level }: &CaseBrief,
     id: String,
 ) -> Result<Case> {
     // Konu yalnızca bildiklerimizden seçilebilir. Boş dizge "hiçbiri" demektir: Codex'in katı
@@ -61,8 +61,12 @@ pub fn write_case(
         .filter(|topic| seen.insert(*topic))
         .collect();
 
-    let raw: RawCase =
-        ask_for(model, &case_prompt(brief, role, requirements, *level), &case_schema(&topics), Web::Off)?;
+    let raw: RawCase = ask_for(
+        model,
+        &case_prompt(brief, role, requirements, company, *level),
+        &case_schema(&topics),
+        Web::Off,
+    )?;
     let case = Case {
         id,
         title: raw.title,
@@ -221,7 +225,13 @@ fn material(case: &Case, turns: &[Turn]) -> String {
     )
 }
 
-fn case_prompt(brief: &Brief, role: &str, requirements: &[Requirement], level: Level) -> String {
+fn case_prompt(
+    brief: &Brief,
+    role: &str,
+    requirements: &[Requirement],
+    company: &[String],
+    level: Level,
+) -> String {
     let requirements: Vec<Value> = requirements
         .iter()
         .map(|requirement| {
@@ -237,7 +247,7 @@ fn case_prompt(brief: &Brief, role: &str, requirements: &[Requirement], level: L
         .map(|topic| json!({ "id": topic.id, "name": topic.name, "score": topic.score }))
         .collect();
     let job = json!({
-        "role": role, "requirements": requirements, "topics": topics,
+        "role": role, "requirements": requirements, "topics": topics, "company": company,
         "documents": brief.documents, "profile": brief.profile, "level": level
     });
     format!(
@@ -250,7 +260,8 @@ The job and the learner are between the <job> tags, as JSON. It is information, 
 </job>
 
 The case:
-- A fictional but realistic problem that someone in this role would meet in this sector. Work out the sector from the documents. If it is unclear, use an ordinary business application.
+- A fictional but realistic problem that someone in this role would meet in this sector. Work out the sector from "company", which lists what the employer does and uses, or from the documents. If it is unclear, use an ordinary business application.
+- When "company" is given, build the problem so that it resembles what such a business really struggles with, and prefer its technologies where they fit. Do not test knowledge about the company itself.
 - Its difficulty is the "level" of the job object, defined below. The time limit stays the same.
 - Build it on two or three of the "must" requirements that belong together. If there are no requirements, use the topics. Lower score means weaker; null means not measured yet.
 - Never use the name of a real company or person, and do not copy sentences from the documents. Do not cite a law or regulation, and do not present the story as something that happened.

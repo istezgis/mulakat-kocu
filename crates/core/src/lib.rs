@@ -78,6 +78,9 @@ const MAX_VARY: usize = 2;
 /// Mentora gönderilen belge metninin sınırları (karakter). İlanın istediği beceriler genelde baştadır.
 const DOCUMENT_CHARS: usize = 4_000;
 const ALL_DOCUMENTS_CHARS: usize = 12_000;
+/// Soru yazarken gösterilen ilan şartı ve sektör sayısı.
+const MAX_REQUIREMENTS: usize = 12;
+const MAX_FIELDS: usize = 4;
 /// Kullanıcının açtığı konuların kimliği bununla başlar; hazır konularla karışmaz.
 const OWN_TOPIC: &str = "own-";
 
@@ -700,7 +703,7 @@ impl Coach {
         brief.topics.retain(|topic| topics.contains(&topic.id));
         let ids: Vec<&str> = topics.iter().map(String::as_str).collect();
         let jobs = self.overview(now)?.jobs;
-        brief.documents = self.brief_documents(&ids, &jobs)?;
+        self.add_job_context(&mut brief, &ids, &jobs, now)?;
         Ok(brief)
     }
 
@@ -723,11 +726,20 @@ impl Coach {
             })
             .collect();
         let ids: Vec<&str> = overview.topics.iter().take(count).map(|topic| topic.id.as_str()).collect();
-        let documents = self.brief_documents(&ids, &overview.jobs)?;
-        let mut roles: Vec<String> = overview.jobs.into_iter().map(|job| job.job.role).collect();
+        let mut roles: Vec<String> = overview.jobs.iter().map(|job| job.job.role.clone()).collect();
         roles.sort();
         roles.dedup();
-        Ok(Brief { lang: self.lang, profile: self.settings()?.profile, roles, documents, topics })
+        let mut brief = Brief {
+            lang: self.lang,
+            profile: self.settings()?.profile,
+            roles,
+            documents: Vec::new(),
+            requirements: Vec::new(),
+            fields: Vec::new(),
+            topics,
+        };
+        self.add_job_context(&mut brief, &ids, &overview.jobs, now)?;
+        Ok(brief)
     }
 
     /// Egzersizin özeti: verilen konular, istenen seviye ve var olan sorular.
@@ -735,7 +747,7 @@ impl Coach {
         let mut brief = self.brief(0, now)?;
         let ids: Vec<&str> = topics.iter().map(|topic| topic.id.as_str()).collect();
         let jobs = self.overview(now)?.jobs;
-        brief.documents = self.brief_documents(&ids, &jobs)?;
+        self.add_job_context(&mut brief, &ids, &jobs, now)?;
         let record = self.record(Some(level), now)?;
         let Record { mastery, levels, .. } = &record;
         brief.topics = topics
@@ -776,6 +788,28 @@ impl Coach {
             .collect();
         found.sort_by_key(|(card, concept)| (card.streak, card.due, *concept));
         found.into_iter().take(MAX_VARY).map(|(_, concept)| concept.clone()).collect()
+    }
+
+    /// Konuları isteyen işlerin belgeleri, şartları ve işverenlerinin ne yaptığı.
+    fn add_job_context(&self, brief: &mut Brief, topics: &[&str], jobs: &[JobView], now: i64) -> Result<()> {
+        let wants = |topic: &String| topics.contains(&topic.as_str());
+        brief.documents = self.brief_documents(topics, jobs)?;
+        (brief.requirements, brief.fields) = (Vec::new(), Vec::new());
+        // Son eklenen iş önce: görüşmesi en yakın olan odur.
+        for job in jobs.iter().rev().filter(|job| job.job.topics.iter().any(wants)) {
+            let own = self.store.requirements(job.id)?.into_iter();
+            let own = own.filter(|requirement| requirement.topic.as_ref().is_some_and(wants));
+            merge(&mut brief.requirements, own.map(|requirement| requirement.text).collect());
+            let company = self.store.company(&companies::key(&job.job.company))?;
+            let about = company.and_then(|company| company.about.into_iter().next());
+            merge(&mut brief.fields, about.map(|fact| fact.text).into_iter().collect());
+        }
+        brief.requirements.truncate(MAX_REQUIREMENTS);
+        // Her gün başka işverenlerden başlanır; yoksa bütün sorular aynı iki sektörden gelirdi.
+        let turn = (now.div_euclid(DAY) as usize * MAX_FIELDS) % brief.fields.len().max(1);
+        brief.fields.rotate_left(turn);
+        brief.fields.truncate(MAX_FIELDS);
+        Ok(())
     }
 
     fn brief_documents(&self, topics: &[&str], jobs: &[JobView]) -> Result<Vec<BriefDocument>> {
