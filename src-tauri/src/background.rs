@@ -149,6 +149,9 @@ fn write_batch(state: &AppState, auto: bool, topics: &[String]) -> Result<usize,
     }
 }
 
+/// Bir seferde işlenecek en çok token. Bir konu yaklaşık 35 bin tutar; olağan parti iki konudur.
+const FILL_BUDGET: i64 = 140_000;
+
 /// Konuları tek tek yazdırır ki biri hata verirse ötekinin soruları kaybolmasın.
 ///
 /// Arka planda her konudan önce kalan hakka yeniden bakılır: kullanıcı bu arada mentoru kullanmış olabilir.
@@ -159,7 +162,7 @@ fn fill(
     auto: bool,
     added: &mut usize,
 ) -> Result<(), Failure> {
-    let mentor = state.mentor(preference, "questions")?;
+    let mentor = state.mentor(preference, "questions")?.with_budget(FILL_BUDGET);
     for (index, topic) in brief.topics.iter().enumerate() {
         // İlk konudan önce `refill_is_allowed` zaten baktı.
         if auto && index > 0 && !has_room(state, &mentor) {

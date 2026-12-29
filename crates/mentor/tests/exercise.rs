@@ -10,7 +10,7 @@ use coach_core::store::Store;
 use coach_core::view::{Brief, BriefDocument, BriefTopic, Known};
 use coach_mentor::links::Links;
 use coach_mentor::questions::{self, Phase, Wish, write_exercise};
-use coach_mentor::{Error, Model, Result, Web};
+use coach_mentor::{Error, Model, Result, Task, Web};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use serde_json::{Value, json};
@@ -38,7 +38,8 @@ impl Model for FakeModel {
         "Claude"
     }
 
-    fn complete(&self, prompt: &str, _: &Value, web: Web) -> Result<Value> {
+    fn complete(&self, prompt: &str, _: &Value, task: Task) -> Result<Value> {
+        let web = task.web();
         self.asked.borrow_mut().push((prompt.to_string(), web));
         let reply = self.replies.borrow_mut().pop_front().ok_or(Error::NoMentor)?;
         reply(prompt)
@@ -143,10 +144,12 @@ fn ten_questions_are_written_in_two_batches_that_know_each_other() {
     assert!(!model.prompt(0).contains("a2-bad"));
     // Elenen soru da ikinci partiye bildirilir.
     let second = model.prompt(2);
-    let known = |concept: &str, q: &str| format!(r#"{{"concept":"{concept}","q":"{q}"}}"#);
-    for question in [known("old-idea", "old"), known("idea-a1", "a1"), known("idea-a2-bad", "a2-bad")] {
-        assert!(second.contains(&question), "{second}");
+    for concept in ["old-idea", "idea-a1", "idea-a2-bad"] {
+        assert!(second.contains(&format!("\"{concept}\"")), "{second}");
     }
+    // Yazana yalnızca kavram adı gider; soru metnini kopya arayan denetçi görür.
+    assert!(!second.contains(r#""q":"a1""#));
+    assert!(model.prompt(3).contains(r#""a1""#) && model.prompt(3).contains(r#""old""#));
 }
 
 #[test]
@@ -155,7 +158,7 @@ fn five_questions_need_one_batch() {
     let (questions, _) = run(&model, "Kafka", 5);
     assert_eq!(questions.unwrap().len(), 4);
     assert_eq!(model.asked.borrow().len(), 2);
-    assert!(model.prompt(0).contains("Write 5 new") && model.prompt(0).contains(r#""level":"hard""#));
+    assert!(model.prompt(0).contains("Write 5 questions") && model.prompt(0).contains(r#""level":"hard""#));
 }
 
 #[test]

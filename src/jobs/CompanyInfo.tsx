@@ -1,10 +1,11 @@
 /** Şirket hakkında: her satırın kaynağı ve tarihi yanında durur, bulunamayan yazıyla söylenir. */
 import { api, type Company, type Fact, type Job } from "../api";
+import { cost } from "../cost";
 import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import { useLoad } from "../load";
 import { useMentor } from "../mentor/MentorContext";
-import { Busy, ExternalLink } from "../ui";
+import { Busy, Cost, ExternalLink } from "../ui";
 import type { CompanyFinder } from "./useCompanyFinder";
 
 const PARTS = ["about", "products", "technologies", "news", "reasons"] as const;
@@ -50,6 +51,7 @@ export function CompanyInfo({ job, finder }: { job: Job; finder: CompanyFinder }
           </button>
         </>
       )}
+      {!skip && connected && finder.finding !== job.id && <Cost tokens={cost.company()} />}
     </section>
   );
 }

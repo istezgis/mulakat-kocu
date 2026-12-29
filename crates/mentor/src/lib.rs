@@ -15,12 +15,15 @@ pub mod postings;
 pub mod questions;
 pub mod rehearsal;
 pub mod talk;
+pub mod task;
 mod trouble;
 
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use serde_json::Value;
+
+pub use task::Task;
 
 /// Uzun işi durdurma işareti. `Arc`: aynı değer iş parçacıkları arasında paylaşılır
 /// (C#'taki `CancellationToken`).
@@ -35,7 +38,7 @@ pub trait Model {
     fn name(&self) -> &'static str;
 
     /// İstemi gönderir, yanıtı verilen JSON şemasına uygun olarak döndürür.
-    fn complete(&self, prompt: &str, schema: &Value, web: Web) -> Result<Value>;
+    fn complete(&self, prompt: &str, schema: &Value, task: Task) -> Result<Value>;
 }
 
 /// Modelin internette arama yapıp yapamayacağı.
@@ -68,6 +71,9 @@ pub enum Error {
     Failed(String),
     #[error("Mentorun yanıtı beklenen biçimde değil: {0}")]
     BadOutput(String),
+    /// İş kendisine ayrılan token ya da adım sayısını aştı.
+    #[error("İş token sınırına geldi ve durduruldu")]
+    Budget,
     #[error("İş iptal edildi")]
     Cancelled,
     #[error("Program kurulu değil")]
@@ -96,6 +102,7 @@ impl Error {
             Error::Offline(_) => "offline",
             Error::Failed(_) => "failed",
             Error::BadOutput(_) => "bad_output",
+            Error::Budget => "budget",
             Error::Cancelled => "cancelled",
             Error::NotInstalled => "not_installed",
             Error::InstallFailed(_) => "install_failed",
@@ -138,9 +145,9 @@ fn ask_for<T: serde::de::DeserializeOwned>(
     model: &dyn Model,
     prompt: &str,
     schema: &Value,
-    web: Web,
+    task: Task,
 ) -> Result<T> {
-    let once = || parse(model.complete(prompt, schema, web)?);
+    let once = || parse(model.complete(prompt, schema, task)?);
     match once() {
         Err(Error::BadOutput(_)) => once(),
         other => other,

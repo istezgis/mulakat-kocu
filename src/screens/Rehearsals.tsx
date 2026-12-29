@@ -14,6 +14,7 @@ import {
   type Topic,
 } from "../api";
 import { ErrorNote } from "../ErrorNote";
+import { cost } from "../cost";
 import { useTexts } from "../i18n";
 import { type Loaded, useLoad } from "../load";
 import { useMentor } from "../mentor/MentorContext";
@@ -21,7 +22,7 @@ import { type Film } from "../rehearsal/Films";
 import { RehearsalReport } from "../rehearsal/RehearsalReport";
 import { RehearsalRun } from "../rehearsal/RehearsalRun";
 import { VoiceFiles } from "../rehearsal/VoiceFiles";
-import { Busy, Choice, Confirm } from "../ui";
+import { Busy, Choice, Confirm, Cost } from "../ui";
 
 const MINUTES = ["10", "20", "30"] as const;
 
@@ -176,6 +177,7 @@ function NewRehearsal({ jobs, job, lang, onJob, onAddJob, onStarted }: NewProps)
             </button>
           )}
           {failure && <ErrorNote failure={failure} onRetry={ask} />}
+          {mentor.connected && !planning && <Cost tokens={cost.rehearsal(choice.minutes)} />}
           <p className="muted">
             {mentor.connected ? t.rehearsal.sent(t.mentor.names[mentor.connected]) : mentor.statuses && t.rehearsal.needsMentor}
           </p>

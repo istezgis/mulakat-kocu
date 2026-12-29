@@ -20,6 +20,7 @@ const MENTOR_ERRORS: readonly ErrorCode[] = [
   "offline",
   "timeout",
   "bad_output",
+  "budget",
   "failed",
 ];
 /** Aynı mentorla hemen yeniden denemek sonucu değiştirmez; ana düğme öteki mentor olur. */

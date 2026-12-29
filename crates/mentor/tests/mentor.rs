@@ -8,8 +8,9 @@ use coach_core::content::Bank;
 use coach_core::level::Level;
 use coach_core::model::{Body, Lang, Video};
 use coach_core::store::Store;
+use coach_core::view::Known;
 use coach_mentor::links::Links;
-use coach_mentor::{Error, Model, Result, Web, questions, talk};
+use coach_mentor::{Error, Model, Result, Task, Web, questions, talk};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use serde_json::{Value, json};
@@ -36,7 +37,8 @@ impl Model for FakeModel {
         "Claude"
     }
 
-    fn complete(&self, prompt: &str, schema: &Value, web: Web) -> Result<Value> {
+    fn complete(&self, prompt: &str, schema: &Value, task: Task) -> Result<Value> {
+        let web = task.web();
         self.asked.borrow_mut().push((prompt.to_string(), web, schema.clone()));
         let reply = self.replies.borrow_mut().pop_front().ok_or(Error::NoMentor)?;
         Ok(reply(prompt))
@@ -166,7 +168,7 @@ fn a_copy_of_an_existing_question_is_dropped() {
     let asked = model.asked.borrow();
     assert!(
         asked[0].0.contains(r#""vary":["lock-ordering"]"#)
-            && asked[0].0.contains(r#""concept":"composite-index-order""#)
+            && asked[0].0.contains(r#""composite-index-order""#)
     );
     let required = &asked[0].2["properties"]["review"]["required"];
     assert_eq!(required, &json!(["lock-ordering"]));
@@ -175,6 +177,28 @@ fn a_copy_of_an_existing_question_is_dropped() {
     assert!(
         asked[1].0.contains(&serde_json::to_string(of("sql")).unwrap()) && !asked[1].0.contains(of("rust"))
     );
+}
+
+#[test]
+fn the_checker_sees_every_question_of_the_same_concept_and_only_the_closest_others() {
+    let mut brief = brief();
+    brief.topics.retain(|topic| topic.id == "sql");
+    let known = |concept: &str, q: String| Known { concept: Some(concept.into()), q };
+    brief.topics[0].existing = (0..30)
+        .map(|number| known("other", format!("Unrelated matter {number}")))
+        .chain((0..9).map(|number| known("join-order", format!("Bambaşka sözler {number}"))))
+        .collect();
+    let model = FakeModel::new(vec![
+        Box::new(|_| json!({"questions": [draft("new", "")]})),
+        Box::new(|_| json!({"answers": []})),
+    ]);
+    questions::write(&model, &FakeLinks, &brief, 1, &mut StdRng::seed_from_u64(1)).unwrap();
+    let asked = model.asked.borrow();
+    assert_eq!(asked[1].0.matches("Bambaşka sözler").count(), 9);
+    assert_eq!(asked[1].0.matches("Unrelated matter").count(), 0);
+    // Yazana giden özette aynı kavram bir kez, soru metni hiç geçmez.
+    assert_eq!(asked[0].0.matches("join-order").count(), 1);
+    assert!(!asked[0].0.contains("Bambaşka"));
 }
 
 #[test]
@@ -264,7 +288,7 @@ printf '{"is_error":false,"result":"","structured_output":{"heard":"%s"}}' "$(ca
         let cli = Cli::find(Provider::Claude, &path).unwrap();
         assert!(cli.status().signed_in);
         assert_eq!(cli.status().method.as_deref(), Some("claude.ai"));
-        assert_eq!(cli.complete("merhaba", &json!({}), Web::Search).unwrap()["heard"], "merhaba");
+        assert_eq!(cli.complete("merhaba", &json!({}), Task::Write).unwrap()["heard"], "merhaba");
     }
 
     #[test]
@@ -275,7 +299,7 @@ printf '{"is_error":false,"result":"","structured_output":{"heard":"%s"}}' "$(ca
             r#"cat >/dev/null; echo '{"is_error":true,"result":"Usage limit reached"}'; exit 1"#,
         );
         let cli = Cli::find(Provider::Claude, &path).unwrap();
-        let error = cli.complete("x", &json!({}), Web::Off).unwrap_err();
+        let error = cli.complete("x", &json!({}), Task::Grade).unwrap_err();
         assert!(error.to_string().contains("Usage limit reached"));
     }
 
@@ -295,7 +319,7 @@ printf '{"heard":"%s","schema":%s}' "$(cat)" "$(cat "$schema")" > "$reply"
         );
         let cli = Cli::find(Provider::Chatgpt, &path).unwrap();
         assert_eq!(cli.status().method.as_deref(), Some("Logged in using ChatGPT"));
-        let reply = cli.complete("selam", &json!({"type": "object"}), Web::Search).unwrap();
+        let reply = cli.complete("selam", &json!({"type": "object"}), Task::Write).unwrap();
         assert_eq!((&reply["heard"], &reply["schema"]["type"]), (&json!("selam"), &json!("object")));
     }
 
@@ -312,7 +336,7 @@ while [ $# -gt 0 ]; do case "$1" in --output-last-message) echo '{"ok":true}' > 
 "#,
         );
         let cli = Cli::find(Provider::Chatgpt, &path).unwrap();
-        assert_eq!(cli.complete("x", &json!({}), Web::Off).unwrap()["ok"], true);
+        assert_eq!(cli.complete("x", &json!({}), Task::Grade).unwrap()["ok"], true);
     }
 
     #[test]
@@ -327,19 +351,19 @@ while [ $# -gt 0 ]; do case "$1" in --output-last-message) echo '{"ok":true}' > 
 "#,
         );
         let cli = Cli::find(Provider::Chatgpt, &path).unwrap();
-        assert_eq!(cli.complete("x", &json!({}), Web::Off).unwrap()["ok"], true);
+        assert_eq!(cli.complete("x", &json!({}), Task::Grade).unwrap()["ok"], true);
     }
 
-    /// Her hata türü için programın gerçek sözü. Sınır ve oturum hatası yinelenmez, yalnızca
-    /// bağlantı hatası iki kez daha denenir.
+    /// Her hata türü için programın gerçek sözü. Sınır ve oturum hatası yinelenmez; bağlantı
+    /// hatası bir kez, model hatası bir kez de adsız denenir.
     #[test]
     fn every_failure_has_its_kind_and_only_connection_errors_are_retried() {
         let _turn = take_turn();
         for (line, code, calls) in [
             ("ERROR: You've hit your usage limit. Try again later.", "limit", 1),
             ("ERROR: unexpected status 401 Unauthorized", "signed_out", 1),
-            ("ERROR: The 'x' model is not supported when using Codex", "model", 1),
-            ("ERROR: stream disconnected before completion", "offline", 3),
+            ("ERROR: The 'x' model is not supported when using Codex", "model", 2),
+            ("ERROR: stream disconnected before completion", "offline", 2),
             ("ERROR: brand new trouble", "failed", 1),
         ] {
             let (folder, path) = install(
@@ -348,8 +372,10 @@ while [ $# -gt 0 ]; do case "$1" in --output-last-message) echo '{"ok":true}' > 
                     "cat >/dev/null; echo x >> \"$(dirname \"$0\")/calls\"; echo \"{line}\" >&2; exit 1"
                 ),
             );
-            let error =
-                Cli::find(Provider::Chatgpt, &path).unwrap().complete("x", &json!({}), Web::Off).unwrap_err();
+            let error = Cli::find(Provider::Chatgpt, &path)
+                .unwrap()
+                .complete("x", &json!({}), Task::Grade)
+                .unwrap_err();
             assert_eq!(error.code(), code);
             assert_eq!(error.detail(), line.trim_start_matches("ERROR: "));
             let made = std::fs::read_to_string(folder.path().join("calls")).unwrap().lines().count();
@@ -370,7 +396,7 @@ while [ $# -gt 0 ]; do case "$1" in --output-last-message) echo '{"ok":true}' > 
 "#,
         );
         let cli = Cli::find(Provider::Chatgpt, &path).unwrap();
-        assert_eq!(cli.complete("x", &json!({}), Web::Off).unwrap()["ok"], true);
+        assert_eq!(cli.complete("x", &json!({}), Task::Grade).unwrap()["ok"], true);
     }
 
     #[test]
@@ -378,7 +404,7 @@ while [ $# -gt 0 ]; do case "$1" in --output-last-message) echo '{"ok":true}' > 
         let _turn = take_turn();
         let (_folder, path) = install("codex", "cat >/dev/null; echo 'gizli belge metni'; exit 1");
         let error =
-            Cli::find(Provider::Chatgpt, &path).unwrap().complete("x", &json!({}), Web::Off).unwrap_err();
+            Cli::find(Provider::Chatgpt, &path).unwrap().complete("x", &json!({}), Task::Grade).unwrap_err();
         assert_eq!((error.code(), error.detail().as_str()), ("failed", ""));
     }
 

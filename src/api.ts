@@ -389,6 +389,7 @@ export type ErrorCode =
   | "offline"
   | "failed"
   | "bad_output"
+  | "budget"
   | "io"
   | "cancelled"
   | "not_installed"

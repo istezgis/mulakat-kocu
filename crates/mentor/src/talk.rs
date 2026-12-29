@@ -6,7 +6,7 @@ use serde_json::json;
 
 use crate::links::Links;
 use crate::questions::{language, object};
-use crate::{Model, Result, Web, as_data, ask_for};
+use crate::{Model, Result, Task, as_data, ask_for};
 
 /// "Mentora sor" yanıtı.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -58,6 +58,6 @@ If the correct answer above is actually wrong, say so plainly.
         language = language(lang),
     );
     let schema = object(json!({ "answer": { "type": "string" }, "video_url": { "type": "string" } }));
-    let raw: RawReply = ask_for(model, &prompt, &schema, Web::Search)?;
+    let raw: RawReply = ask_for(model, &prompt, &schema, Task::Talk)?;
     Ok(Reply { author: model.name(), answer: raw.answer, video: links.video(&raw.video_url) })
 }

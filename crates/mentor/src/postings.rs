@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::questions::{language, object};
-use crate::{Model, Result, Web, as_data, ask_for};
+use crate::{Model, Result, Task, as_data, ask_for};
 
 /// Bir istemde gönderilen belge metninin toplam sınırı (karakter), yaklaşık 20-30 sayfa. İlanlar
 /// kısadır; daha uzunu yanıtı yavaşlatır ve kullanıcının kotasını harcar. Fazlası modele gitmez.
@@ -56,7 +56,7 @@ If the document contains no job, return an empty list."#,
             }))
         }
     }));
-    let raw: RawJobs = ask_for(model, &prompt, &schema, Web::Off)?;
+    let raw: RawJobs = ask_for(model, &prompt, &schema, Task::Extract)?;
     Ok(raw.jobs.into_iter().filter_map(|job| finish_job(job, bank)).collect())
 }
 
@@ -131,7 +131,7 @@ Do not list duties, benefits or facts about the company. Never add a requirement
             }))
         }
     }));
-    let raw: RawRequirements = ask_for(model, &prompt, &schema, Web::Off)?;
+    let raw: RawRequirements = ask_for(model, &prompt, &schema, Task::Extract)?;
     let found = raw.requirements.into_iter().map(|raw| Requirement {
         id: 0,
         text: raw.text.trim().into(),

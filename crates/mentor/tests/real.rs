@@ -80,8 +80,13 @@ fn the_real_programs_report_their_tokens() {
         let mentor = cli::choose(choice).unwrap().with_meter(std::sync::Arc::new(move |tokens, failed| {
             sink.lock().unwrap().push((tokens, failed))
         }));
-        coach_mentor::Model::complete(&mentor, "Reply with ok set to true.", &schema, coach_mentor::Web::Off)
-            .unwrap();
+        coach_mentor::Model::complete(
+            &mentor,
+            "Reply with ok set to true.",
+            &schema,
+            coach_mentor::Task::Grade,
+        )
+        .unwrap();
         println!("{choice}: {:?}", seen.lock().unwrap());
         assert!(matches!(seen.lock().unwrap()[..], [(Some(_), false)]));
     }

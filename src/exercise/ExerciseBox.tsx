@@ -1,8 +1,9 @@
 import { useId } from "react";
+import { cost } from "../cost";
 import { useTexts } from "../i18n";
 import { LevelPick } from "../LevelPick";
 import { useMentor } from "../mentor/MentorContext";
-import { Choice } from "../ui";
+import { Choice, Cost } from "../ui";
 import { useExercise } from "./ExerciseContext";
 
 /** Kutuyu açıp kapatan küçük düğme. Kutu istenmedikçe ekranda yer kaplamaz. */
@@ -58,6 +59,7 @@ export function ExerciseBox() {
           </button>
         </div>
       </form>
+      {connected && !busy && <Cost tokens={cost.exercise(request.count)} />}
       {statuses && !connected && !busy && (
         <p className="muted">
           {t.exercise.ready}{" "}

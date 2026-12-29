@@ -13,7 +13,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::questions::{LEVELS, label, language, object};
-use crate::{Error, Model, Result, Web, as_data, ask_for};
+use crate::{Error, Model, Result, Task, as_data, ask_for};
 
 /// Bir soruda gösterilecek dil düzeltmesi. Hepsi birden gösterilse asıl konu kaybolurdu.
 const MAX_FIXES: usize = 4;
@@ -38,7 +38,7 @@ pub fn plan(model: &dyn Model, brief: &RehearsalBrief) -> Result<Vec<Planned>> {
         .chain(brief.case.brief.topics.iter().map(|topic| topic.id.as_str()))
         .filter(|topic| seen.insert(*topic))
         .collect();
-    let raw: RawPlan = ask_for(model, &plan_prompt(brief), &plan_schema(&topics), Web::Off)?;
+    let raw: RawPlan = ask_for(model, &plan_prompt(brief), &plan_schema(&topics), Task::Plan)?;
     let plan: Vec<Planned> = raw
         .questions
         .into_iter()
@@ -86,7 +86,7 @@ Decide whether one short follow-up question is worth asking.
         language = language(rehearsal.setup.lang),
     );
     let schema = object(json!({ "question": { "type": "string" } }));
-    let raw: RawFollowUp = ask_for(model, &prompt, &schema, Web::Off)?;
+    let raw: RawFollowUp = ask_for(model, &prompt, &schema, Task::FollowUp)?;
     Ok(Some(raw.question.trim().to_string()).filter(|question| !question.is_empty()))
 }
 
@@ -110,7 +110,7 @@ struct RawReview {
 /// Verilen cevapları değerlendirir. Geçilen sorular modele gitmez, puan da almaz.
 pub fn report(model: &dyn Model, rehearsal: &Rehearsal, at: i64) -> Result<Report> {
     let answered = rehearsal.answered();
-    let raw: RawReport = ask_for(model, &report_prompt(rehearsal, &answered), &report_schema(), Web::Off)?;
+    let raw: RawReport = ask_for(model, &report_prompt(rehearsal, &answered), &report_schema(), Task::Grade)?;
     let reviews = answered
         .iter()
         .map(|&question| {

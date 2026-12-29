@@ -528,6 +528,15 @@ test.each(Object.keys(texts.tr.errors) as ErrorCode[])("hata açıklanır ve yaz
   expect(within(alert).queryByText("raw program text")?.closest("details")?.open ?? false).toBe(false);
 });
 
+test("egzersizden önce ne harcayacağı yazar ve soru sayısıyla değişir", async () => {
+  answers.mentor_status = () => signedIn("claude");
+  render(<App />);
+  await click(texts.tr.exercise.title);
+  await screen.findByText(texts.tr.common.cost("35.000"));
+  fireEvent.click(screen.getByRole("radio", { name: "10" }));
+  await screen.findByText(texts.tr.common.cost("70.000"));
+});
+
 test("kullanım hakkı dolunca öteki mentora yalnızca kullanıcı isterse geçilir ve iş sürer", async () => {
   answers.mentor_status = () => signedIn("claude", "chatgpt");
   await failExercise("limit");

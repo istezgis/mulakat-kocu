@@ -16,6 +16,7 @@ Mülakatta "neden bunu seçtiniz?" sorusunun cevapları. Her birinde bedelini de
 | **Şart ancak alıntısıyla kabul edilir** | Model ilanda olmayanı ekleyemez | Farklı kelimelerle yazılan doğru şart da elenebilir |
 | **Rubrik cevaptan önce** | Puan cevaba göre uydurulamaz | Beklenmedik iyi bir çözüm eksik puan alabilir |
 | **Kör sınama** | Modelin kendinden emin hatasını yakalar | İki kat kullanım |
+| **Her işe ayrı model ve token sınırı** | Basit iş pahalı modelle yapılmaz, kontrolden çıkan iş durur | Codex model adları eskiyebilir; o zaman program kendisi seçer |
 | **"Eminim / Tahmin"** | Tutturmak ile bilmeyi ayırır | Her soruda bir karar daha |
 | **Turda en çok 2 birebir tekrar**, aynı gün hiç | Aynı soruyu görmek bıktırır, cevabı değil soruyu ezberletir | Bazı tekrarlar birkaç gün gecikir; kullanıcı isterse hepsini kendisi açar |
 | **Tekrar kavrama bağlı**, soruya değil | Fikri yeni bir durumda hatırlamak ezberden güçlüdür | Her soruya etiket gerekir |

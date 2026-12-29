@@ -607,7 +607,7 @@ pub fn ask_mentor(state: State<AppState>, id: String, text: String) -> CommandRe
 
 /// Seçili mentoru bulur ve işi iptal edilebilir yapar. Dönen `Working` yaşadıkça iş kayıtlıdır.
 fn mentor_for<'a>(state: &'a AppState, settings: &Settings, work: Work) -> CommandResult<(Cli, Working<'a>)> {
-    let mentor = state.mentor(&settings.mentor, work.name())?;
+    let mentor = state.mentor(&settings.mentor, work.name())?.with_budget(work.budget());
     let working = state.works.start(work);
     Ok((mentor.with_cancel(working.cancel()), working))
 }

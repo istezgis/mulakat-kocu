@@ -42,6 +42,16 @@ impl Work {
         }
     }
 
+    /// Bir kez başlatılan iş en çok bu kadar token işleyebilir. Ölçülen harcamanın iki katına yakındır:
+    /// olağan işi kesmez, kontrolden çıkanı durdurur.
+    pub fn budget(self) -> i64 {
+        match self {
+            Work::Exercise => 140_000,
+            Work::Company => 200_000,
+            _ => 60_000,
+        }
+    }
+
     /// Mentor hesabını kullanıyor mu? Çıkış yapmak ötekileri etkilemez.
     fn needs_mentor(self) -> bool {
         !matches!(self, Work::Voice | Work::Hearing)

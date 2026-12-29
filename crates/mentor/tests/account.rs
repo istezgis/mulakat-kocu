@@ -9,7 +9,7 @@ use std::time::Duration;
 use coach_core::usage::Tokens;
 use coach_mentor::cli::{Cli, Provider};
 use coach_mentor::connect::{Setup, sign_out_with};
-use coach_mentor::{Model, Web};
+use coach_mentor::{Model, Task};
 use serde_json::json;
 use tempfile::TempDir;
 
@@ -199,7 +199,7 @@ while [ $# -gt 0 ]; do case "$1" in --output-last-message) echo '{"ok":true}' > 
 echo '{"type":"turn.completed","usage":{"input_tokens":100,"cached_input_tokens":40,"output_tokens":9}}'"#;
     let computer = Computer::with("codex", script);
     let (cli, seen) = counted(computer.cli(Provider::Chatgpt));
-    assert_eq!(cli.complete("x", &json!({}), Web::Off).unwrap()["ok"], true);
+    assert_eq!(cli.complete("x", &json!({}), Task::Grade).unwrap()["ok"], true);
     let tokens = Tokens { input: 60, cached: 40, output: 9 };
     assert_eq!(*seen.lock().unwrap(), [(None, true), (Some(tokens), false)]);
 }
@@ -209,7 +209,7 @@ fn a_failed_claude_reply_keeps_its_token_count() {
     let script = r#"cat >/dev/null; echo '{"is_error":true,"result":"odd","usage":{"input_tokens":5,"output_tokens":1}}'; exit 1"#;
     let computer = Computer::with("claude", script);
     let (cli, seen) = counted(computer.cli(Provider::Claude));
-    cli.complete("x", &json!({}), Web::Off).unwrap_err();
+    cli.complete("x", &json!({}), Task::Grade).unwrap_err();
     assert_eq!(*seen.lock().unwrap(), [(Some(Tokens { input: 5, cached: 0, output: 1 }), true)]);
 }
 
@@ -223,6 +223,99 @@ done
 while [ $# -gt 0 ]; do case "$1" in --output-last-message) echo '{"ok":true}' > "$2";; esac; shift; done"#;
     let computer = Computer::with("codex", script);
     let (cli, seen) = counted(computer.cli(Provider::Chatgpt));
-    assert_eq!(cli.complete("x", &json!({}), Web::Off).unwrap()["ok"], true);
+    assert_eq!(cli.complete("x", &json!({}), Task::Grade).unwrap()["ok"], true);
     assert_eq!(*seen.lock().unwrap(), [(None, false)]);
+}
+
+/// Programa giden argümanları satır satır yazan ve yanıt veren sahte Codex.
+const TELLS_ITS_ARGUMENTS: &str = r#"
+cat >/dev/null
+printf '%s\n' "$@" >> "$HERE/args"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --output-last-message) echo '{"ok":true}' > "$2";;
+    model_instructions_file=*) eval "cat ${1#*=}" > "$HERE/instructions";;
+  esac
+  shift
+done
+echo '{"type":"turn.completed","usage":{"input_tokens":100,"cached_input_tokens":40,"output_tokens":20}}'"#;
+
+#[test]
+fn codex_gets_only_what_the_job_needs() {
+    let computer = Computer::with("codex", TELLS_ITS_ARGUMENTS);
+    let cli = computer.cli(Provider::Chatgpt);
+    let asked = |task| {
+        let _ = fs::remove_file(computer.folder.path().join("args"));
+        cli.complete("x", &json!({}), task).unwrap();
+        fs::read_to_string(computer.folder.path().join("args")).unwrap()
+    };
+    let research = asked(Task::Research);
+    let grade = asked(Task::Grade);
+    for off in ["features.apps=false", "features.plugins=false", "skills.include_instructions=false"] {
+        assert!(research.contains(off) && grade.contains(off), "{off}");
+    }
+    assert!(research.contains("gpt-6-luna") && research.contains(r#"model_reasoning_effort="low""#));
+    assert!(research.contains(r#"web_search="live""#));
+    assert!(grade.contains("gpt-6.2-sol") && !grade.contains("model_reasoning_effort"));
+    assert!(grade.contains(r#"web_search="disabled""#));
+    let instructions = fs::read_to_string(computer.folder.path().join("instructions")).unwrap();
+    assert!(instructions.starts_with("You do one job"));
+}
+
+#[test]
+fn claude_gets_a_model_a_step_limit_and_a_search_limit() {
+    let script = r#"
+cat >/dev/null; echo "$* searches=$CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION" >> "$HERE/args"
+echo '{"is_error":false,"result":"{\"ok\":true}"}'"#;
+    let computer = Computer::with("claude", script);
+    let cli = computer.cli(Provider::Claude);
+    cli.complete("x", &json!({}), Task::Research).unwrap();
+    cli.complete("x", &json!({}), Task::Check).unwrap();
+    let args = fs::read_to_string(computer.folder.path().join("args")).unwrap();
+    let (research, check) = args.trim().split_once('\n').unwrap();
+    assert!(research.contains("--max-turns 12") && research.contains("--model haiku --effort low"));
+    assert!(research.ends_with("searches=3"));
+    assert!(check.contains("--model sonnet") && !check.contains("--effort") && check.ends_with("searches=2"));
+}
+
+#[test]
+fn no_new_request_is_sent_once_the_job_has_spent_its_tokens() {
+    let computer = Computer::with("codex", TELLS_ITS_ARGUMENTS);
+    let (cli, seen) = counted(computer.cli(Provider::Chatgpt).with_budget(200));
+    let ask = || cli.complete("x", &json!({}), Task::Grade).map_err(|error| error.code());
+    assert!(ask().is_ok() && ask().is_ok(), "120 + 120: ikincisi başlarken sınır henüz dolmamıştı");
+    assert_eq!(ask(), Err("budget"));
+    assert_eq!(seen.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn written_questions_are_still_checked_when_the_tokens_run_out() {
+    let computer = Computer::with("codex", TELLS_ITS_ARGUMENTS);
+    let cli = computer.cli(Provider::Chatgpt).with_budget(100);
+    cli.complete("x", &json!({}), Task::Write).unwrap();
+    // Denetlenmeyen soru atılırdı; yazmaya giden token boşa harcanmış olurdu.
+    assert!(cli.complete("x", &json!({}), Task::Check).is_ok());
+    assert_eq!(cli.complete("x", &json!({}), Task::Write).unwrap_err().code(), "budget");
+}
+
+#[test]
+fn a_search_that_never_ends_is_stopped() {
+    let script = r#"
+cat >/dev/null
+while :; do echo '{"type":"item.completed","item":{"type":"web_search"}}'; sleep 0.02; done"#;
+    let computer = Computer::with("codex", script);
+    let (cli, seen) = counted(computer.cli(Provider::Chatgpt));
+    let started = std::time::Instant::now();
+    assert_eq!(cli.complete("x", &json!({}), Task::Research).unwrap_err().code(), "budget");
+    assert!(started.elapsed() < Duration::from_secs(10));
+    assert_eq!(*seen.lock().unwrap(), [(None, true)], "durdurulan istek yinelenmez");
+}
+
+#[test]
+fn claude_running_out_of_steps_is_told_apart_and_counted() {
+    let script = r#"cat >/dev/null; echo '{"subtype":"error_max_turns","is_error":true,"usage":{"input_tokens":5,"output_tokens":1}}'; exit 1"#;
+    let computer = Computer::with("claude", script);
+    let (cli, seen) = counted(computer.cli(Provider::Claude));
+    assert_eq!(cli.complete("x", &json!({}), Task::Research).unwrap_err().code(), "budget");
+    assert_eq!(seen.lock().unwrap().len(), 1);
 }

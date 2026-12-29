@@ -9,7 +9,7 @@ use coach_core::level::Level;
 use coach_core::model::{Case, CaseResult, Lang, Need, Requirement};
 use coach_core::view::{Brief, BriefDocument, BriefTopic};
 use coach_mentor::cases::{Turn, follow_up, grade, write_case};
-use coach_mentor::{Error, Model, Result, Web};
+use coach_mentor::{Error, Model, Result, Task, Web};
 use serde_json::{Value, json};
 
 /// Sırayla hazır yanıt veren model. İstemi, şemayı ve internet iznini saklar.
@@ -37,7 +37,8 @@ impl Model for FakeModel {
         "ChatGPT"
     }
 
-    fn complete(&self, prompt: &str, schema: &Value, web: Web) -> Result<Value> {
+    fn complete(&self, prompt: &str, schema: &Value, task: Task) -> Result<Value> {
+        let web = task.web();
         self.asked.borrow_mut().push((prompt.to_string(), schema.clone(), web));
         self.replies.borrow_mut().pop_front().ok_or(Error::NoMentor)
     }

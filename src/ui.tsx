@@ -25,6 +25,12 @@ export function WritingNote({ writing, onRetry }: { writing: Writing | undefined
   );
 }
 
+/** Uzun bir iş başlamadan önce ne harcayacağı. */
+export function Cost({ tokens }: { tokens: number }) {
+  const t = useTexts();
+  return <p className="muted">{t.common.cost(new Intl.NumberFormat(t.locale).format(tokens))}</p>;
+}
+
 /** Süren iş: ne olduğu yazar, istenirse iptal edilir. */
 export function Busy({ children, onCancel }: { children: React.ReactNode; onCancel?: () => void }) {
   const t = useTexts();

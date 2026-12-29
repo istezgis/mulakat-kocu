@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::questions::{LEVELS, language, object};
-use crate::{Error, Model, Result, Web, as_data, ask_for};
+use crate::{Error, Model, Result, Task, as_data, ask_for};
 
 /// Ana cevap ve en çok iki takip sorusu.
 const MAX_TURNS: usize = 3;
@@ -65,7 +65,7 @@ pub fn write_case(
         model,
         &case_prompt(brief, role, requirements, company, *level),
         &case_schema(&topics),
-        Web::Off,
+        Task::Plan,
     )?;
     let case = Case {
         id,
@@ -116,7 +116,7 @@ Decide whether one short follow-up question would help them show more of what th
         language = language(lang),
     );
     let schema = object(json!({ "question": { "type": "string" } }));
-    let raw: RawFollowUp = ask_for(model, &prompt, &schema, Web::Off)?;
+    let raw: RawFollowUp = ask_for(model, &prompt, &schema, Task::FollowUp)?;
     Ok(Some(raw.question.trim().to_string()).filter(|question| !question.is_empty()))
 }
 
@@ -157,7 +157,7 @@ Give exactly one mark for every criterion in the rubric. "criterion" is its numb
         material = material(case, turns),
         language = language(lang),
     );
-    let raw: RawGrade = ask_for(model, &prompt, &grade_schema(), Web::Off)?;
+    let raw: RawGrade = ask_for(model, &prompt, &grade_schema(), Task::Grade)?;
 
     // Listeyi rubrik belirler: uydurulan ölçüt hiç okunmaz, atlanan ölçüt hatadır. Atlananı 0 saymak
     // modelin hatasını kullanıcının eksiği gibi gösterirdi.

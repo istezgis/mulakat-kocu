@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use coach_core::content::Bank;
 use coach_core::model::{Lang, Need};
 use coach_mentor::postings::{read_jobs, read_requirements};
-use coach_mentor::{Model, Result, Web};
+use coach_mentor::{Model, Result, Task, Web};
 use serde_json::{Value, json};
 
 /// Hep aynı yanıtı veren ve kendisine sorulanı saklayan model.
@@ -29,7 +29,8 @@ impl Model for FakeModel {
         "Claude"
     }
 
-    fn complete(&self, prompt: &str, schema: &Value, web: Web) -> Result<Value> {
+    fn complete(&self, prompt: &str, schema: &Value, task: Task) -> Result<Value> {
+        let web = task.web();
         self.asked.borrow_mut().push((prompt.into(), schema.clone(), web));
         Ok(self.reply.clone())
     }

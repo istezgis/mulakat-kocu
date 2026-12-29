@@ -15,7 +15,8 @@ Bir şey ters gittiğinde ekranda üç şey yazar: ne oldu, verin ne durumda, ş
 | `limit` | Kullanım hakkı doldu | Hiçbir şey; yinelemek işe yaramaz | Öteki mentorla dene | `429` için Polly'de yineleme kapalı |
 | `signed_out` | Oturum düştü | Hiçbir şey | Yeniden bağlan, sonra iş sürer | `401` gelince giriş sayfası |
 | `model` | Program, hesabın kullanamadığı bir model seçti | Codex'in kişisel ayarı zaten okunmaz | Öteki mentorla dene | Yanlış `appsettings` değeri |
-| `offline` | Bağlantı koptu ya da sunucu yoğun | 1 ve 3 saniye sonra iki kez daha dener | Yeniden dene | Polly `WaitAndRetry` |
+| `offline` | Bağlantı koptu ya da sunucu yoğun | 2 saniye sonra bir kez daha dener | Yeniden dene | Polly `WaitAndRetry` |
+| `budget` | İş kendisine ayrılan token ya da adım sayısını aştı | Yeni istek göndermez, biten partiyi korur | Yeniden dene | `CancellationTokenSource` ile durdurma |
 | `timeout` | Süre doldu | Programı durdurur | Yeniden dene | `CancellationTokenSource(timeout)` |
 | `bad_output` | Yanıt istenen biçimde değil | Bir kez daha sorar | Yeniden dene | `JsonException` |
 | `not_installed`, `no_mentor` | Program yok ya da giriş yapılmamış | Hiçbir şey | Mentor bağla | `Win32Exception` (program yok) |

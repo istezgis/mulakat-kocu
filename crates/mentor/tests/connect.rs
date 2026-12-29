@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use coach_mentor::cli::{Cli, Provider, Status};
 use coach_mentor::connect::{How, Session, Setup, Step, connect_with, install_info};
-use coach_mentor::{Error, Model, Result, Web};
+use coach_mentor::{Error, Model, Result, Task};
 use serde_json::json;
 use tempfile::TempDir;
 
@@ -354,7 +354,7 @@ fn a_long_answer_can_be_cancelled() {
         }
         cancel.store(true, Ordering::Relaxed);
     });
-    let error = cli.complete("x", &json!({}), Web::Off).unwrap_err();
+    let error = cli.complete("x", &json!({}), Task::Grade).unwrap_err();
     assert_eq!(error.code(), "cancelled");
     assert!(!still_running(&pid));
 }

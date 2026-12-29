@@ -6,7 +6,7 @@ use coach_core::companies::Match;
 use coach_core::model::{Lang, Video};
 use coach_mentor::companies::research;
 use coach_mentor::links::Links;
-use coach_mentor::{Model, Result, Web};
+use coach_mentor::{Model, Result, Task, Web};
 use serde_json::{Value, json};
 
 /// 29 Aralık 2026.
@@ -21,7 +21,8 @@ impl Model for FakeModel {
     fn name(&self) -> &'static str {
         "Claude"
     }
-    fn complete(&self, prompt: &str, _: &Value, web: Web) -> Result<Value> {
+    fn complete(&self, prompt: &str, _: &Value, task: Task) -> Result<Value> {
+        let web = task.web();
         self.asked.borrow_mut().push((prompt.to_string(), web));
         Ok(self.reply.clone())
     }

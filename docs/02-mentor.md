@@ -60,6 +60,9 @@ Zincir tembeldir: Claude'un oturumu açıksa Codex hiç çalıştırılmaz.
 | `--no-session-persistence` | Geçmişe yazmaz | Sohbet listen dolmasın |
 | `--output-format json` | Makine okuyabilsin | |
 | `--tools WebSearch` | Yalnızca arama | Dosya okuyamaz, komut çalıştıramaz |
+| `--system-prompt` | Programın kendi yönergesi yerine iki cümle | Onunki kod yazmak içindir, her adımda yeniden okunur |
+| `--model`, `--effort low` | İşe yeten model ve düşünme düzeyi | Bkz. "Harcamayı sınırlamak" |
+| `--max-turns` | En çok kaç adım | Her adım önceki her şeyi yeniden okur |
 | `--json-schema` | Yanıt biçimini zorlar | Serbest metin ayrıştırmak kırılgandır |
 
 İstem argüman olarak değil **stdin** ile gider. Argüman uzunluğu sınırlıdır ve başka programlara görünür.
@@ -69,6 +72,30 @@ Zincir tembeldir: Claude'un oturumu açıksa Codex hiç çalıştırılmaz.
 ### Codex'e sormak
 
 Aynı iş, farklı alışkanlık: Codex şemayı dosyadan okur (`--output-schema`), yanıtı dosyaya yazar (`--output-last-message`). `--sandbox read-only` diske yazmasını engeller. En sondaki `-`, istemi stdin'den oku demektir.
+
+`-c features.…=false` satırları Codex'in burada kullanılmayan bölümlerini (eklenti, beceri, alt ajan, resim) kapatır, `model_instructions_file` yönergesini kısaltır. Kullanıcının `config.toml` dosyasına dokunulmaz; hepsi yalnızca bu çağrı için geçerlidir.
+
+### Harcamayı sınırlamak (`task.rs`)
+
+29 Aralık 2026'da bir şirket araştırması ChatGPT'de ortalama 118 bin token tuttu. Üç neden vardı: sınırsız arama, Codex'in her istekte giden 30 bin harflik sabit metni, her işe varsayılan model.
+
+`Task` bir `enum`'dur; her işin modeli, arama sayısı, adım sayısı ve süresi `match` ile okunur. Yeni iş eklenince derleyici eksik ayarı gösterir.
+
+| İş | Model boyu | Arama | Adım |
+|---|---|---|---|
+| Soru yazma, denetleme, serbest soru | `Usual` (sonnet, gpt-6.2-sol) | 2 | 8 |
+| Şirket araştırma | `Small` (haiku, gpt-6-luna) | 3 | 12 |
+| İlan okuma, takip sorusu | `Small` | yok | 4 |
+| Vaka, prova planı, değerlendirme | `Usual` | yok | 4 |
+
+- **Codex'te arama sınırı seçeneği yok.** `--json` olaylarındaki aramalar sayılır, sınır geçilince program durdurulur (`run_watched`). C#'ta `OutputDataReceived` içinde sayıp `Process.Kill` demek gibi.
+- **Model adı eskirse:** hesapta geçmeyen ad `Error::Model` verir, istek adsız bir kez daha gönderilir.
+- **`with_budget`:** bir iş en çok ne kadar token işleyebilir (`src-tauri/src/work.rs`). Sınır **istekler arasında** denetlenir; süren istek kesilmez, çünkü hem harcanmış hem sonuçsuz kalırdı. Yazılmış sorunun denetimi de atlanmaz. İkinci parti gönderilmezse birincinin soruları kalır.
+- **Yineleme:** bağlantı hatası bir kez, bozuk yanıt bir kez. Kullanım sınırı yinelenmez.
+- **İstem sırası:** değişmeyen kurallar başta, kullanıcının verisi sonda. Sağlayıcılar istemin aynı kalan başını önbellekten ucuza okur.
+- **Kopya denetimi duruyor, girdisi küçüldü.** Yazana yalnızca kavram adları gider. Denetçi, aynı kavramın bütün sorularını ve metni en çok benzeyen altı soruyu görür (`suspects`). Son eleme yine `similarity`.
+
+Claude ile uydurma veride ölçülen (girdi, önbellek ve çıktı birlikte): 5 soru yazma 29 bin, denetim 5 bin, takip sorusu 2 bin, iki soruluk prova değerlendirmesi 4 bin, şirket 102 bin (en çok 4 arama ve 5 sayfayla; sonra 3 ve 4'e indi). `src/cost.ts` içindeki tahminler bunlardan yuvarlandı.
 
 ### `complete`
 
@@ -143,7 +170,7 @@ Kullanıcının sorusu `as_data` ile yazılır (aşağıda).
 
 ### Kişisel ayarlar karışmasın
 
-Codex `--ignore-user-config`, Claude `--safe-mode` ile çalışır. İlk sürümde bu yoktu: `~/.codex/config.toml` içinde kalmış eski bir model adı her isteği düşürüyordu. Artık modeli programın kendisi seçer. Giriş bilgisi ayrı yerde durduğu için etkilenmez. Eski Codex bu seçeneği tanımazsa istek onsuz yinelenir.
+Codex `--ignore-user-config`, Claude `--safe-mode` ile çalışır. İlk sürümde bu yoktu: `~/.codex/config.toml` içinde kalmış eski bir model adı her isteği düşürüyordu. Artık modeli uygulama seçer, olmazsa programın kendisi. Giriş bilgisi ayrı yerde durduğu için etkilenmez. Eski Codex bu seçeneği tanımazsa istek onsuz yinelenir.
 
 ## `postings.rs`: ilan okumak
 

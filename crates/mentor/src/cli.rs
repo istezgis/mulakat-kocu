@@ -8,7 +8,7 @@ use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -18,20 +18,41 @@ use serde_json::Value;
 
 use coach_core::usage::Tokens;
 
-use crate::{Cancel, Error, Model, Result, Web, trouble};
+use crate::task::Size;
+use crate::{Cancel, Error, Model, Result, Task, Web, trouble};
 
-/// Soru üretmek dakikalar sürebilir: model arama yapıyor ve düşünüyor.
-const ANSWER_TIMEOUT: Duration = Duration::from_secs(6 * 60);
 const STATUS_TIMEOUT: Duration = Duration::from_secs(20);
 /// Program kapandıktan sonra borusunda kalan son çıktıyı bekleme süresi.
 const LAST_OUTPUT: Duration = Duration::from_secs(2);
-/// Bağlantı hatasında yeniden denemeden önceki beklemeler; sayısı deneme sayısıdır.
-const RETRY_AFTER: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(3)];
+/// Bağlantı hatasında bir kez daha denenir; öncesinde bu kadar beklenir.
+const RETRY_AFTER: Duration = Duration::from_secs(2);
+/// Programların kendi yönergesinin yerine geçer. Onlarınki kod yazmak içindir ve her adımda yeniden
+/// gider: Codex'in sabit metni 30 bin harften 5 bine iner.
+const INSTRUCTIONS: &str = "You do one job for an interview preparation app. Follow the request and \
+reply with only the JSON it asks for. Use only the tools the request needs, and stop as soon as you can answer.";
+/// Codex'in bu işte kullanılmayan bölümleri. Bilinmeyen `-c` anahtarını eski sürümler yok sayar.
+const CODEX_OFF: [&str; 12] = [
+    "features.shell_tool=false",
+    "features.apps=false",
+    "features.plugins=false",
+    "features.goals=false",
+    "features.multi_agent=false",
+    "features.image_generation=false",
+    "features.tool_suggest=false",
+    "features.view_image=false",
+    "features.model_catalog_in_context=false",
+    "agents.enabled=false",
+    "skills.include_instructions=false",
+    "project_doc_max_bytes=0",
+];
 /// Codex'in son yanıtını yazdığı dosya; geçici klasördedir.
 const CODEX_REPLY: &str = "reply.json";
 /// Kullanıcının config.toml'u okunmaz: orada kalmış eski bir model adı her isteği düşürüyordu.
 /// Modeli Codex kendisi seçer; giriş bundan etkilenmez.
 const OWN_DEFAULTS: &str = "--ignore-user-config";
+/// Codex'te takma ad yok. Ad bu hesapta geçmezse istek adsız yinelenir, Codex kendisi seçer.
+const CODEX_USUAL: &str = r#"model="gpt-6.2-sol""#;
+const CODEX_SMALL: &str = r#"model="gpt-6-luna""#;
 /// Codex olup biteni satır satır JSON yazar; token sayısı da oradadır.
 const EVENTS: &str = "--json";
 /// Süreç bekleyen döngülerin iki bakış arasındaki molası.
@@ -87,6 +108,9 @@ pub struct Cli {
     path: OsString,
     cancel: Cancel,
     meter: Option<Meter>,
+    /// Bu işin bütün istekleri birlikte en çok bu kadar token işleyebilir.
+    budget: i64,
+    spent: Arc<AtomicI64>,
 }
 
 /// Bütün mentorların durumunu sorar.
@@ -125,7 +149,15 @@ impl Cli {
                 let own = program.parent().map(Path::to_path_buf);
                 let folders = own.into_iter().chain(env::split_paths(path));
                 let path = env::join_paths(folders).unwrap_or_else(|_| path.clone());
-                Self { provider, program, path, cancel: Cancel::default(), meter: None }
+                Self {
+                    provider,
+                    program,
+                    path,
+                    cancel: Cancel::default(),
+                    meter: None,
+                    budget: i64::MAX,
+                    spent: Arc::default(),
+                }
             })
     }
 
@@ -137,6 +169,12 @@ impl Cli {
     /// Bundan sonraki istekleri sayar.
     pub fn with_meter(self, meter: Meter) -> Self {
         Self { meter: Some(meter), ..self }
+    }
+
+    /// Token sınırı koyar. Sınır aşılınca yeni istek gönderilmez, [`Error::Budget`] döner; o ana kadar
+    /// hazırlananlar çağıranda kalır. Süren istek kesilmez: harcanmış olurdu, sonucu da kaybolurdu.
+    pub fn with_budget(self, budget: i64) -> Self {
+        Self { budget, spent: Arc::default(), ..self }
     }
 
     pub fn provider(&self) -> Provider {
@@ -197,16 +235,18 @@ impl Cli {
         self.program.extension().is_some_and(|end| end.eq_ignore_ascii_case("cmd"))
     }
 
+    /// `named`: işe uygun modeli adıyla iste. `false` ise programın kendi seçimi kullanılır.
     fn ask_claude(
         &self,
         prompt: &str,
         schema: &Value,
-        web: Web,
+        task: Task,
+        named: bool,
         folder: &Path,
         spent: &mut Option<Tokens>,
     ) -> Result<Value> {
         let mut command = self.command();
-        let tools = match web {
+        let tools = match task.web() {
             Web::Search => "WebSearch",
             Web::Read => "WebSearch,WebFetch",
             Web::Off => "",
@@ -216,7 +256,17 @@ impl Cli {
             // `-p`: soruyu al, yanıtla, çık. `--safe-mode`: kullanıcının eklentileri ve
             // kancaları karışmasın. `--tools`: dosya okuma ve komut çalıştırma kapalı.
             .args(["-p", "--safe-mode", "--no-session-persistence", "--output-format", "json"])
-            .args(["--tools", tools, "--allowedTools", tools]);
+            .args(["--tools", tools, "--allowedTools", tools])
+            .args(["--system-prompt", INSTRUCTIONS, "--max-turns", &task.steps().to_string()])
+            // Sınıra gelince program modele "elindekiyle bitir" der; iş boşa gitmez.
+            .env("CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION", task.searches().max(1).to_string());
+        if named {
+            // Takma ad hep son sürümü gösterir, eskimez.
+            command.args(["--model", if task.size() == Size::Small { "haiku" } else { "sonnet" }]);
+        }
+        if task.size() == Size::Small {
+            command.args(["--effort", "low"]);
+        }
         let mut prompt = prompt.to_string();
         if self.is_batch_file() {
             prompt
@@ -225,9 +275,12 @@ impl Cli {
             command.arg("--json-schema").arg(schema.to_string());
         }
 
-        let output = run(command, &prompt, ANSWER_TIMEOUT, &self.cancel)?;
+        let output = run(command, &prompt, task.timeout(), &self.cancel)?;
         let reply: Value = serde_json::from_str(&output.stdout).map_err(|_| output.failure())?;
         *spent = claude_tokens(&reply);
+        if reply["subtype"] == "error_max_turns" {
+            return Err(Error::Budget);
+        }
         if reply["is_error"] == true || !output.success {
             return Err(trouble::classify(reply["result"].as_str().unwrap_or_default()));
         }
@@ -241,14 +294,15 @@ impl Cli {
         &self,
         prompt: &str,
         schema: &Value,
-        web: Web,
+        task: Task,
+        named: bool,
         folder: &Path,
         spent: &mut Option<Tokens>,
     ) -> Result<Value> {
         // Eski Codex sürümleri bu seçenekleri tanımaz ve hiçbir şey yapmadan çıkar; onsuz denenir.
         let mut options = vec![OWN_DEFAULTS, EVENTS];
         let output = loop {
-            let output = self.run_codex(prompt, schema, web, folder, &options)?;
+            let output = self.run_codex(prompt, schema, task, named, folder, &options)?;
             let unknown = |option: &&str| output.stderr.contains(&format!("unexpected argument '{option}'"));
             match options.iter().position(unknown) {
                 Some(index) if !output.success => options.remove(index),
@@ -268,34 +322,59 @@ impl Cli {
         &self,
         prompt: &str,
         schema: &Value,
-        web: Web,
+        task: Task,
+        named: bool,
         folder: &Path,
         options: &[&str],
     ) -> Result<Output> {
         let schema_file = folder.join("schema.json");
         std::fs::write(&schema_file, schema.to_string())?;
+        let instructions = folder.join("instructions.md");
+        std::fs::write(&instructions, INSTRUCTIONS)?;
 
-        let web = match web {
-            // Codex'in araması sayfa açmayı da kapsar; ayrı bir seçeneği yoktur.
-            Web::Search | Web::Read => r#"web_search="live""#,
-            Web::Off => r#"web_search="disabled""#,
-        };
         let mut command = self.command();
         command
             .current_dir(folder)
             // `--ephemeral`: oturum kaydı bırakma. `read-only`: diske yazamasın.
             .args(["exec", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only"])
-            // Mentor yalnızca metin okur ve yazar; komut çalıştırmasına gerek yok.
-            .args(["-c", "features.shell_tool=false"])
-            .args(["-c", web])
+            // TOML dizgesi JSON dizgesiyle aynı kaçışları kullanır; Windows yolundaki `\` de böyle yazılır.
+            .args(["-c", &format!("model_instructions_file={}", Value::from(instructions.to_string_lossy()))])
+            .args(["-c", r#"model_verbosity="low""#]);
+        for off in CODEX_OFF {
+            command.args(["-c", off]);
+        }
+        if task.web() == Web::Off {
+            command.args(["-c", r#"web_search="disabled""#]);
+        } else {
+            // Codex'in araması sayfa açmayı da kapsar; ayrı bir seçeneği yoktur.
+            command.args(["-c", r#"web_search="live""#, "-c", r#"tools.web_search.context_size="low""#]);
+        }
+        if named {
+            command.args(["-c", if task.size() == Size::Small { CODEX_SMALL } else { CODEX_USUAL }]);
+        }
+        if task.size() == Size::Small {
+            command.args(["-c", r#"model_reasoning_effort="low""#]);
+        }
+        command
             .arg("--output-schema")
             .arg(&schema_file)
             .arg("--output-last-message")
             .arg(folder.join(CODEX_REPLY));
         // Tek başına tire: istemi stdin'den oku.
         command.args(options).arg("-");
-        run(command, prompt, ANSWER_TIMEOUT, &self.cancel)
+        // Codex'te arama sınırı seçeneği yok; aramalar olay satırlarından sayılır.
+        let too_many = |stdout: &Pipe| web_steps(&stdout.text()) > task.steps();
+        run_watched(command, prompt, task.timeout(), &self.cancel, &too_many)
     }
+}
+
+/// Codex'in bitirdiği arama ve sayfa açma sayısı.
+fn web_steps(stdout: &str) -> usize {
+    let done = |line: &str| {
+        serde_json::from_str::<Value>(line)
+            .is_ok_and(|event| event["type"] == "item.completed" && event["item"]["type"] == "web_search")
+    };
+    stdout.lines().filter(|line| done(line)).count()
 }
 
 impl Model for Cli {
@@ -306,16 +385,23 @@ impl Model for Cli {
         }
     }
 
-    fn complete(&self, prompt: &str, schema: &Value, web: Web) -> Result<Value> {
-        let mut waits = RETRY_AFTER.into_iter();
+    fn complete(&self, prompt: &str, schema: &Value, task: Task) -> Result<Value> {
+        let mut named = true;
+        let mut retried = false;
         loop {
-            match self.complete_once(prompt, schema, web) {
-                // Yalnızca geçici olabilecek hata yinelenir. Kullanım sınırı ya da düşmüş oturum
-                // beklemekle düzelmez, yeniden denemek hakkı boşa harcar.
-                Err(Error::Offline(why)) => match waits.next() {
-                    Some(wait) => self.pause(wait)?,
-                    None => return Err(Error::Offline(why)),
-                },
+            // Yazılmış sorunun denetimi yarım bırakılmaz: denetlenmeyen soru atılır, harcanan boşa giderdi.
+            if task != Task::Check && self.spent.load(Ordering::Relaxed) >= self.budget {
+                return Err(Error::Budget);
+            }
+            match self.complete_once(prompt, schema, task, named) {
+                // Yalnızca geçici olabilecek hata yinelenir, o da bir kez. Kullanım sınırı ya da düşmüş
+                // oturum beklemekle düzelmez, yeniden denemek hakkı boşa harcar.
+                Err(Error::Offline(_)) if !retried => {
+                    retried = true;
+                    self.pause(RETRY_AFTER)?;
+                }
+                // Bizim istediğimiz model bu hesapta yoksa programın kendi seçtiği denenir.
+                Err(Error::Model(_)) if named => named = false,
                 other => return other,
             }
         }
@@ -335,15 +421,18 @@ impl Cli {
         Ok(())
     }
 
-    fn complete_once(&self, prompt: &str, schema: &Value, web: Web) -> Result<Value> {
+    fn complete_once(&self, prompt: &str, schema: &Value, task: Task, named: bool) -> Result<Value> {
         // Boş, geçici bir klasörde çalışır: mentor kullanıcının projelerini görmesin.
         // `folder` kapsam dışına çıkınca klasör kendiliğinden silinir (C#'taki `using`).
         let folder = tempfile::tempdir()?;
         let mut spent = None;
         let result = match self.provider {
-            Provider::Claude => self.ask_claude(prompt, schema, web, folder.path(), &mut spent),
-            Provider::Chatgpt => self.ask_codex(prompt, schema, web, folder.path(), &mut spent),
+            Provider::Claude => self.ask_claude(prompt, schema, task, named, folder.path(), &mut spent),
+            Provider::Chatgpt => self.ask_codex(prompt, schema, task, named, folder.path(), &mut spent),
         };
+        if let Some(tokens) = spent {
+            self.spent.fetch_add(tokens.input + tokens.cached + tokens.output, Ordering::Relaxed);
+        }
         // Program hiç başlayamadıysa istek de gitmemiştir.
         if let Some(meter) = &self.meter
             && !matches!(result, Err(Error::Io(_)))
@@ -456,12 +545,28 @@ impl Output {
 
 /// Programı çalıştırır, `input`u stdin'e yazar; süre dolarsa ya da iş iptal edilirse durdurur.
 pub(crate) fn run(command: Command, input: &str, timeout: Duration, cancel: &Cancel) -> Result<Output> {
-    let mut command = command;
-    own_group(&mut command);
-    finish(Running::start(command)?, input, timeout, cancel)
+    run_watched(command, input, timeout, cancel, &|_| false)
 }
 
-fn finish(mut running: Running, input: &str, timeout: Duration, cancel: &Cancel) -> Result<Output> {
+/// `too_much` o ana kadarki çıktıya bakar; `true` derse program durdurulur, [`Error::Budget`] döner.
+fn run_watched(
+    mut command: Command,
+    input: &str,
+    timeout: Duration,
+    cancel: &Cancel,
+    too_much: &dyn Fn(&Pipe) -> bool,
+) -> Result<Output> {
+    own_group(&mut command);
+    finish(Running::start(command)?, input, timeout, cancel, too_much)
+}
+
+fn finish(
+    mut running: Running,
+    input: &str,
+    timeout: Duration,
+    cancel: &Cancel,
+    too_much: &dyn Fn(&Pipe) -> bool,
+) -> Result<Output> {
     if let Some(mut stdin) = running.stdin.take() {
         // Ayrı iş parçacığında: program girdiyi okumazsa yazma işi takılır, iptal ve süre işlemezdi.
         // Program erken kapandıysa hata buradan değil, çıkış kodundan anlaşılır.
@@ -476,6 +581,9 @@ fn finish(mut running: Running, input: &str, timeout: Duration, cancel: &Cancel)
         // `?` ile çıkınca `running` düşer ve süreci durdurur (C#'taki `using` + `Dispose`).
         if cancel.load(Ordering::Relaxed) {
             return Err(Error::Cancelled);
+        }
+        if too_much(&running.stdout) {
+            return Err(Error::Budget);
         }
         if started.elapsed() > timeout {
             return Err(Error::Timeout(timeout.as_secs()));
@@ -659,7 +767,7 @@ fn login_shell_path() -> Option<String> {
     command.args(["-ilc", r#"printf '<<<%s>>>' "$PATH""#]);
     // Kendi grubuna konmaz: etkileşimli kabuk, arka plan grubunda terminali bekleyip durabilir.
     let running = Running::start(command).ok()?;
-    let output = finish(running, "", Duration::from_secs(8), &Cancel::default()).ok()?;
+    let output = finish(running, "", Duration::from_secs(8), &Cancel::default(), &|_| false).ok()?;
     let (_, rest) = output.stdout.split_once("<<<")?;
     Some(rest.split_once(">>>")?.0.to_string())
 }
