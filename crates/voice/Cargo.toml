@@ -1,0 +1,25 @@
+# Konuşmayı bu bilgisayarda yazıya çevirir; ses hiçbir yere gönderilmez.
+[package]
+name = "coach-voice"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+coach-core.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+sha2 = "0.11"
+ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
+
+# whisper.cpp'nin Rust sarmalayıcısı. C++ kaynağını derlediği için bilgisayarda CMake ister.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+whisper-rs = "=0.16.0"
+
+# Mac'te ekran kartını kullanır; aynı iş birkaç kat hızlı biter.
+[target.'cfg(target_os = "macos")'.dependencies]
+whisper-rs = { version = "=0.16.0", features = ["metal"] }
+
+[dev-dependencies]
+tempfile = "3"

@@ -2,8 +2,9 @@
 # birden çok projeyi tek çatı altında derler ve bağımlılık sürümlerini paylaştırır.
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/mentor", "crates/mcp", "src-tauri"]
-# `cargo test` tek başına çalıştırıldığında masaüstü kabuğunu derlemeyelim; o, sistem kütüphaneleri ister.
+members = ["crates/core", "crates/mentor", "crates/mcp", "crates/voice", "src-tauri"]
+# `cargo test` tek başına çalıştırıldığında masaüstü kabuğunu ve konuşma tanımayı derlemeyelim:
+# biri sistem kütüphaneleri, öteki CMake ister.
 default-members = ["crates/core", "crates/mentor", "crates/mcp"]
 
 [workspace.package]
@@ -16,6 +17,7 @@ publish = false
 [workspace.dependencies]
 coach-core = { path = "crates/core" }
 coach-mentor = { path = "crates/mentor" }
+coach-voice = { path = "crates/voice" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
