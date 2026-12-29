@@ -56,6 +56,18 @@ In spoken and video interviews, sound and video never leave your computer; the m
 
 The MCP server is separate: if you set it up, the chat app you connect can read your preparation status, your profile and your job list, including company names.
 
+## Speech models
+
+Spoken and video interviews use two kinds of model from Hugging Face. They are not in this repository or in the installer. Each one downloads only when you press its button, runs on your computer, and can be deleted in the app.
+
+| Used for | Model | Size | License |
+| --- | --- | --- | --- |
+| Turning your speech into text | [Whisper large-v3-turbo](https://huggingface.co/ggerganov/whisper.cpp), an open model by OpenAI, converted for whisper.cpp (q5_0) | 547 MiB | MIT |
+| The same, for less space and lower accuracy | [Whisper small](https://huggingface.co/ggerganov/whisper.cpp), converted for whisper.cpp (q5_1) | 181 MiB | MIT |
+| Reading questions aloud in a more natural voice (optional) | [Supertonic 3](https://huggingface.co/supertone-oss-archive/supertonic-3) by Supertone, run with ONNX Runtime | 383 MiB | [OpenRAIL-M](crates/voice/licenses/supertonic-3-OpenRAIL-M.txt), which restricts some uses |
+
+One Whisper model is enough. Each model stays under its own license, not TUTOD's. Supertonic 3 does not run on Intel Macs; there, the system voice reads the questions.
+
 ## Development
 
 You need [Rust](https://rustup.rs), [Node.js 22](https://nodejs.org), [CMake](https://cmake.org/download/) and [Tauri's system prerequisites](https://v2.tauri.app/start/prerequisites/).
