@@ -173,8 +173,9 @@ mod system {
         Vec::new()
     }
 
+    /// Süslü parantezli: Mac'teki gibi `Speaker::default()` ile kurulur, alansız yapı için Clippy bunu reddeder.
     #[derive(Default)]
-    pub struct Speaker;
+    pub struct Speaker {}
 
     impl Speaker {
         pub fn say(&mut self, _text: &str, _voice: &str, _pace: f32, _volume: f32) {}

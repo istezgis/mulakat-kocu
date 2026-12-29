@@ -33,7 +33,7 @@ fn example(lang: Lang) -> &'static str {
 
 /// 16 bit örnekler, küçük bayt önce: arayüz sesi böyle yollar.
 pub fn samples(bytes: &[u8]) -> Vec<f32> {
-    bytes.chunks_exact(2).map(|pair| f32::from(i16::from_le_bytes([pair[0], pair[1]])) / 32_768.0).collect()
+    bytes.as_chunks().0.iter().map(|pair| f32::from(i16::from_le_bytes(*pair)) / 32_768.0).collect()
 }
 
 /// Kayıtta konuşma yok mu? Motor sessizlikte ve uğultuda hiç söylenmemiş cümleler yazdığı için
