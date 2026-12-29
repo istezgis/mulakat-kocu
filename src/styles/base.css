@@ -69,6 +69,8 @@ pre {
   color: var(--on-code);
   font: 400 12.5px/1.65 "JetBrains Mono Variable", monospace;
   tab-size: 4;
+  /* "!=" ve "=>" klavyede yazıldığı gibi görünsün. */
+  font-variant-ligatures: none;
 }
 a {
   color: inherit;
