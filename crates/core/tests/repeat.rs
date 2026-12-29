@@ -233,20 +233,40 @@ fn new_questions_are_written_when_few_are_left_and_never_more_than_twice_a_day()
     let id = coach.start_writing(true, midnight).unwrap();
     coach.finish_writing(id, 0, Some("offline")).unwrap();
     assert!(!coach.refill_is_due(midnight + 30 * MINUTE).unwrap());
-    for hour in [2, 4] {
+    for hour in [2, 7] {
         assert!(coach.refill_is_due(midnight + hour * 3600).unwrap());
         let id = coach.start_writing(true, midnight + hour * 3600).unwrap();
         coach.finish_writing(id, 7, None).unwrap();
+        // İki parti aynı beş saatlik hakka düşmez.
+        assert!(!coach.refill_is_due(midnight + (hour + 4) * 3600).unwrap());
     }
-    assert!(!coach.refill_is_due(midnight + 8 * 3600).unwrap());
-    let id = coach.start_writing(false, midnight + 9 * 3600).unwrap();
+    assert!(!coach.refill_is_due(midnight + 13 * 3600).unwrap());
+    let id = coach.start_writing(false, midnight + 14 * 3600).unwrap();
     coach.finish_writing(id, 3, None).unwrap();
-    let today = coach.refill(midnight + 10 * 3600).unwrap();
+    let today = coach.refill(midnight + 15 * 3600).unwrap();
     assert_eq!((today.added, today.batches, today.max), (17, 2, 2));
     assert!(coach.refill_is_due(midnight + 27 * 3600).unwrap());
 
     coach.save_settings(&Settings { refill: false, ..coach.settings().unwrap() }).unwrap();
     assert!(!coach.refill_is_due(midnight + 27 * 3600).unwrap());
+}
+
+#[test]
+fn after_a_usage_limit_nothing_is_written_until_the_next_day() {
+    let mut coach = coach();
+    give(&mut coach, "rs-ownership", false, true, NOW);
+    let midnight = Store::in_memory().unwrap().day_start(NOW + DAY).unwrap();
+    let hits_the_limit = |coach: &Coach, at: i64| {
+        let id = coach.start_writing(true, at).unwrap();
+        coach.finish_writing(id, 0, Some("limit")).unwrap();
+    };
+    hits_the_limit(&coach, midnight + 8 * 3600);
+    assert!(!coach.refill_is_due(midnight + 20 * 3600).unwrap());
+    assert!(coach.refill_is_due(midnight + 25 * 3600).unwrap());
+    // Gece yarısına bir saat kala dolduysa yeni gün başlar başlamaz denenmez.
+    hits_the_limit(&coach, midnight + 47 * 3600);
+    assert!(!coach.refill_is_due(midnight + 49 * 3600).unwrap());
+    assert!(coach.refill_is_due(midnight + 53 * 3600).unwrap());
 }
 
 #[test]

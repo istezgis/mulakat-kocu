@@ -69,8 +69,10 @@ pub struct Coach {
 const FEW_LEFT: usize = 5;
 /// Uygulamanın kendiliğinden başlattığı parti sayısı, günde.
 const MAX_REFILLS: usize = 2;
-/// İki parti arasında en az bu kadar beklenir; hata verince de hemen yeniden denenmez.
-const REFILL_EVERY: i64 = 3600;
+/// Kendiliğinden başlayan iki parti arasında en az bu kadar beklenir: ikisi aynı beş saatlik hakka düşmesin.
+const REFILL_EVERY: i64 = 5 * 3600;
+/// Mentora hiç ulaşılamadıysa daha erken yeniden denenir.
+const RETRY_AFTER: i64 = 3600;
 /// Mentor hiç çalışmadan dönen hatalar. Hak harcanmadığı için partiden sayılmaz.
 const FREE_ERRORS: [&str; 4] = ["offline", "signed_out", "limit", "no_mentor"];
 /// "Sık çalışılan konu" bu kadar günün yanıtlarından anlaşılır.
@@ -654,8 +656,16 @@ impl Coach {
         if !self.settings()?.refill || self.store.attempts()?.is_empty() {
             return Ok(false);
         }
-        let last = self.store.writings(now - REFILL_EVERY)?;
-        Ok(last.iter().all(|writing| !writing.auto)
+        let today = self.store.day_start(now)?;
+        let resting = |writing: &store::Writing| match writing.error.as_deref() {
+            // Hak dolduysa o gün yeniden denenmez. Gece yarısına az kala dolduysa beş saat yine beklenir;
+            // beş saatlik hak o süre içinde mutlaka yenilenmiş olur.
+            Some("limit") => writing.at >= today || writing.at > now - REFILL_EVERY,
+            Some(error) if FREE_ERRORS.contains(&error) => writing.at > now - RETRY_AFTER,
+            _ => writing.at > now - REFILL_EVERY,
+        };
+        let recent = self.store.writings(today.min(now - REFILL_EVERY))?;
+        Ok(!recent.iter().any(|writing| writing.auto && resting(writing))
             && self.refills_today(now)? < MAX_REFILLS
             && !self.running_low(1, now)?.is_empty())
     }

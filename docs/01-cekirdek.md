@@ -449,7 +449,7 @@ Satır satır:
 
 `running_low`: sorulan seviyede 5'ten az görülmemiş sorusu kalan konular. Sıra, işlerdeki istek + son 14 gündeki çalışma + zayıflık toplamıdır; üçü de yoksa konu listeye girmez.
 
-`refill_is_due`: ayar açık mı, bugün 2 partiden az mı yazıldı, son denemenin üstünden bir saat geçti mi, azalan konu var mı? `start_writing` partiyi **yazmadan önce** kaydeder ki yarıda kapanan uygulama hakkı yeniden kullanmasın. Mentora hiç ulaşılamadıysa (internet yok, oturum kapalı) hak yanmaz.
+`refill_is_due`: ayar açık mı, bugün 2 partiden az mı yazıldı, kendiliğinden başlayan son partinin üstünden 5 saat geçti mi (iki parti aynı beş saatlik hakka düşmesin), azalan konu var mı? `start_writing` partiyi **yazmadan önce** kaydeder ki yarıda kapanan uygulama hakkı yeniden kullanmasın. Mentora hiç ulaşılamadıysa (internet yok, oturum kapalı) hak yanmaz, bir saat sonra yeniden denenir. Hak dolduysa o gün bir daha denenmez.
 
 `concepts_to_vary`: tekrarı yaklaşan ama başka sorusu olmayan en çok 2 kavram. Mentor bunları farklı bir durumla sorar; 2. kural böyle beslenir.
 

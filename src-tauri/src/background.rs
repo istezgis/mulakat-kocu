@@ -82,10 +82,12 @@ fn has_room(state: &AppState, mentor: &Cli) -> bool {
 
 /// Arka plan neden beklemeli? `None` ise beklemesi gerekmez.
 ///
-/// Okunamayan sınır dolu sayılır: yanlışlıkla harcamak, bir parti eksik yazmaktan kötüdür.
+/// Beş saatlik hakkı her hesap bildirmez (Claude çoğu zaman yalnızca haftalığı yazar). O zaman haftalık
+/// hakka bakılır; harcamayı çekirdekteki günlük parti sınırı ve partiler arası bekleme tutar.
+/// Haftalık da okunamıyorsa beklenir: yanlışlıkla harcamak, bir parti eksik yazmaktan kötüdür.
 fn why_wait(limits: &[Limit]) -> Option<&'static str> {
     match (left(limits, WEEK), left(limits, FIVE_HOURS)) {
-        (None, _) | (_, None) => Some("unknown"),
+        (None, _) => Some("unknown"),
         (Some(week), _) if week < KEEP_WEEKLY => Some("limit"),
         (_, Some(short)) if short < KEEP_SHORT => Some("short"),
         _ => None,
@@ -185,7 +187,7 @@ mod tests {
     }
 
     #[test]
-    fn background_work_waits_unless_both_limits_have_room() {
+    fn background_work_waits_unless_every_known_limit_has_room() {
         let wait = |short, week| why_wait(&[limit(FIVE_HOURS, short), limit(WEEK, week)]);
         assert_eq!(wait(50.0, 80.0), None);
         assert_eq!(wait(51.0, 10.0), Some("short"));
@@ -194,10 +196,11 @@ mod tests {
     }
 
     #[test]
-    fn an_unread_limit_counts_as_full() {
-        assert_eq!(why_wait(&[]), Some("unknown"));
+    fn without_a_five_hour_limit_the_weekly_one_decides_and_without_that_nothing_is_written() {
+        assert_eq!(why_wait(&[limit(WEEK, 80.0)]), None);
+        assert_eq!(why_wait(&[limit(WEEK, 81.0)]), Some("limit"));
         assert_eq!(why_wait(&[limit(FIVE_HOURS, 1.0)]), Some("unknown"));
-        assert_eq!(why_wait(&[limit(WEEK, 1.0)]), Some("unknown"));
+        assert_eq!(why_wait(&[]), Some("unknown"));
     }
 
     #[test]
