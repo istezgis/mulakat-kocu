@@ -20,6 +20,10 @@ whisper-rs = "=0.16.0"
 # Mac'te ekran kartını kullanır; aynı iş birkaç kat hızlı biter.
 [target.'cfg(target_os = "macos")'.dependencies]
 whisper-rs = { version = "=0.16.0", features = ["metal"] }
+# macOS'un konuşma sentezi. Uygulama penceresinin tarayıcısı doğal sesleri göstermiyor, burası gösteriyor.
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-avf-audio = "0.3"
 
 [dev-dependencies]
 tempfile = "3"

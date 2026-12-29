@@ -5,6 +5,7 @@
 
 pub mod hear;
 pub mod model;
+pub mod speak;
 
 use std::io::ErrorKind;
 
