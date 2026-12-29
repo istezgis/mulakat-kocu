@@ -8,7 +8,7 @@
 - `license-file`: kapalı lisansın standart kodu olmadığı için dosya gösterilir. `publish = false` paketin yanlışlıkla crates.io'ya gönderilmesini engeller.
 - `lto = "thin"`, `strip = true`: yayın sürümü daha küçük ve hızlı.
 
-`whisper-rs` C++ kodu derler: **CMake** ve Clang gerekir. Mac'te Clang, Xcode araçlarıyla gelir; CMake gelmez. Başka yerde kurulu bir CMake'i göstermek için `export CMAKE=/yol/cmake` yeter. `crates/voice/build.rs` Mac'te Apple derleyicisinin `clang_rt.osx` kitaplığını bağlar: macOS 12'yi desteklerken Metal kodu sürüm sorar, cevabı orada durur. Bu hata yalnızca `tauri build` ile çıkar. Windows ve GitHub üzerindeki derleme bu paketle henüz denenmedi.
+`whisper-rs` C++ kodu derler: **CMake** ve Clang gerekir. Mac'te Clang, Xcode araçlarıyla gelir; CMake gelmez. Başka yerde kurulu bir CMake'i göstermek için `export CMAKE=/yol/cmake` yeter. `crates/voice/build.rs` Mac'te Apple derleyicisinin `clang_rt.osx` kitaplığını bağlar: macOS 13.4'yi desteklerken Metal kodu sürüm sorar, cevabı orada durur. Bu hata yalnızca `tauri build` ile çıkar. Windows ve GitHub üzerindeki derleme bu paketle henüz denenmedi.
 
 `Cargo.lock` ve `package-lock.json` depodadır: herkes aynı sürümleri derler.
 
