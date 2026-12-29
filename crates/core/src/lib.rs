@@ -50,8 +50,8 @@ use session::{Reason, SESSION_SIZE, Scope};
 use store::{Attempt, SavedJob, Store, StoredFile};
 use usage::{MentorRequest, Usage};
 use view::{
-    Brief, BriefDocument, BriefTopic, Feedback, JobView, Known, LastAnswer, Overview, QuestionView, Refill,
-    Settings, TopicView, Trap,
+    Brief, BriefDocument, BriefTopic, Feedback, JobView, Known, LastAnswer, Overview, Pace, QuestionView,
+    Refill, Settings, TopicView, Trap,
 };
 
 /// Uygulamanın beyni: soru bankası ile kayıtları bir araya getirir.
@@ -617,6 +617,11 @@ impl Coach {
             read_aloud: get("read_aloud", "on")? == "on",
             voice_tr: get("voice_tr", "")?,
             voice_en: get("voice_en", "")?,
+            voice_pace: match get("voice_pace", "")?.as_str() {
+                "slow" => Pace::Slow,
+                "fast" => Pace::Fast,
+                _ => Pace::Normal,
+            },
             profile_offered: get("profile_offered", "")? == "yes",
         })
     }
@@ -637,6 +642,12 @@ impl Coach {
         self.store.set_setting("read_aloud", if settings.read_aloud { "on" } else { "off" })?;
         self.store.set_setting("voice_tr", &settings.voice_tr)?;
         self.store.set_setting("voice_en", &settings.voice_en)?;
+        let pace = match settings.voice_pace {
+            Pace::Slow => "slow",
+            Pace::Normal => "normal",
+            Pace::Fast => "fast",
+        };
+        self.store.set_setting("voice_pace", pace)?;
         self.store.set_setting("profile_offered", if settings.profile_offered { "yes" } else { "" })?;
         if settings.lang != self.lang {
             self.lang = settings.lang;

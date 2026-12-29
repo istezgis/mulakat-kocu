@@ -11,7 +11,7 @@ fn main() {
     for lang in [Lang::Tr, Lang::En] {
         for voice in of(voices(), lang) {
             let start = Instant::now();
-            speaker.say("Servis yavaşladı. İlk neye bakarsınız?", &voice.id, 0.01);
+            speaker.say("Servis yavaşladı. İlk neye bakarsınız?", &voice.id, 1.0, 0.01);
             let mut ending = Ending::new(start);
             while !ending.reached(speaker.speaking(), Instant::now()) {
                 turn();

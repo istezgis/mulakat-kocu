@@ -1,19 +1,20 @@
 //! Sesli ve görüntülü provanın komutları: dil dosyası, yazıya çevirme, kaydı saklama.
 //!
 //! Mikrofonu ve kamerayı arayüz açar, iznini işletim sistemi sorar. Buraya biten kaydın
-//! baytları gelir; internete çıkan tek komut dosya indirmedir.
+//! baytları gelir; internete yalnızca dosya indiren komutlar çıkar.
 
 use std::cell::RefCell;
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{PoisonError, mpsc};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 use coach_core::model::Lang;
+use coach_core::view::Pace;
 use coach_voice::model::{self, Online, SPECS, Shelf, Shown, Size, Spec};
 use coach_voice::speak::{self, Ending, Speaker, Voice};
-use coach_voice::{Error, hear};
+use coach_voice::{Error, hear, natural, script};
 use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Emitter, State};
@@ -185,36 +186,178 @@ mod tests {
     }
 }
 
-/// Bir dilin kurulu sesleri, en doğalı önce. Mac dışında boştur; arayüz tarayıcının sesini kullanır.
+/// Doğal sesin durumu ve indirmeden önce gösterilen lisansı.
+#[derive(Serialize)]
+pub struct NaturalVoice {
+    /// Bu işlemcide çalışır mı?
+    supported: bool,
+    #[serde(flatten)]
+    files: natural::Shown,
+    license: &'static str,
+}
+
+/// Bellekteki model; bir süre okunmayınca bırakılır.
+static NATURAL: Mutex<Option<natural::Engine>> = Mutex::new(None);
+/// Dosyaların özeti bu açılışta denetlendi mi?
+static NATURAL_CHECKED: AtomicBool = AtomicBool::new(false);
+/// Model bellekte yüzlerce MB tutar; prova bitince boşuna durmasın.
+const REST: Duration = Duration::from_secs(5 * 60);
+
+fn natural_shelf() -> CommandResult<natural::Shelf> {
+    Ok(natural::Shelf::new(data_folder().map_err(Error::from)?.join("models")))
+}
+
+fn natural_now() -> CommandResult<NaturalVoice> {
+    let files = natural_shelf()?.shown();
+    Ok(NaturalVoice { supported: natural::SUPPORTED, files, license: natural::LICENSE })
+}
+
+#[tauri::command(async)]
+pub fn natural_voice() -> CommandResult<NaturalVoice> {
+    safely(natural_now)
+}
+
+#[tauri::command(async)]
+pub fn download_natural(app: AppHandle, state: State<AppState>) -> CommandResult<NaturalVoice> {
+    safely(|| {
+        let shelf = natural_shelf()?;
+        let total = shelf.shown().bytes;
+        let working = state.works.start(Work::Natural);
+        let mut told = u64::MAX;
+        let done = shelf.download(&Online::at(natural::HOME), &working.cancel(), &mut |have| {
+            let percent = have * 100 / total;
+            if percent != told {
+                told = percent;
+                let _ = app.emit("natural", have);
+            }
+        });
+        match done {
+            Err(Error::Broken) => Err(Failure { code: "natural_broken", message: Error::Broken.to_string() }),
+            Err(error) => Err(error.into()),
+            Ok(()) => natural_now(),
+        }
+    })
+}
+
+#[tauri::command(async)]
+pub fn remove_natural() -> CommandResult<NaturalVoice> {
+    safely(|| {
+        // Okuyorsa sussun, dosyalar serbest kalsın.
+        READING.fetch_add(1, Ordering::SeqCst);
+        *engine() = None;
+        NATURAL_CHECKED.store(false, Ordering::SeqCst);
+        natural_shelf()?.remove()?;
+        natural_now()
+    })
+}
+
+fn engine() -> MutexGuard<'static, Option<natural::Engine>> {
+    NATURAL.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Bir dilin sesleri: indirildiyse doğal ses, sonra sistemin sesleri. Boşsa arayüz tarayıcının sesini kullanır.
 #[tauri::command(async)]
 pub fn voices(lang: Lang) -> Vec<Voice> {
-    speak::of(speak::voices(), lang)
+    let ready = natural::SUPPORTED && natural_shelf().is_ok_and(|shelf| shelf.shown().ready);
+    let mut all = if ready { natural::voices(lang) } else { Vec::new() };
+    all.extend(speak::of(speak::voices(), lang));
+    all
 }
 
 /// Metni okur ve okuma bitince döner. `voice` boşsa ya da silinmişse en doğal ses okur.
+///
+/// Doğal ses çalışmazsa soru sessiz kalmaz, sistemin sesi okur; dönen kod nedenini söyler.
 #[tauri::command(async)]
-pub fn speak(app: AppHandle, text: String, lang: Lang, voice: String) -> CommandResult<()> {
+pub fn speak(
+    app: AppHandle,
+    text: String,
+    lang: Lang,
+    voice: String,
+    pace: Pace,
+) -> CommandResult<Option<&'static str>> {
     safely(|| {
         let voices = voices(lang);
-        let Some(voice) = speak::pick(&voices, &voice).map(|voice| voice.id.clone()) else { return Ok(()) };
+        let Some(voice) = speak::pick(&voices, &voice).map(|voice| voice.id.clone()) else {
+            return Ok(None);
+        };
         let mine = READING.fetch_add(1, Ordering::SeqCst) + 1;
-        on_main(&app, move |speaker| {
-            // Sıraya girerken yerine yenisi istendiyse ya da durdurulduysa hiç başlama.
-            if READING.load(Ordering::SeqCst) == mine {
-                speaker.say(&text, &voice, 1.0);
-            }
-        });
-        let start = Instant::now();
-        let mut ending = Ending::new(start);
-        while READING.load(Ordering::SeqCst) == mine && start.elapsed() < MAX_READING {
-            std::thread::sleep(Duration::from_millis(100));
-            let Some(speaking) = on_main(&app, |speaker| speaker.speaking()) else { break };
-            if ending.reached(speaking, Instant::now()) {
-                break;
-            }
+        let go = move || READING.load(Ordering::SeqCst) == mine;
+        let Some(style) = natural::style_of(&voice) else {
+            read_with_system(&app, text, voice, pace, go);
+            return Ok(None);
+        };
+        on_main(&app, |speaker| speaker.stop());
+        let Err(error) = read_naturally(&text, lang, style, pace, &go) else { return Ok(None) };
+        eprintln!("doğal ses okuyamadı: {error}");
+        let system = speak::of(speak::voices(), lang);
+        if let Some(voice) = system.first().filter(|_| go()) {
+            read_with_system(&app, text, voice.id.clone(), pace, go);
         }
-        Ok(())
+        Ok(Some(error.code()))
     })
+}
+
+fn read_naturally(
+    text: &str,
+    lang: Lang,
+    style: &str,
+    pace: Pace,
+    go: &dyn Fn() -> bool,
+) -> coach_voice::Result<()> {
+    // Kilit okuma boyunca tutulur; durdurulan okuma onu hemen bırakır.
+    let mut loaded = engine();
+    if !go() {
+        return Ok(());
+    }
+    let mut output = natural::Speakers::open(1.0)?;
+    if loaded.is_none() {
+        let shelf = natural::Shelf::new(data_folder()?.join("models"));
+        let never = AtomicBool::new(false);
+        if !NATURAL_CHECKED.load(Ordering::SeqCst) {
+            shelf.check(&never)?;
+            NATURAL_CHECKED.store(true, Ordering::SeqCst);
+        }
+        *loaded = Some(shelf.engine(&never)?);
+    }
+    let model = loaded.as_mut().ok_or(Error::Missing)?;
+    let mut reader = model.voice(lang, style, pace.factor())?;
+    let start = Instant::now();
+    let in_time = || go() && start.elapsed() < MAX_READING;
+    let result = natural::read(&script::pieces(text, lang), &mut reader, &mut output, &in_time);
+    drop(reader);
+    drop(loaded);
+    let last = READING.load(Ordering::SeqCst);
+    std::thread::spawn(move || {
+        std::thread::sleep(REST);
+        if READING.load(Ordering::SeqCst) == last {
+            *engine() = None;
+        }
+    });
+    result
+}
+
+fn read_with_system(
+    app: &AppHandle,
+    text: String,
+    voice: String,
+    pace: Pace,
+    go: impl Fn() -> bool + Copy + Send + 'static,
+) {
+    on_main(app, move |speaker| {
+        // Sıraya girerken yerine yenisi istendiyse ya da durdurulduysa hiç başlama.
+        if go() {
+            speaker.say(&text, &voice, pace.factor(), 1.0);
+        }
+    });
+    let start = Instant::now();
+    let mut ending = Ending::new(start);
+    while go() && start.elapsed() < MAX_READING {
+        std::thread::sleep(Duration::from_millis(100));
+        let Some(speaking) = on_main(app, |speaker| speaker.speaking()) else { break };
+        if ending.reached(speaking, Instant::now()) {
+            break;
+        }
+    }
 }
 
 #[tauri::command(async)]

@@ -21,6 +21,8 @@ pub enum Work {
     Talk,
     /// Konuşma tanıma dosyasını indirme.
     Voice,
+    /// Doğal sesi indirme.
+    Natural,
     /// Konuşmayı yazıya çevirme.
     Hearing,
 }
@@ -38,6 +40,7 @@ impl Work {
             Work::Rehearsal => "rehearsal",
             Work::Talk => "talk",
             Work::Voice => "voice",
+            Work::Natural => "natural",
             Work::Hearing => "hearing",
         }
     }
@@ -54,7 +57,7 @@ impl Work {
 
     /// Mentor hesabını kullanıyor mu? Çıkış yapmak ötekileri etkilemez.
     fn needs_mentor(self) -> bool {
-        !matches!(self, Work::Voice | Work::Hearing)
+        !matches!(self, Work::Voice | Work::Natural | Work::Hearing)
     }
 }
 

@@ -6,7 +6,7 @@
  */
 import { createContext, useContext } from "react";
 import type { Area } from "./areas";
-import type { BadQuestion, ErrorCode, Lang, Level, LevelChoice, MentorChoice, Need, Outcome, Provider, RehearsalFormat, RehearsalKind, Spender, State, VoiceFile } from "./api";
+import type { BadQuestion, ErrorCode, Lang, Level, LevelChoice, MentorChoice, Need, Outcome, Pace, Provider, RehearsalFormat, RehearsalKind, Spender, State, VoiceFile } from "./api";
 
 /** "Sesi dinle" düğmesinin okuduğu cümleler: arayüzün değil, sesin dilinde. */
 const SAMPLES = {
@@ -539,6 +539,9 @@ const tr = {
     reader: "Soruyu okuyan ses",
     readAloud: "Sesli ve görüntülü provada",
     readAloudChoices: { on: "Soru sesli okunsun", off: "Sesli okuma kapalı" },
+    pace: "Okuma hızı",
+    paces: { slow: "Yavaş", normal: "Olağan", fast: "Hızlı" } satisfies Record<Pace, string>,
+    fell: "Doğal ses okuyamadı, bu cümleyi bilgisayarın kendi sesi okudu. Sorun sürerse doğal sesi silip yeniden indir.",
     read: "Soruyu oku",
     readerOf: (lang: string) => `${lang} ses`,
     female: "kadın",
@@ -576,6 +579,7 @@ const tr = {
     redo: "Yeniden söyle",
     check: "Yanlış yazılan sözü düzelt. Mentora yalnızca bu metin gider.",
     privacy: "Ses kaydı saklanmaz ve bu bilgisayardan çıkmaz.",
+    filmPrivacy: "Görüntün ve sesin bu bilgisayardan çıkmaz. Saklamadığın kayıtlar silinir.",
     mirror: "Kendi görüntün",
     noCamera: "Kamera olmadan da konuşarak cevaplayabilirsin.",
     films: "Kayıtların",
@@ -586,6 +590,33 @@ const tr = {
     hide: "Listeden kaldır",
     dropAll: "Hepsini sil",
     dropAllAsk: "Listedeki kayıtlar silinsin mi? Sakladıkların klasörde kalır.",
+  },
+
+  natural: {
+    name: "Doğal ses",
+    offer: "Bilgisayarın sesi yapay geliyorsa daha doğal bir ses indirebilirsin. Türkçe ve İngilizce okur, internetsiz çalışır, soruların bu bilgisayardan çıkmaz. Sesi yapay zekâ üretir.",
+    ready: "Doğal ses indirildi. Bu sesi yapay zekâ üretir, gerçek bir kişi konuşmaz.",
+    made: "Soruları okuyan sesi yapay zekâ üretir.",
+    download: "Doğal sesi indir",
+    offerTitle: "Daha doğal bir ses ister misin?",
+    source: "kaynak:",
+    license: "Lisans ve kullanım kuralları",
+    accept: "İndirirsen lisanstaki kullanım kurallarını kabul edersin.",
+    rules: "Ses modelini Supertone Inc. yaptı ve OpenRAIL-M lisansıyla yayımladı. Model şunlar için kullanılamaz:",
+    forbidden: [
+      "Yasalara aykırı işler",
+      "Çocuklara zarar vermek ya da onları sömürmek",
+      "Başkasına zarar vermek için yalan bilgi ya da kişisel veri üretmek veya yaymak",
+      "Makine üretimi olduğunu açıkça söylemeden içerik yayımlamak",
+      "Birini karalamak, taciz etmek ya da izinsiz taklit etmek",
+      "Kişinin yasal haklarını etkileyen kararları tümüyle otomatik vermek",
+      "Kişileri ya da grupları davranışı, kişiliği veya korunan özellikleri yüzünden ayrımcılığa uğratmak",
+      "Bir grubun yaşından, durumundan ya da zayıflığından yararlanıp zarar vermek",
+      "Tıbbi tavsiye vermek ya da tıbbi sonuç yorumlamak",
+      "Yargı, kolluk, göç ya da iltica işlerinde kişiler hakkında tahmin üretmek",
+    ],
+    original: "Bağlayıcı olan, lisansın İngilizce aslıdır:",
+    removeAsk: "Doğal ses silinsin mi? Sorular yine bilgisayarın kendi sesiyle okunur.",
   },
 
   score: {
@@ -701,6 +732,7 @@ const tr = {
     doc_no_text: "Dosyada seçilebilir metin yok, taranmış resim olabilir. İlan metnini kopyalayıp yapıştır.",
     voice_missing: "Konuşma tanıma dosyası yok. Ayarlar'dan indirebilir ya da yazarak cevaplayabilirsin.",
     voice_broken: "Konuşma tanıma dosyası bozuk. Ayarlar'dan silip yeniden indir.",
+    natural_broken: "İnen ses dosyası bozuk çıktı ve silindi. Yeniden deneyince yalnızca o dosya iner.",
     voice_download: "İndirme yarım kaldı. İnen bölüm duruyor, yeniden deneyince kaldığı yerden sürer.",
     voice_silent: "Kayıtta konuşma duyulmadı. Mikrofonun açık olduğunu kontrol edip yeniden söyle.",
     voice_failed: "Konuşman yazıya çevrilemedi. Kayıt duruyor, yeniden deneyebilirsin.",
@@ -1227,6 +1259,9 @@ const en: Texts = {
     reader: "Voice that reads the questions",
     readAloud: "In voice and video rehearsals",
     readAloudChoices: { on: "Read questions aloud", off: "Don't read aloud" },
+    pace: "Reading speed",
+    paces: { slow: "Slow", normal: "Normal", fast: "Fast" },
+    fell: "The natural voice couldn't read this, so your computer's own voice did. If it keeps happening, delete the natural voice and download it again.",
     read: "Read the question",
     readerOf: (lang) => `${lang} voice`,
     female: "female",
@@ -1264,6 +1299,7 @@ const en: Texts = {
     redo: "Say it again",
     check: "Correct any wrong words. Only this text goes to your mentor.",
     privacy: "The sound isn't kept and doesn't leave this computer.",
+    filmPrivacy: "Your video and voice don't leave this computer. Recordings you don't keep are deleted.",
     mirror: "Your own video",
     noCamera: "You can still answer by speaking without the camera.",
     films: "Your recordings",
@@ -1274,6 +1310,33 @@ const en: Texts = {
     hide: "Remove from list",
     dropAll: "Delete all",
     dropAllAsk: "Delete the recordings in this list? The ones you kept stay in the folder.",
+  },
+
+  natural: {
+    name: "Natural voice",
+    offer: "If your computer's voice sounds artificial, you can download a more natural one. It reads Turkish and English, works offline, and your questions never leave this computer. The voice is generated by AI.",
+    ready: "The natural voice is downloaded. It is generated by AI; no real person is speaking.",
+    made: "The voice that reads the questions is generated by AI.",
+    download: "Download natural voice",
+    offerTitle: "Want a more natural voice?",
+    source: "source:",
+    license: "Licence and rules of use",
+    accept: "By downloading it you accept the rules of use in the licence.",
+    rules: "The voice model was made by Supertone Inc. and published under the OpenRAIL-M licence. The model may not be used to:",
+    forbidden: [
+      "Break any law",
+      "Harm or exploit children",
+      "Create or spread false information or personal data to harm someone",
+      "Publish content without clearly saying it is machine generated",
+      "Defame or harass someone, or impersonate them without consent",
+      "Make fully automated decisions that affect a person's legal rights",
+      "Discriminate against people or groups for their behaviour, personality or protected characteristics",
+      "Exploit a group's age, situation or vulnerability in a way that causes harm",
+      "Give medical advice or interpret medical results",
+      "Make predictions about people in justice, law enforcement, immigration or asylum matters",
+    ],
+    original: "The original licence text is the binding one:",
+    removeAsk: "Delete the natural voice? Questions will be read by your computer's own voice again.",
   },
 
   score: {
@@ -1385,6 +1448,7 @@ const en: Texts = {
     doc_no_text: "The file has no selectable text, it may be a scanned image. Copy and paste the posting text.",
     voice_missing: "The speech recognition file is missing. Download it in Settings, or type your answer.",
     voice_broken: "The speech recognition file is damaged. Delete it in Settings and download it again.",
+    natural_broken: "A downloaded voice file was damaged and has been deleted. Trying again downloads only that file.",
     voice_download: "The download stopped. What you have is kept, and trying again continues from there.",
     voice_silent: "No speech was heard in the recording. Check that your microphone is on and say it again.",
     voice_failed: "Your speech couldn't be turned into text. The recording is still here, so you can try again.",

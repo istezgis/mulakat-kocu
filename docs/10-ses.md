@@ -37,13 +37,31 @@ pub fn samples(bytes: &[u8]) -> Vec<f32> {
 
 ## `reading.ts`: soruyu okumak
 
-Mac'te okumayı Rust yapar (`crates/voice/src/speak.rs`, `AVSpeechSynthesizer`), öteki sistemlerde pencerenin `speechSynthesis`'i. İkisi de bilgisayarın kendi sesidir. Tarayıcıda yalnızca `localService` olan sesler kullanılır; ötekiler metni internete yollar. O dilde ses yoksa uygulama bunu yazar, soru ekranda kalır.
+Doğal ses indirildiyse o okur (aşağıda). Yoksa Mac'te okumayı Rust yapar (`crates/voice/src/speak.rs`, `AVSpeechSynthesizer`), öteki sistemlerde pencerenin `speechSynthesis`'i; ikisi de bilgisayarın kendi sesidir. Tarayıcıda yalnızca `localService` olan sesler kullanılır; ötekiler metni internete yollar. O dilde ses yoksa uygulama bunu yazar, soru ekranda kalır.
 
 - **Hangi ses?** Ayarlar'da seçilen; seçilmediyse kurulu en doğal ses. Her ses "Sesi dinle" ile denenir, sesli okuma kapatılabilir.
 - **Siri'nin sesleri listede yoktur.** macOS onları yalnızca Apple'ın kendi programlarına açar. `swift` komutuyla denerken görünmeleri yanıltır, çünkü o komutu Apple imzalar.
 - Sentezleyici **ana iş parçacığında** kurulur (`on_main`, WPF'teki `Dispatcher.Invoke`). Başka yerde olay döngüsü dönmediği için konuşmadan biter.
 - Sentezleyici "konuşuyorum" demeye biraz geç başlar. `Ending` bitişi ancak konuşma başladıktan sonra sayar.
 - Bu bilgisayardaki sesleri duyulmayacak kadar kısık denemek için: `cargo run -p coach-voice --example voices`
+
+## `natural.rs`: doğal ses
+
+Supertonic 3 modeli soruyu bu bilgisayarda seslendirir. Kuruluma konmaz; kullanıcı "Doğal sesi indir"e basınca 401 MB iner.
+
+```
+cümle ─► script.rs (okunuş, temizlik) ─► süre ─► metin kodu ─► 8 adımda gürültüden sese ─► dalga ─► hoparlör
+```
+
+- **Dosyalar:** `ITEMS` 17 dosyanın adını, boyunu ve özetini tutar. Adres tek bir commit'e sabittir. Büyüklerin SHA-256'sı, küçüklerin git dosya kimliği (SHA-1) denetlenir, çünkü kaynak küçükler için yalnızca onu yayımlıyor.
+- **Motor:** `ort` paketi, ONNX Runtime 1.31'in Rust bağı. C#'taki `InferenceSession` ile aynı kütüphanedir. Derlerken hazır kitaplığı `cdn.pyke.io`'dan indirir (paketi yazanların sunucusu, Microsoft'un değil); SHA-256'sı paketin içinde sabittir. Kullanım bilgisi gönderimi kapatılır.
+- **Intel Mac'te yoktur**, o işlemciye hazır kitaplık çıkmıyor. Kod `cfg` ile dışarıda kalır (C#'ta `#if`), düğme görünmez, sistemin sesi okur.
+- **Beklememek için:** `read` bir cümleyi çalarken sonrakini ayrı iş parçacığında üretir. Aradaki `mpsc` kanalı C#'taki `Channel<T>`'dir.
+- **Bozulursa:** doğal ses okuyamazsa aynı soruyu sistemin sesi okur, "Sesi dinle" bunu söyler.
+- **Bellek:** model beş dakika okumayınca bellekten bırakılır.
+- **Okunuş sözlüğü** `script.rs` içindedir ("C#" → "si şarp"). Kulakla denetlenmedi, sesi duydukça düzeltilir.
+- **Lisans:** model OpenRAIL-M ile gelir. Yasakladığı kullanımlar ve metnin aslı düğmenin üstünde durur; sesin yapay olduğu Ayarlar'da ve provada yazar. Metinler `crates/voice/licenses/` içindedir ve kurulumla birlikte gelir.
+- **Testler** gerçek modeli indirmez. `tests/natural.rs` dört minik ONNX modelini bayt bayt yazar ve gerçek motorda çalıştırır: ad ve boyut yanlışını yakalar, sesin güzelliğini ölçmez.
 
 ## `camera.ts` ve `Films.tsx`: görüntü
 

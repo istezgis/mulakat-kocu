@@ -91,6 +91,7 @@ mod system {
     use objc2_avf_audio::{
         AVSpeechBoundary, AVSpeechSynthesisVoice, AVSpeechSynthesisVoiceGender,
         AVSpeechSynthesisVoiceQuality, AVSpeechSynthesizer, AVSpeechUtterance,
+        AVSpeechUtteranceDefaultSpeechRate,
     };
     use objc2_foundation::NSString;
 
@@ -131,8 +132,8 @@ mod system {
     }
 
     impl Speaker {
-        /// `volume`: 0 ile 1 arası; testler sessiz okur.
-        pub fn say(&mut self, text: &str, voice: &str, volume: f32) {
+        /// `pace`: 1 olağan hız. `volume`: 0 ile 1 arası; testler sessiz okur.
+        pub fn say(&mut self, text: &str, voice: &str, pace: f32, volume: f32) {
             self.stop();
             // Durdurulan sentezleyici hemen ardından gelen metni yutabiliyor; yenisi temiz başlar.
             *self = Self::default();
@@ -143,6 +144,7 @@ mod system {
                     let words = AVSpeechUtterance::speechUtteranceWithString(&NSString::from_str(sentence));
                     words.setVoice(voice.as_deref());
                     words.setVolume(volume);
+                    words.setRate(AVSpeechUtteranceDefaultSpeechRate * pace);
                     words.setPostUtteranceDelay(PAUSE);
                     self.0.speakUtterance(&words);
                 }
@@ -175,7 +177,7 @@ mod system {
     pub struct Speaker;
 
     impl Speaker {
-        pub fn say(&mut self, _text: &str, _voice: &str, _volume: f32) {}
+        pub fn say(&mut self, _text: &str, _voice: &str, _pace: f32, _volume: f32) {}
         pub fn stop(&self) {}
         pub fn speaking(&self) -> bool {
             false

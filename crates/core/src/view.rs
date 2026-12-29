@@ -224,9 +224,32 @@ pub struct Settings {
     pub voice_tr: String,
     #[serde(default)]
     pub voice_en: String,
+    /// Okuma hızı.
+    #[serde(default)]
+    pub voice_pace: Pace,
     /// Prova ekranındaki "Özgeçmişini ekle" önerisi bir kez gösterilir.
     #[serde(default)]
     pub profile_offered: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Pace {
+    Slow,
+    #[default]
+    Normal,
+    Fast,
+}
+
+impl Pace {
+    /// Olağan hızın kaç katı?
+    pub fn factor(self) -> f32 {
+        match self {
+            Pace::Slow => 0.85,
+            Pace::Normal => 1.0,
+            Pace::Fast => 1.2,
+        }
+    }
 }
 
 fn yes() -> bool {

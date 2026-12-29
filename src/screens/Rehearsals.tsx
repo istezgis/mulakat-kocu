@@ -22,6 +22,8 @@ import { useMentor } from "../mentor/MentorContext";
 import { type Film } from "../rehearsal/Films";
 import { RehearsalReport } from "../rehearsal/RehearsalReport";
 import { RehearsalRun } from "../rehearsal/RehearsalRun";
+import { NaturalFiles } from "../rehearsal/NaturalFiles";
+import { isNatural, voiceOf } from "../rehearsal/reading";
 import { VoiceFiles } from "../rehearsal/VoiceFiles";
 import { Busy, Choice, Confirm, Cost } from "../ui";
 
@@ -102,6 +104,7 @@ function NewRehearsal({ jobs, job, lang, onJob, onAddJob, onStarted, onChange, s
   const [planning, setPlanning] = useState(false);
   const [failure, setFailure] = useState<Failure>();
   const voice = useLoad(api.voiceFiles);
+  const natural = useLoad(api.naturalVoice);
   const spoken = choice.format !== "written";
   const deaf = spoken && !voice.data?.some((file) => file.ready);
   const target = jobs.find((one) => one.id === job) ?? jobs[0];
@@ -163,6 +166,15 @@ function NewRehearsal({ jobs, job, lang, onJob, onAddJob, onStarted, onChange, s
               <p>{t.voice.needed}</p>
               <VoiceFiles files={voice} />
             </div>
+          )}
+          {spoken && settings.read_aloud && natural.data?.ready && isNatural(voiceOf(settings, choice.lang)) && (
+            <p className="muted">{t.natural.made}</p>
+          )}
+          {spoken && settings.read_aloud && natural.data?.supported && !natural.data.ready && (
+            <details className="fold" open={natural.data.have > 0 || undefined}>
+              <summary>{t.natural.offerTitle}</summary>
+              <NaturalFiles voice={natural} onSave={(part) => void onSave({ ...settings, ...part }).catch(() => {})} />
+            </details>
           )}
           <div className="rehearsal-pair">
             <Choice<Lang>

@@ -5,32 +5,38 @@
  * Öteki sistemlerde ses listesi boş gelir ve tarayıcının sesi kullanılır.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type Lang, type Settings } from "../api";
+import { api, type Lang, type Pace, type Settings } from "../api";
 
 /** Ses listesi sayfa açıldıktan kısa süre sonra dolar; bu kadar beklenir. */
 const WAIT = 2000;
+/** Rust'taki `Pace::factor` ile aynı. */
+const RATES: Record<Pace, number> = { slow: 0.85, normal: 1, fast: 1.2 };
 
 /** `silent`: bu dilde bir ses kurulu değil. */
 export type Reading = { state: "waiting" | "reading" | "idle" | "silent"; read: () => void; stop: () => void };
 
 /** Okuma bitince çözülen söz veren okuyucu. */
-type Speaker = { speak: (text: string) => Promise<void>; stop: () => void };
+type Speaker = { speak: (text: string) => Promise<unknown>; stop: () => void };
 
 export const voiceOf = (settings: Settings, lang: Lang) => (lang === "tr" ? settings.voice_tr : settings.voice_en);
 
-async function speakerFor(lang: Lang, voice: string): Promise<Speaker | undefined> {
+/** Boş seçim, indirilmişse doğal ses demektir. */
+export const isNatural = (voice: string) => voice === "" || voice.startsWith("supertonic:");
+
+async function speakerFor(lang: Lang, voice: string, pace: Pace): Promise<Speaker | undefined> {
   const native = await api.voices(lang).catch(() => []);
   if (native.length > 0) {
-    return { speak: (text) => api.speak(text, lang, voice), stop: () => void api.hush().catch(() => {}) };
+    return { speak: (text) => api.speak(text, lang, voice, pace), stop: () => void api.hush().catch(() => {}) };
   }
   const browser = await browserVoice(lang);
   if (!browser) return undefined;
   return {
     speak: (text) =>
-      new Promise((done) => {
+      new Promise<void>((done) => {
         const words = new SpeechSynthesisUtterance(text);
         words.voice = browser;
         words.lang = browser.lang;
+        words.rate = RATES[pace];
         words.onend = words.onerror = () => done();
         window.speechSynthesis.cancel();
         window.speechSynthesis.speak(words);
@@ -54,7 +60,7 @@ async function browserVoice(lang: Lang): Promise<SpeechSynthesisVoice | undefine
 }
 
 /** `on` iken okunabilir, kapanınca susar. `aloud`: soru gelir gelmez kendiliğinden okunur. */
-export function useReading(text: string, lang: Lang, voice: string, on: boolean, aloud: boolean): Reading {
+export function useReading(text: string, lang: Lang, voice: string, pace: Pace, on: boolean, aloud: boolean): Reading {
   const [state, setState] = useState<Reading["state"]>("waiting");
   const speaker = useRef<Speaker>(undefined);
   /** Kaçıncı okuma; durdurulan okumanın geç gelen bitişi yenisini bitmiş göstermesin. */
@@ -76,7 +82,7 @@ export function useReading(text: string, lang: Lang, voice: string, on: boolean,
   useEffect(() => {
     if (!on) return;
     let gone = false;
-    void speakerFor(lang, voice).then((found) => {
+    void speakerFor(lang, voice, pace).then((found) => {
       if (gone) return;
       speaker.current = found;
       if (!found) setState("silent");
@@ -87,7 +93,7 @@ export function useReading(text: string, lang: Lang, voice: string, on: boolean,
       gone = true;
       stop();
     };
-  }, [on, aloud, lang, voice, read, stop]);
+  }, [on, aloud, lang, voice, pace, read, stop]);
 
   return { state, read, stop };
 }

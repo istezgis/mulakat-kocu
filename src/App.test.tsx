@@ -33,6 +33,7 @@ const settings: Settings = {
   read_aloud: true,
   voice_tr: "",
   voice_en: "",
+  voice_pace: "normal",
   profile_offered: true,
 };
 const topic = (id: string, name: string, score: number | null): Topic => ({
@@ -135,6 +136,7 @@ beforeEach(() => {
     rehearsals: () => [],
     voices: () => [],
     voice_files: () => [ready, small],
+    natural_voice: () => ({ supported: false, bytes: 1, have: 0, ready: false, license: "" }),
     remove_question: () => true,
     refill: () => ({ added: 0, batches: 0, max: 2, hold: null, error: null }),
   };
@@ -1045,15 +1047,48 @@ test("ses seçilir, dinlenir ve sesli okuma kapatılır", async () => {
   answers.hush = () => undefined;
   render(<App />);
   await goTo("Ayarlar");
-  await click("Yelda, tr-TR: Sesi dinle");
-  await screen.findByRole("button", { name: "Yelda, tr-TR: Okumayı durdur" });
-  expect(called("speak")).toMatchObject([{ lang: "tr", voice: "a" }]);
+  await click("Türkçe ses: Sesi dinle");
+  await screen.findByRole("button", { name: "Türkçe ses: Okumayı durdur" });
+  expect(called("speak")).toMatchObject([{ lang: "tr", voice: "a", pace: "normal" }]);
   await act(async () => reading.resolve());
-  await screen.findByRole("button", { name: "Yelda, tr-TR: Sesi dinle" });
-  fireEvent.click(screen.getByRole("radio", { name: /Cem/ }));
+  await screen.findByRole("button", { name: "Türkçe ses: Sesi dinle" });
+  fireEvent.change(screen.getByLabelText("Türkçe ses"), { target: { value: "b" } });
   await waitFor(() => expect(called("save_settings").at(-1)).toMatchObject({ settings: { voice_tr: "b" } }));
+  fireEvent.click(screen.getByLabelText("Yavaş"));
+  await waitFor(() => expect(called("save_settings").at(-1)).toMatchObject({ settings: { voice_pace: "slow" } }));
   fireEvent.click(screen.getByLabelText("Sesli okuma kapalı"));
   await waitFor(() => expect(called("save_settings").at(-1)).toMatchObject({ settings: { read_aloud: false } }));
+});
+
+test("doğal ses yalnızca düğmeyle iner, lisansı önce okunur, bozulursa söylenir", async () => {
+  const natural = { supported: true, bytes: 400 * 1024 * 1024, have: 0, ready: false, license: "BigScience Open RAIL-M" };
+  const download = later<unknown>();
+  answers.natural_voice = () => ({ ...natural });
+  answers.voices = () =>
+    natural.ready ? [{ id: "supertonic:F1", name: "Supertonic F1", lang: "tr", natural: true, female: true }] : [];
+  answers.download_natural = () => download.promise;
+  render(<App />);
+  await goTo("Ayarlar");
+  await screen.findByText(/^400 MB/);
+  expect(screen.getByText("BigScience Open RAIL-M")).toBeDefined();
+  expect(called("download_natural")).toEqual([]);
+  await click("Doğal sesi indir");
+  await screen.findByText("İniyor, %0");
+  natural.have = 100 * 1024 * 1024;
+  await act(async () => download.reject({ code: "natural_broken", message: "" }));
+  await screen.findByText(/İnen ses dosyası bozuk çıktı/);
+  expect(called("save_settings")).toEqual([]);
+
+  answers.download_natural = () => Object.assign(natural, { ready: true, have: natural.bytes });
+  await click("İndirmeyi sürdür");
+  await screen.findByLabelText("Türkçe ses");
+  expect(called("save_settings").at(-1)).toMatchObject({ settings: { voice_tr: "", voice_en: "" } });
+
+  // Doğal ses okuyamazsa sistemin sesi okur ve bu söylenir.
+  answers.speak = () => "voice_engine";
+  answers.hush = () => undefined;
+  await click("Türkçe ses: Sesi dinle");
+  await screen.findByText(/Doğal ses okuyamadı/);
 });
 
 test("yarım prova sürer; mentor hata verince takip sorusu olmadan geçilir", async () => {

@@ -258,3 +258,12 @@ fn a_rehearsal_saved_by_an_older_version_still_opens() {
     assert_eq!(read, rehearsal(2));
     assert_eq!(read.beat(), Beat::Technical);
 }
+
+#[test]
+fn the_reading_speed_is_kept() {
+    use coach_core::view::Pace;
+    let mut coach = Coach::new(Store::in_memory().unwrap()).unwrap();
+    assert_eq!(coach.settings().unwrap().voice_pace, Pace::Normal);
+    coach.save_settings(&Settings { voice_pace: Pace::Slow, ..coach.settings().unwrap() }).unwrap();
+    assert_eq!(coach.settings().unwrap().voice_pace, Pace::Slow);
+}

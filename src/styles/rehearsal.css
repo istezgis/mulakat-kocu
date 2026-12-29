@@ -144,20 +144,26 @@
 .no-posting > textarea {
   width: 100%;
 }
-.voices {
-  margin: 0;
-  padding: 0;
-  border: 0;
+.voice-pick,
+.natural {
+  display: grid;
+  gap: 10px;
 }
-.voices .document {
-  align-items: center;
+.voice-pick select {
+  flex: 0 1 320px;
+  min-width: 0;
 }
-.voices .document > label {
-  flex: 1 1 200px;
+.license {
+  display: grid;
+  gap: 12px;
+  max-width: 68ch;
 }
-.voices input[type="radio"] {
-  accent-color: var(--ink);
+.license li {
+  margin-left: 1.2em;
+  list-style: disc;
 }
-.voices > p {
-  margin-top: 10px;
+.license pre {
+  max-height: 280px;
+  overflow-y: auto;
+  white-space: pre-wrap;
 }

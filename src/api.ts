@@ -127,6 +127,7 @@ export type Settings = {
   /** Soruyu okuyan sesin kimliği; boşsa kurulu en doğal ses. */
   voice_tr: string;
   voice_en: string;
+  voice_pace: Pace;
   /** Prova ekranındaki özgeçmiş önerisi bir kez gösterilir. */
   profile_offered: boolean;
 };
@@ -362,9 +363,14 @@ export type Heard = { text: string; seconds: number };
 export type VoiceFile = { size: "large" | "small"; bytes: number; have: number; ready: boolean };
 
 /** Uzun süren ve iptal edilebilen işler. Son ikisi mentoru kullanmaz. */
-export type Work = "connect" | "exercise" | "posting" | "requirements" | "company" | "case" | "rehearsal" | "talk" | "voice" | "hearing";
+export type Pace = "slow" | "normal" | "fast";
+
+/** Doğal ses: durumu ve lisansı. `supported`: bu işlemcide çalışır mı? */
+export type NaturalVoice = { supported: boolean; bytes: number; have: number; ready: boolean; license: string };
+
+export type Work = "connect" | "exercise" | "posting" | "requirements" | "company" | "case" | "rehearsal" | "talk" | "voice" | "natural" | "hearing";
 /** Token harcayan işler; adları src-tauri/src/work.rs ve background.rs yazar. */
-export type Spender = Exclude<Work, "connect" | "voice" | "hearing"> | "questions";
+export type Spender = Exclude<Work, "connect" | "voice" | "natural" | "hearing"> | "questions";
 
 /** Bir kullanım sınırı. Zamanı Codex sayı, Claude yazı olarak verir. */
 export type Limit = {
@@ -421,6 +427,7 @@ export type ErrorCode =
   | "doc_no_text"
   | "voice_missing"
   | "voice_broken"
+  | "natural_broken"
   | "voice_download"
   | "voice_silent"
   | "voice_failed"
@@ -506,8 +513,8 @@ export const api = {
   gradeRehearsal: (id: number) => invoke<Rehearsal>("grade_rehearsal", { id }),
   /** Mac dışında boş döner. */
   voices: (lang: Lang) => invoke<Voice[]>("voices", { lang }),
-  /** Okuma bitince ya da durdurulunca döner. Boş `voice`: en doğal ses. */
-  speak: (text: string, lang: Lang, voice: string) => invoke<void>("speak", { text, lang, voice }),
+  /** Okuma bitince ya da durdurulunca döner. Boş `voice`: en doğal ses. Doğal ses okuyamadıysa nedeninin kodu döner; o zaman sistemin sesi okumuştur. */
+  speak: (text: string, lang: Lang, voice: string, pace: Pace) => invoke<string | null>("speak", { text, lang, voice, pace }),
   hush: () => invoke<void>("hush"),
   rehearsals: () => invoke<Rehearsal[]>("rehearsals"),
   removeRehearsal: (id: number) => invoke<void>("remove_rehearsal", { id }),
@@ -515,6 +522,11 @@ export const api = {
   repeatRehearsalQuestion: (id: number, question: number) =>
     invoke<Rehearsal>("repeat_rehearsal_question", { id, question }),
 
+  naturalVoice: () => invoke<NaturalVoice>("natural_voice"),
+  downloadNatural: () => invoke<NaturalVoice>("download_natural"),
+  removeNatural: () => invoke<NaturalVoice>("remove_natural"),
+  /** İnen bayt. */
+  onNaturalProgress: (handle: (have: number) => void) => listen<number>("natural", (event) => handle(event.payload)),
   voiceFiles: () => invoke<VoiceFile[]>("voice_files"),
   downloadVoice: (size: VoiceFile["size"]) => invoke<VoiceFile[]>("download_voice", { size }),
   removeVoice: (size: VoiceFile["size"]) => invoke<VoiceFile[]>("remove_voice", { size }),

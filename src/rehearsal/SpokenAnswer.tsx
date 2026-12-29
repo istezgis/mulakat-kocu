@@ -39,6 +39,7 @@ export function SpokenAnswer({ question, lang, settings, active, camera, onHeard
     question,
     lang,
     voiceOf(settings, lang),
+    settings.voice_pace,
     active && stage.at === "ready" && !failure,
     settings.read_aloud,
   );
@@ -150,7 +151,7 @@ export function SpokenAnswer({ question, lang, settings, active, camera, onHeard
         </button>
         {skip}
       </div>
-      <p className="muted">{t.voice.privacy}</p>
+      <p className="muted">{camera ? t.voice.filmPrivacy : t.voice.privacy}</p>
     </div>
   );
 }
