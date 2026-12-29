@@ -118,8 +118,17 @@ pub fn latest_by_concept<'a>(
 /// Aciliyet, gecikmenin aralığa oranıdır. Yarın sorulması gereken bir yanlış 3 gün gecikince unutulur;
 /// iki ay aralıklı bir soruda 3 gün önemsizdir. Yer sınırlı olduğu için sıra bu farkı gözetir.
 pub fn due<'a>(input: &Input<'a>, pool: &[&'a Question]) -> Vec<&'a Question> {
-    let mut found: Vec<(f64, &Question)> = latest_by_concept(input.questions, input.last)
+    let latest = latest_by_concept(input.questions, input.last);
+    // Provadan tekrara eklenen soru: kartı var, yanıtı yok.
+    let planted: Vec<(&str, &Question)> = input
+        .questions
+        .iter()
+        .filter(|question| input.card(question).is_some() && !latest.contains_key(question.concept()))
+        .map(|question| (question.concept(), question))
+        .collect();
+    let mut found: Vec<(f64, &Question)> = latest
         .into_iter()
+        .chain(planted)
         .filter(|(_, latest)| input.rested(latest))
         .filter_map(|(concept, latest)| {
             let card = input.card(latest)?;

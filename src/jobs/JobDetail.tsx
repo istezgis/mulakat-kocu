@@ -24,9 +24,10 @@ type Props = {
   onChange: () => Promise<void>;
   onRemoved: () => void;
   onSolveCase: () => void;
+  onRehearse: () => void;
 };
 
-export function JobDetail({ job, topics, readiness, reader, finder, onStart, onChange, onRemoved, onSolveCase }: Props) {
+export function JobDetail({ job, topics, readiness, reader, finder, onStart, onChange, onRemoved, onSolveCase, onRehearse }: Props) {
   const t = useTexts();
   const [editing, setEditing] = useState(false);
   const [failure, setFailure] = useState<Failure>();
@@ -61,6 +62,14 @@ export function JobDetail({ job, topics, readiness, reader, finder, onStart, onC
               .join(". ")}
           </p>
           {job.status && <p>{t.jobs.status(job.status)}</p>}
+          {readiness?.rehearsal && (
+            <p className="muted">
+              {t.rehearsal.last(
+                t.common.percent(readiness.rehearsal.score),
+                new Intl.DateTimeFormat(t.locale, { dateStyle: "medium" }).format(readiness.rehearsal.at * 1000),
+              )}
+            </p>
+          )}
         </div>
         <div className="row">
           <button className="secondary" disabled={ids.length === 0} onClick={() => onStart({ mode: "topics", ids }, name)}>
@@ -68,6 +77,9 @@ export function JobDetail({ job, topics, readiness, reader, finder, onStart, onC
           </button>
           <button className="secondary" onClick={onSolveCase}>
             {t.jobs.solveCase}
+          </button>
+          <button className="secondary" onClick={onRehearse}>
+            {t.rehearsal.practise}
           </button>
         </div>
       </header>

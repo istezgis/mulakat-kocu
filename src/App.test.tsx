@@ -16,6 +16,7 @@ import type {
   MentorStatus,
   Overview,
   Question,
+  Rehearsal,
   ScoreBoard,
   ScoreRow,
   Settings,
@@ -120,6 +121,7 @@ beforeEach(() => {
     score_board: () => board,
     cases: () => [vaka],
     case_results: () => [],
+    rehearsals: () => [],
     remove_question: () => true,
     refill: () => ({ added: 0, batches: 0, max: 2, hold: null, error: null }),
   };
@@ -873,4 +875,113 @@ test("adı belli olmayan ya da aracı olan işveren hakkında bilgi gösterilmez
   await goTo("İşler");
   await screen.findByText(/işe alım firmasına ait/);
   expect(screen.queryByText("Ne yapıyor")).toBeNull();
+});
+
+const rehearsal: Rehearsal = {
+  id: 3,
+  at: 1_700_000_000,
+  setup: { job: 5, lang: "en", format: "written", kind: "technical", minutes: 10 },
+  company: "Örnek A.Ş.",
+  role: "Dev",
+  step: { at: "ask", asked: "How do you read a query plan?", follow_up: false, number: 1, total: 2 },
+  spent: 0,
+  replies: [],
+  score: null,
+  report: null,
+  topics: ["sql", null],
+  repeated: [],
+};
+const reply = { question: 0, asked: "How do you read a query plan?", follow_up: false, text: "I look the scans.", seconds: 4, speech: null };
+const reviewed: Rehearsal = {
+  ...rehearsal,
+  step: { at: "done" },
+  replies: [reply, { ...reply, question: 1, asked: "Why us?", text: "" }],
+  score: 0.5,
+  report: {
+    author: "Claude",
+    at: 1_700_000_100,
+    summary: "Clear start.",
+    reviews: [
+      {
+        question: 0,
+        points: 2,
+        good: "You started with the scans.",
+        missing: "Row estimates.",
+        strong: "I start with [your example].",
+        fixes: [{ said: "I look the scans", better: "I look at the scans", why: "Look needs at." }],
+      },
+    ],
+  },
+};
+
+test("prova: seçimler gider, cevaptan sonra takip sorusu gelir, bitince rapor okunur", async () => {
+  const deciding: Rehearsal = { ...rehearsal, step: { at: "deciding" }, replies: [reply] };
+  answers.overview = () => ({ ...overview, jobs: [work] });
+  answers.mentor_status = () => [claude];
+  answers.start_rehearsal = () => rehearsal;
+  answers.answer_rehearsal = ({ text }) =>
+    text === "" ? { ...deciding, step: { at: "done" }, replies: [reply, { ...reply, follow_up: true, text: "" }] } : deciding;
+  answers.follow_up_rehearsal = () => ({
+    ...deciding,
+    step: { at: "ask", asked: "Which scan worries you?", follow_up: true, number: 1, total: 2 },
+  });
+  answers.grade_rehearsal = () => reviewed;
+  answers.repeat_rehearsal_question = () => ({ ...reviewed, repeated: [0] });
+  render(<App />);
+  await screen.findByText("Claude bağlı");
+  await goTo("Prova");
+  await screen.findByText(/yazı olarak Claude hesabına gider/);
+  fireEvent.click(screen.getByLabelText("Teknik"));
+  fireEvent.click(screen.getByLabelText("İngilizce"));
+  fireEvent.click(screen.getByLabelText("20 dakika"));
+  await click("Provaya başla");
+  expect(called("start_rehearsal")).toEqual([
+    { setup: { job: 5, lang: "en", format: "written", kind: "technical", minutes: 20 } },
+  ]);
+  const question = await screen.findByRole("heading", { name: "How do you read a query plan?" });
+  expect(question.getAttribute("lang")).toBe("en");
+
+  // Başka ekrana bakınca yazılan cevap durur.
+  fireEvent.change(screen.getByLabelText("Cevabın"), { target: { value: " I look the scans. " } });
+  await goTo("Konular");
+  await goTo("Prova");
+  await click("Cevabı gönder");
+  await screen.findByRole("heading", { name: "Which scan worries you?" });
+  screen.getByText("Takip sorusu");
+  expect(called("answer_rehearsal")).toMatchObject([{ id: 3, text: "I look the scans.", heard: null }]);
+  expect(called("follow_up_rehearsal")).toEqual([{ id: 3, skip: false }]);
+
+  await click("Soruyu geç");
+  await screen.findByText("Clear start.");
+  screen.getByText(/Claude değerlendirdi, 2 \/ 4/);
+  screen.getByText("Köşeli parantezleri kendi deneyiminle doldur.");
+  screen.getByText("I look at the scans");
+  screen.getByText("Bu soruyu geçtin.");
+  await click("Tekrara ekle");
+  await screen.findByText("Tekrara eklendi, yarın sorulur");
+  expect(called("repeat_rehearsal_question")).toEqual([{ id: 3, question: 0 }]);
+  await click("Bu konudan çalış: SQL");
+  expect(called("start_session").at(-1)).toEqual({ scope: { mode: "topics", ids: ["sql"] } });
+});
+
+test("yarım prova sürer; mentor hata verince takip sorusu olmadan geçilir", async () => {
+  answers.rehearsals = () => [{ ...rehearsal, step: { at: "deciding" }, replies: [reply] }];
+  answers.follow_up_rehearsal = ({ skip }) => {
+    if (!skip) throw { code: "limit", message: "" };
+    return { ...rehearsal, step: { at: "ask", asked: "Why us?", follow_up: false, number: 2, total: 2 }, replies: [reply] };
+  };
+  render(<App />);
+  await goTo("Prova");
+  await click("Örnek A.Ş., Dev: Sürdür");
+  await click("Takip sorusu olmadan sür");
+  await screen.findByRole("heading", { name: "Why us?" });
+  expect(called("follow_up_rehearsal")).toEqual([
+    { id: 3, skip: false },
+    { id: 3, skip: true },
+  ]);
+  await click("Prova listesine dön");
+  await click("Örnek A.Ş., Dev: Provayı sil");
+  expect(called("remove_rehearsal")).toHaveLength(0);
+  await click("Provayı sil");
+  expect(called("remove_rehearsal")).toEqual([{ id: 3 }]);
 });

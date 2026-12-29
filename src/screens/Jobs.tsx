@@ -20,9 +20,10 @@ type Props = {
   onStart: (scope: Scope, name?: string) => void;
   onChange: () => Promise<void>;
   onSolveCase: (job: number) => void;
+  onRehearse: (job: number) => void;
 };
 
-export function Jobs({ overview, readiness, selected, onSelect, onStart, onChange, onSolveCase }: Props) {
+export function Jobs({ overview, readiness, selected, onSelect, onStart, onChange, onSolveCase, onRehearse }: Props) {
   const { jobs, topics } = overview;
   const reader = useRequirementReader(onChange);
   const finder = useCompanyFinder();
@@ -69,6 +70,7 @@ export function Jobs({ overview, readiness, selected, onSelect, onStart, onChang
           onChange={onChange}
           onRemoved={() => select(null)}
           onSolveCase={() => onSolveCase(job.id)}
+          onRehearse={() => onRehearse(job.id)}
         />
       )}
     </>

@@ -14,10 +14,10 @@ React ve TypeScript. Ek bir arayüz kütüphanesi, yönlendirici ya da durum yö
 | `TopBar.tsx`, `BrandMark.tsx` | Üst satır: logo, menü, mentorun durumu |
 | `areas.ts`, `ui.tsx` | Konu alanları, ortak küçük parçalar |
 | `fonts/` | Onest yazı tipi ve lisansı |
-| `screens/` | İlk açılış, Bugün, Konular, İşler, Vakalar, Skor, Ayarlar |
+| `screens/` | İlk açılış, Bugün, Konular, İşler, Vakalar, Prova, Skor, Ayarlar |
 | `today/`, `quiz/` | Bugün'ün alt bandı; soru, açıklama, özet |
 | `mentor/` | Bağlanma akışı ve penceresi |
-| `jobs/`, `cases/`, `exercise/`, `score/` | O ekranların parçaları |
+| `jobs/`, `cases/`, `rehearsal/`, `exercise/`, `score/` | O ekranların parçaları |
 | `styles/` | Görünüm; renkler yalnızca `tokens.css` içinde |
 
 ## `api.ts`

@@ -17,6 +17,7 @@ pub enum Work {
     Requirements,
     Company,
     Case,
+    Rehearsal,
     Talk,
 }
 
@@ -30,6 +31,7 @@ impl Work {
             Work::Requirements => "requirements",
             Work::Company => "company",
             Work::Case => "case",
+            Work::Rehearsal => "rehearsal",
             Work::Talk => "talk",
         }
     }

@@ -12,6 +12,7 @@ import { AccountDialog, ConnectDialog } from "./mentor/ConnectDialog";
 import { MentorProvider, useMentor } from "./mentor/MentorContext";
 import { Cases } from "./screens/Cases";
 import { type JobChoice, Jobs } from "./screens/Jobs";
+import { Rehearsals } from "./screens/Rehearsals";
 import { Score } from "./screens/Score";
 import { SettingsScreen } from "./screens/Settings";
 import { Setup } from "./screens/Setup";
@@ -98,8 +99,8 @@ function Main({ settings, onSave }: { settings: Settings; onSave: (settings: Set
   return <Workspace settings={settings} onSave={onSave} />;
 }
 
-/** Bir kez açılınca gizli kalıp durumunu koruyan ekranlar: yarım tur, okunan ilanlar, yazılan vaka cevabı. */
-const KEPT: readonly Tab[] = ["today", "jobs", "cases"];
+/** Bir kez açılınca gizli kalıp durumunu koruyan ekranlar: yarım tur, okunan ilanlar, yazılan vaka cevabı, süren prova. */
+const KEPT: readonly Tab[] = ["today", "jobs", "cases", "rehearsal"];
 
 function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings: Settings) => Promise<void> }) {
   const [tab, setTab] = useState<Tab>("today");
@@ -107,6 +108,7 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
   const [writing, setWriting] = useState<Writing>();
   const [job, setJob] = useState<JobChoice>(null);
   const [caseJob, setCaseJob] = useState<number | null>(null);
+  const [rehearsalJob, setRehearsalJob] = useState<number | null>(null);
   const overview = useLoad(api.overview);
   const readiness = useLoad(api.readiness);
   const round = useRound();
@@ -211,10 +213,31 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
               setCaseJob(id);
               go("cases");
             }}
+            onRehearse={(id) => {
+              setRehearsalJob(id);
+              go("rehearsal");
+            }}
           />
         );
       case "cases":
         return <Cases jobs={data.overview.jobs} job={caseJob} level={settings.level} onJob={setCaseJob} onChange={refresh} />;
+      case "rehearsal":
+        return (
+          <Rehearsals
+            jobs={data.overview.jobs}
+            topics={data.overview.topics}
+            job={rehearsalJob}
+            lang={settings.lang}
+            active={tab === "rehearsal"}
+            onJob={setRehearsalJob}
+            onAddJob={() => {
+              setJob("new");
+              go("jobs");
+            }}
+            onStart={start}
+            onChange={refresh}
+          />
+        );
       case "score":
         return (
           <Score

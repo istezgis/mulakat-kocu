@@ -15,8 +15,10 @@ use coach_core::error::Error as CoreError;
 use coach_core::level::LevelChoice;
 use coach_core::model::{Answer, Case, CaseResult, Job, Requirement};
 use coach_core::readiness::JobReadiness;
+use coach_core::rehearsal::{RehearsalView, Setup};
 use coach_core::score::ScoreBoard;
 use coach_core::session::Scope;
+use coach_core::speech;
 use coach_core::usage::Usage;
 use coach_core::view::{Feedback, Overview, QuestionView, Refill, Settings};
 use coach_mentor::account::{self, Account};
@@ -26,8 +28,9 @@ use coach_mentor::companies as mentor_companies;
 use coach_mentor::connect::{self, How, InstallInfo, Session};
 use coach_mentor::links::Online;
 use coach_mentor::questions::{self, Wish};
+use coach_mentor::rehearsal as mentor_rehearsal;
 use coach_mentor::talk::{self, Reply};
-use coach_mentor::{Error as MentorError, postings};
+use coach_mentor::{Error as MentorError, Model, postings};
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request};
@@ -473,6 +476,103 @@ pub fn save_case_result(
 #[tauri::command(async)]
 pub fn case_results(state: State<AppState>) -> CommandResult<Vec<CaseResult>> {
     safely(|| Ok(state.coach().case_results()?))
+}
+
+// ---- Mülakat provası ----
+
+/// Mentor soruları yazar, prova kaydedilir. Sonraki her adım kayıttan sürer.
+#[tauri::command(async)]
+pub fn start_rehearsal(state: State<AppState>, setup: Setup) -> CommandResult<RehearsalView> {
+    safely(|| {
+        let settings = state.coach().settings()?;
+        let (mentor, _working) = mentor_for(&state, &settings, Work::Rehearsal)?;
+        let brief = state.coach().rehearsal_brief(setup, now())?;
+        let plan = mentor_rehearsal::plan(&mentor, &brief)?;
+        Ok(state.coach().start_rehearsal(setup, mentor.name(), plan, now())?.into())
+    })
+}
+
+/// `text` boşsa soru geçilir. `heard`: sesli cevapta tanımanın yazdığı, düzeltilmemiş metin.
+#[tauri::command(async)]
+pub fn answer_rehearsal(
+    state: State<AppState>,
+    id: i64,
+    text: String,
+    seconds: u32,
+    heard: Option<String>,
+) -> CommandResult<RehearsalView> {
+    safely(|| {
+        let coach = state.coach();
+        let mut rehearsal = coach.rehearsal(id)?;
+        let measured = heard.map(|heard| speech::measure(&heard, seconds, rehearsal.setup.lang));
+        rehearsal.answer(&text, seconds, measured)?;
+        coach.save_rehearsal(&rehearsal)?;
+        Ok(rehearsal.into())
+    })
+}
+
+/// Son cevaba takip sorusu gerekiyor mu? `skip`: mentora sorulmadan sürülür.
+#[tauri::command(async)]
+pub fn follow_up_rehearsal(state: State<AppState>, id: i64, skip: bool) -> CommandResult<RehearsalView> {
+    safely(|| {
+        let (settings, mut rehearsal) = {
+            let coach = state.coach();
+            (coach.settings()?, coach.rehearsal(id)?)
+        };
+        let asked = if skip {
+            None
+        } else {
+            let (mentor, _working) = mentor_for(&state, &settings, Work::Rehearsal)?;
+            mentor_rehearsal::follow_up(&mentor, &rehearsal)?
+        };
+        rehearsal.follow_up(asked)?;
+        state.coach().save_rehearsal(&rehearsal)?;
+        Ok(rehearsal.into())
+    })
+}
+
+#[tauri::command(async)]
+pub fn end_rehearsal(state: State<AppState>, id: i64) -> CommandResult<RehearsalView> {
+    safely(|| {
+        let coach = state.coach();
+        let mut rehearsal = coach.rehearsal(id)?;
+        rehearsal.end();
+        coach.save_rehearsal(&rehearsal)?;
+        Ok(rehearsal.into())
+    })
+}
+
+#[tauri::command(async)]
+pub fn grade_rehearsal(state: State<AppState>, id: i64) -> CommandResult<RehearsalView> {
+    safely(|| {
+        let (settings, mut rehearsal) = {
+            let coach = state.coach();
+            (coach.settings()?, coach.rehearsal(id)?)
+        };
+        let (mentor, _working) = mentor_for(&state, &settings, Work::Rehearsal)?;
+        rehearsal.report = Some(mentor_rehearsal::report(&mentor, &rehearsal, now())?);
+        state.coach().save_rehearsal(&rehearsal)?;
+        Ok(rehearsal.into())
+    })
+}
+
+#[tauri::command(async)]
+pub fn rehearsals(state: State<AppState>) -> CommandResult<Vec<RehearsalView>> {
+    safely(|| Ok(state.coach().rehearsals()?.into_iter().map(RehearsalView::from).collect()))
+}
+
+#[tauri::command(async)]
+pub fn remove_rehearsal(state: State<AppState>, id: i64) -> CommandResult<()> {
+    safely(|| Ok(state.coach().remove_rehearsal(id)?))
+}
+
+#[tauri::command(async)]
+pub fn repeat_rehearsal_question(
+    state: State<AppState>,
+    id: i64,
+    question: usize,
+) -> CommandResult<RehearsalView> {
+    safely(|| Ok(state.coach().repeat_later(id, question, now())?.into()))
 }
 
 #[tauri::command(async)]

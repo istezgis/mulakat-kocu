@@ -21,6 +21,7 @@ Mülakatta "neden bunu seçtiniz?" sorusunun cevapları. Her birinde bedelini de
 | **Tekrar kavrama bağlı**, soruya değil | Fikri yeni bir durumda hatırlamak ezberden güçlüdür | Her soruya etiket gerekir |
 | **Yeni soru bitince tur kısa kalır** | Sessizce tekrar etmek, uygulama bozukmuş gibi görünür | Bazı turlar 7 sorudan az |
 | **Arka planda günde en çok 2 parti** | Kullanım hakkı habersiz tükenmez | Çok çalışan, düğmeyle ek parti ister |
+| **Prova puanı ayrı durur**, skora katılmaz | Az soruya ve mentorun yorumuna dayanır | Bakılacak iki sayı var |
 | **Kapalı lisans** | Satışı düşünülüyor | Dışarıdan katkı gelmez |
 
 ## Bir cümlelik proje tanımı

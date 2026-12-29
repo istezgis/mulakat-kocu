@@ -38,6 +38,17 @@ pub struct JobReadiness {
     /// Quizle ölçülemeyen şartlar; skora katılmaz.
     pub others: Vec<Requirement>,
     pub gap: Option<Gap>,
+    /// Bu iş için değerlendirilmiş son prova. Skora katılmaz: prova az sayıda soruya ve mentorun
+    /// yorumuna dayanır, quizle toplanırsa ikisinin de anlamı bulanır.
+    pub rehearsal: Option<LastRehearsal>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct LastRehearsal {
+    pub at: i64,
+    pub score: f64,
+    /// Bu iş için değerlendirilmiş prova sayısı.
+    pub count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -92,6 +103,7 @@ pub fn of_jobs(
                     topic: row.topic.clone(),
                     jobs: demand.get(&row.topic).copied().unwrap_or(0),
                 }),
+                rehearsal: None,
                 rows,
                 others: requirements.iter().filter(|r| r.topic.is_none()).cloned().collect(),
             }

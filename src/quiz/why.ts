@@ -15,6 +15,8 @@ export function whyThisQuestion(question: Question, topics: Topic[], t: Texts): 
     const other = reason === "due" && wanted !== undefined && question.level !== wanted;
     return [t.quiz.back[last.outcome](ago(last.at)), other && t.level.repeats].filter(Boolean).join(" ");
   }
+  // Zamanı gelmiş ama hiç yanıtlanmamış soru yalnızca provadan gelir.
+  if (reason === "due") return t.rehearsal.fromRehearsal;
   // Sorunun `topic` alanı konunun adıdır.
   const score = topics.find((topic) => topic.name === question.topic)?.score;
   if (reason === "weak" && score != null) return t.quiz.fromWeak(question.topic, t.common.percent(score));

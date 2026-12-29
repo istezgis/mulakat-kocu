@@ -13,6 +13,7 @@ use crate::companies::Company;
 use crate::error::Result;
 use crate::level::LevelChoice;
 use crate::model::{Case, CaseResult, Document, Job, Outcome, Question, Requirement, Topic};
+use crate::rehearsal::Rehearsal;
 use crate::schedule::Card;
 use crate::score::PastExercise;
 use crate::usage::{MentorRequest, UsageRow};
@@ -160,6 +161,11 @@ impl Store {
              CREATE TABLE IF NOT EXISTS companies (
                  key  TEXT PRIMARY KEY,
                  json TEXT NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS rehearsals (
+                 id   INTEGER PRIMARY KEY AUTOINCREMENT,
+                 at   INTEGER NOT NULL,
+                 json TEXT    NOT NULL
              );",
         )?;
         Ok(Self { db })
@@ -314,6 +320,11 @@ impl Store {
              WHERE json_extract(json, '$.job') = ?1",
             [id],
         )?;
+        tx.execute(
+            "UPDATE rehearsals SET json = json_set(json, '$.setup.job', NULL)
+             WHERE json_extract(json, '$.setup.job') = ?1",
+            [id],
+        )?;
         tx.execute("DELETE FROM jobs WHERE position = ?1", [id])?;
         tx.commit()?;
         Ok(())
@@ -331,6 +342,48 @@ impl Store {
             "INSERT INTO companies (key, json) VALUES (?1, ?2)
              ON CONFLICT (key) DO UPDATE SET json = excluded.json",
             params![key, serde_json::to_string(company)?],
+        )?;
+        Ok(())
+    }
+
+    /// Yeni provayı ekler ya da süreni günceller. Kimliği döndürür.
+    pub fn save_rehearsal(&self, rehearsal: &Rehearsal) -> Result<i64> {
+        let json = serde_json::to_string(rehearsal)?;
+        if rehearsal.id == 0 {
+            self.db
+                .execute("INSERT INTO rehearsals (at, json) VALUES (?1, ?2)", params![rehearsal.at, json])?;
+            return Ok(self.db.last_insert_rowid());
+        }
+        self.db.execute("UPDATE rehearsals SET json = ?2 WHERE id = ?1", params![rehearsal.id, json])?;
+        Ok(rehearsal.id)
+    }
+
+    /// Bütün provalar, en yeni önce.
+    pub fn rehearsals(&self) -> Result<Vec<Rehearsal>> {
+        let mut statement = self.db.prepare("SELECT id, json FROM rehearsals ORDER BY at DESC, id DESC")?;
+        let rows = statement
+            .query_map([], |row| Ok((row.get(0)?, row.get::<_, String>(1)?)))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        rows.into_iter()
+            .map(|(id, json)| {
+                let mut rehearsal: Rehearsal = serde_json::from_str(&json)?;
+                rehearsal.id = id;
+                Ok(rehearsal)
+            })
+            .collect()
+    }
+
+    pub fn remove_rehearsal(&self, id: i64) -> Result<()> {
+        self.db.execute("DELETE FROM rehearsals WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Yanıt yazmadan tekrar tarihi koyar; skor yalnızca gerçek yanıtlardan hesaplanır.
+    pub fn set_card(&self, question: &str, card: Card) -> Result<()> {
+        self.db.execute(
+            "INSERT INTO cards (question_id, interval, ease, due, streak) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (question_id) DO UPDATE SET due = excluded.due",
+            params![question, card.interval, card.ease, card.due, card.streak],
         )?;
         Ok(())
     }

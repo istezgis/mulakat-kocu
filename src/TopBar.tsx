@@ -3,7 +3,7 @@ import { BrandMark } from "./BrandMark";
 import { useTexts } from "./i18n";
 import { MentorState } from "./mentor/MentorState";
 
-const TABS = ["today", "topics", "jobs", "cases", "score", "settings"] as const;
+const TABS = ["today", "topics", "jobs", "cases", "rehearsal", "score", "settings"] as const;
 export type Tab = (typeof TABS)[number];
 
 export function TopBar({ tab, onGo }: { tab: Tab; onGo: (tab: Tab) => void }) {

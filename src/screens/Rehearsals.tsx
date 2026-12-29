@@ -1,0 +1,221 @@
+/** Mülakat provası: seçimler ve geçmiş provalar; biri açıkken ekranda yalnızca o durur. */
+import { useState } from "react";
+import {
+  api,
+  type Failure,
+  type Job,
+  type Lang,
+  type Rehearsal,
+  type RehearsalKind,
+  type RehearsalSetup,
+  type Scope,
+  toFailure,
+  type Topic,
+} from "../api";
+import { ErrorNote } from "../ErrorNote";
+import { useTexts } from "../i18n";
+import { type Loaded, useLoad } from "../load";
+import { useMentor } from "../mentor/MentorContext";
+import { RehearsalReport } from "../rehearsal/RehearsalReport";
+import { RehearsalRun } from "../rehearsal/RehearsalRun";
+import { Busy, Choice, Confirm } from "../ui";
+
+const MINUTES = ["10", "20", "30"] as const;
+
+type Props = {
+  jobs: Job[];
+  topics: Topic[];
+  /** null: listedeki ilk iş. */
+  job: number | null;
+  /** Arayüzün dili; provanın başlangıç dili. */
+  lang: Lang;
+  active: boolean;
+  onJob: (job: number) => void;
+  onAddJob: () => void;
+  onStart: (scope: Scope, name?: string) => void;
+  onChange: () => Promise<void>;
+};
+
+export function Rehearsals({ jobs, topics, job, lang, active, onJob, onAddJob, onStart, onChange }: Props) {
+  const past = useLoad(api.rehearsals);
+  const [open, setOpen] = useState<Rehearsal>();
+  const show = (run: Rehearsal | undefined) => {
+    setOpen(run);
+    window.scrollTo(0, 0);
+  };
+  const step = (run: Rehearsal) => {
+    // Değerlendirme gelince uzun sayfa baştan okunur.
+    if (run.report && !open?.report) window.scrollTo(0, 0);
+    setOpen(run);
+    if (run.report) void onChange();
+  };
+  const leave = () => {
+    show(undefined);
+    void past.reload();
+  };
+
+  if (open?.report) {
+    return <RehearsalReport run={open} report={open.report} topics={topics} onStep={step} onStart={onStart} onLeave={leave} />;
+  }
+  if (open) return <RehearsalRun run={open} active={active} onStep={step} onLeave={leave} />;
+  return (
+    <div className="column stack">
+      <NewRehearsal jobs={jobs} job={job} lang={lang} onJob={onJob} onAddJob={onAddJob} onStarted={show} />
+      <Past
+        past={past}
+        onOpen={show}
+        onRemoved={() => {
+          void past.reload();
+          void onChange();
+        }}
+      />
+    </div>
+  );
+}
+
+type NewProps = Pick<Props, "jobs" | "job" | "lang" | "onJob" | "onAddJob"> & { onStarted: (run: Rehearsal) => void };
+
+function NewRehearsal({ jobs, job, lang, onJob, onAddJob, onStarted }: NewProps) {
+  const t = useTexts();
+  const mentor = useMentor();
+  const [choice, setChoice] = useState<Omit<RehearsalSetup, "job">>({ lang, format: "written", kind: "mixed", minutes: 10 });
+  const [planning, setPlanning] = useState(false);
+  const [failure, setFailure] = useState<Failure>();
+  const target = jobs.find((one) => one.id === job) ?? jobs[0];
+
+  const start = async (job: number) => {
+    setPlanning(true);
+    setFailure(undefined);
+    try {
+      onStarted(await api.startRehearsal({ ...choice, job }));
+    } catch (error) {
+      setFailure(toFailure(error));
+      setPlanning(false);
+    }
+  };
+  const ask = () => target && mentor.withMentor(() => void start(target.id));
+
+  return (
+    <section className="rehearsal-setup">
+      <h1>{t.rehearsal.title}</h1>
+      <p className="prose">{t.rehearsal.intro}</p>
+      {!target ? (
+        <>
+          <p className="muted">{t.rehearsal.noJobs}</p>
+          <button className="primary" onClick={onAddJob}>
+            {t.rehearsal.goJobs}
+          </button>
+        </>
+      ) : (
+        <>
+          <label className="whole-line">
+            {t.rehearsal.job}
+            <select value={target.id} disabled={planning} onChange={(event) => onJob(Number(event.target.value))}>
+              {jobs.map((one) => (
+                <option key={one.id} value={one.id}>
+                  {[one.company, one.role].filter(Boolean).join(", ")}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Choice<RehearsalKind>
+            label={t.rehearsal.kind}
+            value={choice.kind}
+            options={t.rehearsal.kinds}
+            disabled={planning}
+            onChange={(kind) => setChoice({ ...choice, kind })}
+          />
+          <div className="rehearsal-pair">
+            <Choice<Lang>
+              label={t.rehearsal.lang}
+              value={choice.lang}
+              options={t.rehearsal.langs}
+              disabled={planning}
+              onChange={(lang) => setChoice({ ...choice, lang })}
+            />
+            <Choice
+              label={t.rehearsal.minutes}
+              value={String(choice.minutes) as (typeof MINUTES)[number]}
+              options={{ "10": t.rehearsal.minutesOf(10), "20": t.rehearsal.minutesOf(20), "30": t.rehearsal.minutesOf(30) }}
+              disabled={planning}
+              onChange={(minutes) => setChoice({ ...choice, minutes: Number(minutes) })}
+            />
+          </div>
+          {planning ? (
+            <Busy onCancel={() => void api.cancel("rehearsal")}>{t.rehearsal.planning}</Busy>
+          ) : (
+            <button className="primary" onClick={ask}>
+              {mentor.statuses && !mentor.connected ? t.mentor.connectAny : t.rehearsal.start}
+            </button>
+          )}
+          {failure && <ErrorNote failure={failure} onRetry={ask} />}
+          <p className="muted">
+            {mentor.connected ? t.rehearsal.sent(t.mentor.names[mentor.connected]) : mentor.statuses && t.rehearsal.needsMentor}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+type PastProps = { past: Loaded<Rehearsal[]>; onOpen: (run: Rehearsal) => void; onRemoved: () => void };
+
+function Past({ past, onOpen, onRemoved }: PastProps) {
+  const t = useTexts();
+  const [failure, setFailure] = useState<Failure>();
+  const day = new Intl.DateTimeFormat(t.locale, { dateStyle: "medium" });
+  const remove = async (id: number) => {
+    setFailure(undefined);
+    try {
+      await api.removeRehearsal(id);
+      onRemoved();
+    } catch (error) {
+      setFailure(toFailure(error));
+    }
+  };
+  const stateOf = (run: Rehearsal) => {
+    if (run.score !== null) return t.common.percent(run.score);
+    return run.step.at === "done" ? t.rehearsal.ungraded : t.rehearsal.unfinished;
+  };
+  return (
+    <section>
+      <h2>{t.rehearsal.past}</h2>
+      {failure && <ErrorNote failure={failure} />}
+      {past.failure ? (
+        <ErrorNote failure={past.failure} onRetry={() => void past.reload()} />
+      ) : !past.data ? (
+        <Busy>{t.common.loading}</Busy>
+      ) : past.data.length === 0 ? (
+        <p className="muted">{t.rehearsal.pastEmpty}</p>
+      ) : (
+        <ul className="lines">
+          {past.data.map((run) => {
+            const name = [run.company, run.role].filter(Boolean).join(", ");
+            return (
+              <li key={run.id} className="past-rehearsal">
+                <div>
+                  <p>
+                    <strong>{name}</strong>
+                  </p>
+                  <p className="muted">
+                    {[day.format(run.at * 1000), t.rehearsal.kinds[run.setup.kind], t.rehearsal.langs[run.setup.lang], stateOf(run)].join(", ")}
+                  </p>
+                </div>
+                <button className="secondary small" aria-label={`${name}: ${run.report ? t.rehearsal.open : t.rehearsal.continue}`} onClick={() => onOpen(run)}>
+                  {run.report ? t.rehearsal.open : t.rehearsal.continue}
+                </button>
+                <Confirm
+                  label={t.common.remove}
+                  name={`${name}: ${t.rehearsal.remove}`}
+                  question={t.rehearsal.removeAsk}
+                  action={t.rehearsal.remove}
+                  onConfirm={() => void remove(run.id)}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

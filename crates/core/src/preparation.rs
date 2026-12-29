@@ -2,15 +2,17 @@
 //!
 //! `Coach`'un bu konudaki yöntemleri ayrı dosyada durur (C#'taki `partial class`).
 
-use crate::Coach;
 use crate::cases;
 use crate::companies::{self, Company, CompanyView};
 use crate::error::{Error, Result};
 use crate::level::{Level, LevelChoice};
 use crate::mastery::State;
-use crate::model::{Case, CaseResult, Requirement, Topic};
-use crate::readiness::{self, JobReadiness};
-use crate::view::Brief;
+use crate::model::{Body, Case, CaseResult, Origin, Question, Requirement, Topic};
+use crate::readiness::{self, JobReadiness, LastRehearsal};
+use crate::rehearsal::{Planned, Rehearsal, Setup};
+use crate::schedule::{Card, DAY};
+use crate::view::{Brief, BriefDocument};
+use crate::{Coach, DOCUMENT_CHARS};
 
 /// Mentorun vaka yazmak için bilmesi gerekenler.
 pub struct CaseBrief {
@@ -21,6 +23,19 @@ pub struct CaseBrief {
     pub company: Vec<String>,
     pub level: Level,
 }
+
+/// Mentorun prova planlamak için bilmesi gerekenler.
+pub struct RehearsalBrief {
+    pub setup: Setup,
+    pub case: CaseBrief,
+    /// Bu iş için önceki provalarda sorulanlar; yeniden sorulmaz.
+    pub asked_before: Vec<String>,
+}
+
+/// Önceki provalardan mentora hatırlatılacak soru sayısı.
+const MAX_ASKED_BEFORE: usize = 20;
+/// Tekrara eklenen sorunun ilk kartı: yarın sorulur.
+const FIRST_CARD: Card = Card { interval: 1.0, ease: 2.5, due: 0, streak: 0 };
 
 impl Coach {
     /// Her işe ne kadar hazır olduğun: ilandaki şartlar, quiz yanıtları ve vaka puanları birlikte.
@@ -33,7 +48,19 @@ impl Coach {
             .map(|saved| Ok((saved.clone(), self.store.requirements(saved.id)?)))
             .collect::<Result<Vec<_>>>()?;
         let name = |id: &str| self.bank.topic_name(id).to_string();
-        Ok(readiness::of_jobs(&jobs, &self.store.attempts()?, &self.store.case_results()?, &name))
+        let mut found =
+            readiness::of_jobs(&jobs, &self.store.attempts()?, &self.store.case_results()?, &name);
+        let rehearsals = self.store.rehearsals()?;
+        for row in &mut found {
+            let own = rehearsals.iter().filter(|one| one.setup.job == Some(row.job));
+            let scored: Vec<_> = own.filter_map(|one| Some((one.at, one.score()?))).collect();
+            row.rehearsal = scored.first().map(|(at, score)| LastRehearsal {
+                at: *at,
+                score: *score,
+                count: scored.len(),
+            });
+        }
+        Ok(found)
     }
 
     /// İşin şirketi hakkında bildiklerimiz. İnternete çıkmaz.
@@ -106,5 +133,110 @@ impl Coach {
             role: saved.role,
             brief,
         })
+    }
+
+    /// Prova planı için mentora verilecekler. Dil arayüzün değil, provanın dilidir.
+    pub fn rehearsal_brief(&mut self, setup: Setup, now: i64) -> Result<RehearsalBrief> {
+        let job = setup
+            .job
+            .ok_or_else(|| Error::InvalidContent { id: "prova".into(), reason: "iş seçilmedi".into() })?;
+        let saved = self.saved_job(job)?;
+        let mut case = self.case_brief(job, LevelChoice::Auto, now)?;
+        case.brief.lang = setup.lang;
+        // Yalnızca bu işin ilanı: aynı konuları isteyen başka ilanlar provayı bulandırırdı.
+        let text = self.store.document_texts(job)?.join("\n\n");
+        let text: String = text.chars().take(DOCUMENT_CHARS).collect();
+        case.brief.documents =
+            if text.is_empty() { Vec::new() } else { vec![BriefDocument { role: saved.role.clone(), text }] };
+        case.company = self
+            .store
+            .company(&companies::key(&saved.company))?
+            .map(|company| company.interview_context())
+            .unwrap_or_default();
+        let past = self.store.rehearsals()?.into_iter().filter(|one| one.setup.job == Some(job));
+        let asked_before =
+            past.flat_map(|one| one.plan).map(|planned| planned.question).take(MAX_ASKED_BEFORE).collect();
+        Ok(RehearsalBrief { setup, case, asked_before })
+    }
+
+    pub fn start_rehearsal(
+        &self,
+        setup: Setup,
+        author: &str,
+        plan: Vec<Planned>,
+        now: i64,
+    ) -> Result<Rehearsal> {
+        let job = self.saved_job(setup.job.unwrap_or_default())?;
+        let mut rehearsal = Rehearsal::new(setup, job.company, job.role, author.into(), plan, now)?;
+        rehearsal.id = self.store.save_rehearsal(&rehearsal)?;
+        Ok(rehearsal)
+    }
+
+    pub fn save_rehearsal(&self, rehearsal: &Rehearsal) -> Result<()> {
+        self.store.save_rehearsal(rehearsal).map(|_| ())
+    }
+
+    pub fn rehearsals(&self) -> Result<Vec<Rehearsal>> {
+        self.store.rehearsals()
+    }
+
+    pub fn rehearsal(&self, id: i64) -> Result<Rehearsal> {
+        let found = self.store.rehearsals()?.into_iter().find(|one| one.id == id);
+        found.ok_or_else(|| Error::InvalidContent { id: id.to_string(), reason: "prova bulunamadı".into() })
+    }
+
+    pub fn remove_rehearsal(&self, id: i64) -> Result<()> {
+        self.store.remove_rehearsal(id)
+    }
+
+    /// Provada zorlanılan soruyu aralıklı tekrara ekler; yarın sorulur. Quiz yanıtı yazılmaz.
+    pub fn repeat_later(&mut self, id: i64, index: usize, now: i64) -> Result<Rehearsal> {
+        let mut rehearsal = self.rehearsal(id)?;
+        if rehearsal.repeated.contains(&index) {
+            return Ok(rehearsal);
+        }
+        let missing =
+            || Error::InvalidContent { id: id.to_string(), reason: "bu soru tekrara eklenemez".into() };
+        let planned = rehearsal.plan.get(index).ok_or_else(missing)?;
+        let review = rehearsal
+            .report
+            .as_ref()
+            .and_then(|report| report.reviews.iter().find(|review| review.question == index))
+            .ok_or_else(missing)?;
+        let filled = |text: &str| if text.is_empty() { review.strong.clone() } else { text.to_string() };
+        let question = Question {
+            id: format!("rehearsal-{id}-{index}"),
+            topic: planned.topic.clone().ok_or_else(missing)?,
+            q: planned.question.clone(),
+            code: None,
+            explain: review.strong.clone(),
+            mentor: filled(&review.missing),
+            level: None,
+            concept: planned.concept.clone(),
+            // Arayüzün dili: İngilizce provanın sorusu Türkçe arayüzde de gelsin.
+            origin: Some(Origin {
+                author: rehearsal.author.clone(),
+                lang: self.lang,
+                source: None,
+                video: None,
+            }),
+            body: Body::Recall { points: planned.looks_for.clone() },
+        };
+        // Kavram daha önce çalışıldıysa yeni kart açılmaz, onunki öne çekilir; soru onun yeni yüzü olur.
+        let concept = question.concept().to_string();
+        let record = self.record(None, now)?;
+        let known = crate::session::latest_by_concept(&self.bank.questions, &record.last)
+            .get(concept.as_str())
+            .and_then(|known| Some((known.id.clone(), *record.cards.get(&known.id)?)));
+        let tomorrow = now + DAY;
+        let (card_of, card) = match known {
+            Some((known, card)) => (known, Card { due: card.due.min(tomorrow), ..card }),
+            None => (question.id.clone(), Card { due: tomorrow, ..FIRST_CARD }),
+        };
+        self.add_question(question)?;
+        self.store.set_card(&card_of, card)?;
+        rehearsal.repeated.push(index);
+        self.store.save_rehearsal(&rehearsal)?;
+        Ok(rehearsal)
     }
 }

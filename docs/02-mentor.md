@@ -179,6 +179,15 @@ Mülakatta "LLM uygulamasını nasıl güvenli yaparsınız?" sorusunun somut ce
 
 Bu denetim cümlenin sayfada aynen geçtiğini kanıtlamaz; ekran bu yüzden önemli olanı kaynağından okumayı söyler.
 
+## `rehearsal.rs`: prova
+
+Prova başına bir plan, cevap başına en çok bir takip ve sonda bir değerlendirme çağrısı; üçü de `Web::Off`.
+
+- Aranacak noktalar soruyla birlikte, cevaptan önce yazılır (vakadaki rubrik gibi).
+- Örnek güçlü cevap yalnızca kullanıcının söylediğine dayanır; eksik bilgi yerine köşeli parantez konur, deneyim uydurulmaz.
+- İngilizce provada dil düzeltmesi de gelir. `real_fixes` kullanıcının gerçekten söylemediği sözün düzeltmesini atar. Telaffuz puanı yoktur, çünkü mentor sesi görmez.
+- Değerlendirilmeyen soru 0 sayılmaz, hata olur ve yeniden denenir.
+
 ## `connect.rs`: terminalsiz giriş
 
 - **Ne:** Claude Code ya da Codex'in **kendi** giriş komutunu arka planda çalıştırır. Tarayıcıyı o program açar, oturumu o saklar.

@@ -1,0 +1,72 @@
+/* Prova: ekranda tek soru. Geri kalan her şey sessizdir. */
+.rehearsal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+}
+.rehearsal-setup {
+  gap: 20px;
+}
+.rehearsal-setup .whole-line {
+  align-self: stretch;
+}
+.rehearsal-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 32px;
+}
+.rehearsal-answer {
+  display: grid;
+  align-self: stretch;
+  gap: 10px;
+}
+.rehearsal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  margin-top: 16px;
+}
+.rehearsal-summary {
+  max-width: 60ch;
+  font-size: 17px;
+  line-height: 1.5;
+}
+.rehearsal-review {
+  align-self: stretch;
+  gap: 18px;
+}
+.exchange {
+  display: grid;
+  gap: 8px;
+}
+.exchange details > p {
+  margin-top: 8px;
+}
+.rehearsal-facts {
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 14px 20px;
+}
+.past-rehearsal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+.past-rehearsal > div:first-child {
+  flex: 1 1 280px;
+}
+.past-rehearsal > .confirm {
+  flex-basis: 100%;
+}
+
+@media (max-width: 46rem) {
+  .rehearsal-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .rehearsal-facts dd {
+    margin-bottom: 10px;
+  }
+}

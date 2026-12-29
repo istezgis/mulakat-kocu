@@ -64,6 +64,14 @@ impl Company {
     }
 }
 
+impl Company {
+    /// Provada "neden biz?" sorusu da var; gelişmeler ve gerekçeler yalnızca orada verilir.
+    pub fn interview_context(&self) -> Vec<String> {
+        let extra = self.news.iter().chain(&self.reasons).map(|fact| fact.text.clone());
+        self.context().into_iter().chain(extra).collect()
+    }
+}
+
 /// Şirketin hiç aranmama nedeni.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]

@@ -13,6 +13,7 @@ pub mod connect;
 pub mod links;
 pub mod postings;
 pub mod questions;
+pub mod rehearsal;
 pub mod talk;
 mod trouble;
 

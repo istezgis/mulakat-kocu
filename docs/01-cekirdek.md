@@ -390,6 +390,23 @@ Bu sayı "işe alınma ihtimali" değildir ve ekranda öyle sunulmaz.
 - `score.rs`: konu tablosu. Yeterli yanıt yoksa `None` döner, ekranda "ölçülmedi" yazar. `Option<f64>`, C#'taki `double?`.
 - `cases.rs`: dört hazır vaka ve kendini puanlama. Hazır vakalar `content/cases/` içindeki JSON'dan derleme anında programa gömülür.
 
+## `rehearsal.rs`: mülakat provası
+
+Provanın hangi adımda olduğunu tutan **durum makinesi**. Mentoru, mikrofonu ve ekranı bilmez; bu yüzden adımların hepsi internetsiz test edilir.
+
+```rust
+enum Stage { Question, Deciding, FollowUp { asked: String }, Done }
+```
+
+- `answer` cevabı kaydeder ve `Deciding`'e geçer; `follow_up(Some(..))` takip sorusunu açar, `follow_up(None)` sıradaki soruya geçer. Takip sorusunun takibi yoktur.
+- Sırası gelmemiş çağrı hata döner ve hiçbir şeyi değiştirmez: düğmeye iki kez basmak cevabı çoğaltmaz.
+- Süre dolunca verilen cevap kaydedilir, prova biter. Yalnızca cevaplarken geçen süre sayılır.
+- Her adım `rehearsals` tablosuna yazılır; uygulama kapanırsa prova aynı sorudan sürer.
+- Prova puanı `JobReadiness::rehearsal` alanında ayrı durur, quiz skoruna katılmaz.
+- `Coach::repeat_later` zorlanılan soruyu tekrara ekler: yanıt yazmaz, yalnızca yarına bir kart koyar. Aynı kavram daha önce çalışıldıysa yeni kart açmaz, onunkini öne çeker.
+
+`speech.rs` sesli cevabın süresini, dakikadaki kelimesini ve dolgu olabilecek sözleri sayar.
+
 ## Yeni tablolar
 
 `documents`, `topics`, `exercises`, `exercise_answers`, `requirements`, `cases`, `case_results`, `mentor_requests`, `writings` (yazdırılan partiler). Hepsi `CREATE TABLE IF NOT EXISTS` ile eklenir; var olan tablo değişmez. `tests/migration.rs` eski bir veritabanı kurup hiçbir satırın kaybolmadığını kanıtlar.

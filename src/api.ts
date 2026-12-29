@@ -229,6 +229,8 @@ export type JobReadiness = {
   others: Requirement[];
   /** En büyük açık ve o konunun kaç işte istendiği. */
   gap: { text: string; topic: string; jobs: number } | null;
+  /** Değerlendirilmiş son prova; skora katılmaz. */
+  rehearsal: { at: number; score: number; count: number } | null;
 };
 
 /** Kaynaklı tek bir bilgi. `date`: sayfanın kendi tarihi, "2026-11" ya da "2026-11-03". */
@@ -279,6 +281,61 @@ export type CaseResult = {
   marks: Mark[];
 };
 
+/** Prova: crates/core/src/rehearsal.rs. */
+export type RehearsalFormat = "written" | "voice" | "video";
+export type RehearsalKind = "intro" | "technical" | "case" | "mixed";
+export type RehearsalSetup = {
+  /** null: iş sonradan silindi. */
+  job: number | null;
+  /** Provanın dili; arayüzün dilinden bağımsız. */
+  lang: Lang;
+  format: RehearsalFormat;
+  kind: RehearsalKind;
+  minutes: number;
+};
+/** Bu bilgisayarda ölçülür; ses tonu ya da telaffuz değerlendirilmez. */
+export type Speech = {
+  seconds: number;
+  words: number;
+  per_minute: number | null;
+  fillers: { word: string; times: number }[];
+};
+export type RehearsalReply = {
+  /** Ana sorunun sırası, 0'dan başlar. */
+  question: number;
+  asked: string;
+  follow_up: boolean;
+  /** Boş: soru geçildi. */
+  text: string;
+  seconds: number;
+  speech: Speech | null;
+};
+export type RehearsalReview = {
+  question: number;
+  points: number;
+  good: string;
+  missing: string;
+  strong: string;
+  fixes: { said: string; better: string; why: string }[];
+};
+export type Rehearsal = {
+  id: number;
+  at: number;
+  setup: RehearsalSetup;
+  company: string;
+  role: string;
+  step: { at: "ask"; asked: string; follow_up: boolean; number: number; total: number } | { at: "deciding" } | { at: "done" };
+  /** Cevaplarken geçen saniye. */
+  spent: number;
+  replies: RehearsalReply[];
+  score: number | null;
+  report: { author: string; at: number; summary: string; reviews: RehearsalReview[] } | null;
+  /** Soru → konusu. */
+  topics: (string | null)[];
+  /** Tekrara eklenmiş sorular. */
+  repeated: number[];
+};
+
 export type Provider = MentorStatus["provider"];
 /** Kurulacak program: onay ekranında gösterilir. */
 export type InstallInfo = { program: string; publisher: string; source: string };
@@ -288,7 +345,7 @@ export type ConnectStep =
   /** `page`: tarayıcı açılmadıysa düğmeyle açılabilir. `code`: sayfa bir kod verirse yapıştırılabilir. */
   | { step: "waiting"; page: boolean; code: boolean };
 /** Uzun süren ve iptal edilebilen mentor işleri. */
-export type Work = "connect" | "exercise" | "posting" | "requirements" | "company" | "case" | "talk";
+export type Work = "connect" | "exercise" | "posting" | "requirements" | "company" | "case" | "rehearsal" | "talk";
 /** Token harcayan işler; adları src-tauri/src/work.rs ve background.rs yazar. */
 export type Spender = Exclude<Work, "connect"> | "questions";
 
@@ -404,6 +461,21 @@ export const api = {
   saveCaseResult: (id: string, job: number | null, points: number[]) =>
     invoke<CaseResult>("save_case_result", { id, job, points }),
   caseResults: () => invoke<CaseResult[]>("case_results"),
+
+  /** Mentor soruları yazar; bir dakikaya yakın sürebilir. */
+  startRehearsal: (setup: RehearsalSetup) => invoke<Rehearsal>("start_rehearsal", { setup }),
+  /** Boş `text` soruyu geçer. `heard`: sesli cevabın düzeltilmemiş yazısı. */
+  answerRehearsal: (id: number, text: string, seconds: number, heard: string | null) =>
+    invoke<Rehearsal>("answer_rehearsal", { id, text, seconds, heard }),
+  /** Adım "deciding" iken çağrılır. `skip`: mentora sormadan sıradaki soruya geç. */
+  followUpRehearsal: (id: number, skip: boolean) => invoke<Rehearsal>("follow_up_rehearsal", { id, skip }),
+  endRehearsal: (id: number) => invoke<Rehearsal>("end_rehearsal", { id }),
+  gradeRehearsal: (id: number) => invoke<Rehearsal>("grade_rehearsal", { id }),
+  rehearsals: () => invoke<Rehearsal[]>("rehearsals"),
+  removeRehearsal: (id: number) => invoke<void>("remove_rehearsal", { id }),
+  /** Soru yarından itibaren tekrarlarda sorulur. */
+  repeatRehearsalQuestion: (id: number, question: number) =>
+    invoke<Rehearsal>("repeat_rehearsal_question", { id, question }),
 
   installInfo: (provider: Provider) => invoke<InstallInfo>("install_info", { provider }),
   /** Giriş bitene kadar sürer. */

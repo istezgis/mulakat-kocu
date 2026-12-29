@@ -11,11 +11,12 @@ Başvurduğun işlerde aranan becerilere göre kısa quizler hazırlayan masaüs
 - **İlana göre hazırlık.** İlanı PDF, DOCX ya da metin olarak ekle. Mentor şartları dayanak cümleleriyle çıkarır; her ilana ne kadar hazır olduğunu ve en büyük açığını görürsün.
 - **Egzersiz.** Bir sektör ya da konu yaz, ona göre soru hazırlansın.
 - **Vakalar.** Kurgu mülakat senaryosunu yazarak çöz; önceden belirlenmiş ölçütlerle puanlanır.
+- **Mülakat provası.** İlana göre hazırlanan sorular, takip soruları ve soru soru değerlendirme; Türkçe ya da İngilizce.
 - **Terminalsiz bağlanma.** Claude ya da ChatGPT hesabını uygulamadaki düğmeyle bağlarsın. Onay tarayıcında verilir; uygulama parola ve oturum bilgisi görmez.
 - **Hesap ve kullanım.** Hangi hesapla bağlı olduğunu, sınırının yüzde kaçının kaldığını ve TUTOD'un kaç token harcadığını görürsün. İstersen oradan çıkış yaparsın.
 - **Sohbetten erişim.** MCP sunucusunu Claude'a tanıtırsan sohbette "nerede zayıfım?" diye sorabilirsin. Şimdilik elle kurulur: [docs/03-mcp.md](docs/03-mcp.md).
 
-İlerlemen, iş listen, belgelerin ve özgeçmişin senin bilgisayarında durur. Mentor soru yazarken konu puanların, başvurduğun roller ve yazdığın kısa özgeçmiş, seçtiğin yapay zekâ hizmetine gider; iş listendeki şirket adları gitmez. Eklediğin belgelerin ve yapıştırdığın ilanların metni ise, içinde şirket adı olsa da, mentor onları okurken ve soru ya da vaka yazarken gider. Vaka cevapların puanlanırken gider. Mentor bağlı değilse hiçbiri gitmez.
+İlerlemen, iş listen, belgelerin ve özgeçmişin senin bilgisayarında durur. Mentor soru yazarken konu puanların, başvurduğun roller ve yazdığın kısa özgeçmiş, seçtiğin yapay zekâ hizmetine gider; iş listendeki şirket adları gitmez. Eklediğin belgelerin ve yapıştırdığın ilanların metni ise, içinde şirket adı olsa da, mentor onları okurken ve soru ya da vaka yazarken gider. Vaka cevapların puanlanırken, prova cevapların takip sorusu ve değerlendirme için gider. Mentor bağlı değilse hiçbiri gitmez.
 
 ## Geliştirme
 

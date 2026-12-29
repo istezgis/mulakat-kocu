@@ -246,7 +246,7 @@ fn finish(
 }
 
 /// Modelin yazdığı kavram adını tek biçime getirir: "Cache Stampede" → "cache-stampede".
-fn label(text: &str) -> Option<String> {
+pub(crate) fn label(text: &str) -> Option<String> {
     let lower = text.to_lowercase();
     let words: Vec<&str> =
         lower.split(|letter: char| !letter.is_alphanumeric()).filter(|word| !word.is_empty()).collect();

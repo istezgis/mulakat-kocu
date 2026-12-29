@@ -25,6 +25,13 @@ export function JobTable({ rows, onStart, onOpen }: Props) {
     { key: "state", label: names.state, value: (row) => row.score, show: (row) => <StateTag state={row.state} />, text: true },
     { key: "score", label: names.score, value: (row) => row.score, show: (row) => (row.score === null ? "" : t.common.percent(row.score)) },
     {
+      key: "rehearsal",
+      label: names.rehearsal,
+      value: (row) => row.rehearsal?.score ?? null,
+      show: (row) => (row.rehearsal ? t.common.percent(row.rehearsal.score) : ""),
+      minor: true,
+    },
+    {
       key: "unmeasured",
       label: names.unmeasured,
       value: (row) => row.unmeasured,

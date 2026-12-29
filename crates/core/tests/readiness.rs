@@ -275,7 +275,7 @@ fn json_has_the_shape_the_interface_expects() {
             "requirement": null, "topic": "sql", "text": "Ad: sql", "need": "must",
             "score": 0.0, "answered": 4, "case_marks": 0, "state": "weak"
         }],
-        "others": [],
+        "rehearsal": null, "others": [],
         "gap": { "text": "Ad: sql", "topic": "sql", "jobs": 1 }
     }]);
     assert_eq!(serde_json::to_value(result).unwrap(), expected);
