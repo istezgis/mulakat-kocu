@@ -344,10 +344,15 @@ export type ConnectStep =
   | { step: "opening" }
   /** `page`: tarayıcı açılmadıysa düğmeyle açılabilir. `code`: sayfa bir kod verirse yapıştırılabilir. */
   | { step: "waiting"; page: boolean; code: boolean };
-/** Uzun süren ve iptal edilebilen mentor işleri. */
-export type Work = "connect" | "exercise" | "posting" | "requirements" | "company" | "case" | "rehearsal" | "talk";
+/** Sesli cevap: tanımanın yazdığı, düzeltilmemiş metin ve konuşma süresi. */
+export type Heard = { text: string; seconds: number };
+/** Konuşma tanıma dosyası. `have`: inen bölüm. */
+export type VoiceFile = { size: "large" | "small"; bytes: number; have: number; ready: boolean };
+
+/** Uzun süren ve iptal edilebilen işler. Son ikisi mentoru kullanmaz. */
+export type Work = "connect" | "exercise" | "posting" | "requirements" | "company" | "case" | "rehearsal" | "talk" | "voice" | "hearing";
 /** Token harcayan işler; adları src-tauri/src/work.rs ve background.rs yazar. */
-export type Spender = Exclude<Work, "connect"> | "questions";
+export type Spender = Exclude<Work, "connect" | "voice" | "hearing"> | "questions";
 
 /** Bir kullanım sınırı. Zamanı Codex sayı, Claude yazı olarak verir. */
 export type Limit = {
@@ -400,7 +405,19 @@ export type ErrorCode =
   | "doc_unsupported"
   | "doc_locked"
   | "doc_broken"
-  | "doc_no_text";
+  | "doc_no_text"
+  | "voice_missing"
+  | "voice_broken"
+  | "voice_download"
+  | "voice_silent"
+  | "voice_failed"
+  // Bunları Rust değil, tarayıcının izin ve aygıt hatasına bakan recorder.ts verir.
+  | "microphone_denied"
+  | "microphone_missing"
+  | "microphone_busy"
+  | "camera_denied"
+  | "camera_missing"
+  | "camera_busy";
 /** "install": kullanıcı kurulumu onayladı. "again": oturum düştü, girişli görünse de yeniden giriş. */
 export type ConnectHow = "installed" | "install" | "again";
 export type Failure = { code: ErrorCode; message: string };
@@ -464,8 +481,8 @@ export const api = {
 
   /** Mentor soruları yazar; bir dakikaya yakın sürebilir. */
   startRehearsal: (setup: RehearsalSetup) => invoke<Rehearsal>("start_rehearsal", { setup }),
-  /** Boş `text` soruyu geçer. `heard`: sesli cevabın düzeltilmemiş yazısı. */
-  answerRehearsal: (id: number, text: string, seconds: number, heard: string | null) =>
+  /** Boş `text` soruyu geçer. `seconds`: soruda geçen süre. */
+  answerRehearsal: (id: number, text: string, seconds: number, heard: Heard | null) =>
     invoke<Rehearsal>("answer_rehearsal", { id, text, seconds, heard }),
   /** Adım "deciding" iken çağrılır. `skip`: mentora sormadan sıradaki soruya geç. */
   followUpRehearsal: (id: number, skip: boolean) => invoke<Rehearsal>("follow_up_rehearsal", { id, skip }),
@@ -476,6 +493,27 @@ export const api = {
   /** Soru yarından itibaren tekrarlarda sorulur. */
   repeatRehearsalQuestion: (id: number, question: number) =>
     invoke<Rehearsal>("repeat_rehearsal_question", { id, question }),
+
+  voiceFiles: () => invoke<VoiceFile[]>("voice_files"),
+  downloadVoice: (size: VoiceFile["size"]) => invoke<VoiceFile[]>("download_voice", { size }),
+  removeVoice: (size: VoiceFile["size"]) => invoke<VoiceFile[]>("remove_voice", { size }),
+  onVoiceProgress: (handle: (step: { size: VoiceFile["size"]; have: number }) => void) =>
+    listen<{ size: VoiceFile["size"]; have: number }>("voice", (event) => handle(event.payload)),
+  /** 16 kHz, tek kanal, 16 bit ham ses. Bu bilgisayarda yazıya çevrilir. */
+  transcribe: (sound: Uint8Array, lang: Lang) => invoke<string>("transcribe", sound, { headers: { lang } }),
+  /** Videoyu Filmler/TUTOD klasörüne yazar, dosya adını döner. */
+  keepRecording: async (film: Blob, number: number) => {
+    const now = new Date();
+    const two = (n: number) => String(n).padStart(2, "0");
+    const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+    return invoke<string>("keep_recording", new Uint8Array(await film.arrayBuffer()), {
+      headers: {
+        name: `${day} ${two(now.getHours())}.${two(now.getMinutes())} ${number}`,
+        kind: film.type.includes("webm") ? "webm" : "mp4",
+      },
+    });
+  },
+  showRecordings: () => invoke<void>("show_recordings"),
 
   installInfo: (provider: Provider) => invoke<InstallInfo>("install_info", { provider }),
   /** Giriş bitene kadar sürer. */

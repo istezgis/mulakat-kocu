@@ -6,6 +6,7 @@ import {
   type Job,
   type Lang,
   type Rehearsal,
+  type RehearsalFormat,
   type RehearsalKind,
   type RehearsalSetup,
   type Scope,
@@ -16,8 +17,10 @@ import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import { type Loaded, useLoad } from "../load";
 import { useMentor } from "../mentor/MentorContext";
+import { type Film } from "../rehearsal/Films";
 import { RehearsalReport } from "../rehearsal/RehearsalReport";
 import { RehearsalRun } from "../rehearsal/RehearsalRun";
+import { VoiceFiles } from "../rehearsal/VoiceFiles";
 import { Busy, Choice, Confirm } from "../ui";
 
 const MINUTES = ["10", "20", "30"] as const;
@@ -39,6 +42,8 @@ type Props = {
 export function Rehearsals({ jobs, topics, job, lang, active, onJob, onAddJob, onStart, onChange }: Props) {
   const past = useLoad(api.rehearsals);
   const [open, setOpen] = useState<Rehearsal>();
+  /** Saklanmamış videolar. Yalnızca bellektedir: yeni prova başlayınca ya da uygulama kapanınca gider. */
+  const [films, setFilms] = useState<Film[]>([]);
   const show = (run: Rehearsal | undefined) => {
     setOpen(run);
     window.scrollTo(0, 0);
@@ -54,13 +59,18 @@ export function Rehearsals({ jobs, topics, job, lang, active, onJob, onAddJob, o
     void past.reload();
   };
 
+  const mine = { films: films.filter((film) => film.run === open?.id), onFilms: setFilms };
   if (open?.report) {
-    return <RehearsalReport run={open} report={open.report} topics={topics} onStep={step} onStart={onStart} onLeave={leave} />;
+    return <RehearsalReport run={open} report={open.report} topics={topics} {...mine} onStep={step} onStart={onStart} onLeave={leave} />;
   }
-  if (open) return <RehearsalRun run={open} active={active} onStep={step} onLeave={leave} />;
+  if (open) return <RehearsalRun run={open} active={active} {...mine} onStep={step} onLeave={leave} />;
   return (
     <div className="column stack">
-      <NewRehearsal jobs={jobs} job={job} lang={lang} onJob={onJob} onAddJob={onAddJob} onStarted={show} />
+      <NewRehearsal jobs={jobs} job={job} lang={lang} onJob={onJob} onAddJob={onAddJob} onStarted={(run) => {
+          setFilms([]);
+          show(run);
+        }}
+      />
       <Past
         past={past}
         onOpen={show}
@@ -81,6 +91,9 @@ function NewRehearsal({ jobs, job, lang, onJob, onAddJob, onStarted }: NewProps)
   const [choice, setChoice] = useState<Omit<RehearsalSetup, "job">>({ lang, format: "written", kind: "mixed", minutes: 10 });
   const [planning, setPlanning] = useState(false);
   const [failure, setFailure] = useState<Failure>();
+  const voice = useLoad(api.voiceFiles);
+  const spoken = choice.format !== "written";
+  const deaf = spoken && !voice.data?.some((file) => file.ready);
   const target = jobs.find((one) => one.id === job) ?? jobs[0];
 
   const start = async (job: number) => {
@@ -125,6 +138,20 @@ function NewRehearsal({ jobs, job, lang, onJob, onAddJob, onStarted }: NewProps)
             disabled={planning}
             onChange={(kind) => setChoice({ ...choice, kind })}
           />
+          <Choice<RehearsalFormat>
+            label={t.rehearsal.format}
+            value={choice.format}
+            options={t.rehearsal.formats}
+            disabled={planning}
+            onChange={(format) => setChoice({ ...choice, format })}
+          />
+          {spoken && <p className="muted prose">{t.voice.how[choice.format as "voice" | "video"]}</p>}
+          {deaf && (
+            <div className="panel">
+              <p>{t.voice.needed}</p>
+              <VoiceFiles files={voice} />
+            </div>
+          )}
           <div className="rehearsal-pair">
             <Choice<Lang>
               label={t.rehearsal.lang}
@@ -144,7 +171,7 @@ function NewRehearsal({ jobs, job, lang, onJob, onAddJob, onStarted }: NewProps)
           {planning ? (
             <Busy onCancel={() => void api.cancel("rehearsal")}>{t.rehearsal.planning}</Busy>
           ) : (
-            <button className="primary" onClick={ask}>
+            <button className="primary" disabled={deaf} onClick={ask}>
               {mentor.statuses && !mentor.connected ? t.mentor.connectAny : t.rehearsal.start}
             </button>
           )}
@@ -198,7 +225,7 @@ function Past({ past, onOpen, onRemoved }: PastProps) {
                     <strong>{name}</strong>
                   </p>
                   <p className="muted">
-                    {[day.format(run.at * 1000), t.rehearsal.kinds[run.setup.kind], t.rehearsal.langs[run.setup.lang], stateOf(run)].join(", ")}
+                    {[day.format(run.at * 1000), t.rehearsal.formats[run.setup.format], t.rehearsal.kinds[run.setup.kind], t.rehearsal.langs[run.setup.lang], stateOf(run)].join(", ")}
                   </p>
                 </div>
                 <button className="secondary small" aria-label={`${name}: ${run.report ? t.rehearsal.open : t.rehearsal.continue}`} onClick={() => onOpen(run)}>

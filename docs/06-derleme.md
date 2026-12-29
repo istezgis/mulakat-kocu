@@ -8,6 +8,8 @@
 - `license-file`: kapalı lisansın standart kodu olmadığı için dosya gösterilir. `publish = false` paketin yanlışlıkla crates.io'ya gönderilmesini engeller.
 - `lto = "thin"`, `strip = true`: yayın sürümü daha küçük ve hızlı.
 
+`whisper-rs` C++ kodu derler: **CMake** ve Clang gerekir. Mac'te Clang, Xcode araçlarıyla gelir; CMake gelmez. Başka yerde kurulu bir CMake'i göstermek için `export CMAKE=/yol/cmake` yeter. Windows ve GitHub üzerindeki derleme bu paketle henüz denenmedi.
+
 `Cargo.lock` ve `package-lock.json` depodadır: herkes aynı sürümleri derler.
 
 ## `.github/workflows/test.yml`

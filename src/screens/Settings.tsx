@@ -6,6 +6,7 @@ import { useLoad } from "../load";
 import { AccountPanel } from "../mentor/AccountPanel";
 import { Connect } from "../mentor/Connect";
 import { useMentor } from "../mentor/MentorContext";
+import { VoiceFiles } from "../rehearsal/VoiceFiles";
 import { Choice, WritingNote } from "../ui";
 
 type Props = { settings: Settings; writing: Writing | undefined; onWrite: (topics?: string[]) => void; onSave: (settings: Settings) => Promise<void> };
@@ -30,6 +31,7 @@ export function SettingsScreen({ settings, writing, onWrite, onSave }: Props) {
 
   // Yazma başlayınca ve bitince sayılar değişir.
   const refill = useLoad(api.refill, writing);
+  const voice = useLoad(api.voiceFiles);
   const signedIn = (mentor.statuses ?? []).filter((status) => status.signed_in);
 
   return (
@@ -101,6 +103,12 @@ export function SettingsScreen({ settings, writing, onWrite, onSave }: Props) {
           ))}
         </section>
       )}
+
+      <section>
+        <h2>{t.voice.title}</h2>
+        <p className="muted">{t.voice.settingsHint}</p>
+        <VoiceFiles files={voice} />
+      </section>
 
       <section>
         <h2>

@@ -3,24 +3,32 @@
  * her cevap kaydedilir, uygulama kapanırsa prova aynı sorudan sürer.
  */
 import { useEffect, useId, useRef, useState } from "react";
-import { api, type Failure, type Rehearsal, toFailure } from "../api";
+import { api, type Failure, type Heard, type Rehearsal, toFailure } from "../api";
 import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import { Busy, Confirm } from "../ui";
+import { type Camera, useCamera } from "./camera";
+import { type Film, Films } from "./Films";
+import { SpokenAnswer } from "./SpokenAnswer";
 
 type Props = {
   run: Rehearsal;
   /** Prova sekmesi görünür mü? Başka ekrandayken süre işlemez. */
   active: boolean;
+  /** Bu provanın saklanmamış video kayıtları. */
+  films: Film[];
+  onFilms: (films: Film[]) => void;
   onStep: (run: Rehearsal) => void;
   onLeave: () => void;
 };
 
-export function RehearsalRun({ run, active, onStep, onLeave }: Props) {
+export function RehearsalRun({ run, active, films, onFilms, onStep, onLeave }: Props) {
   const t = useTexts();
   const [grading, setGrading] = useState(false);
   const [stuck, setStuck] = useState<{ failure: Failure; retry: () => void }>();
   const { step } = run;
+  // Mentor düşünürken de açık kalır; her soruda sönüp yanmasın.
+  const camera = useCamera(run.setup.format === "video" && active && step.at !== "done");
 
   /** Bir adım: başaramazsa kayıt olduğu yerde kalır, aynı adım yeniden denenir. */
   const go = async (work: () => Promise<Rehearsal>, again?: () => void): Promise<Rehearsal | undefined> => {
@@ -61,7 +69,12 @@ export function RehearsalRun({ run, active, onStep, onLeave }: Props) {
           run={run}
           step={step}
           active={active}
-          onSend={(text, seconds) => go(() => api.answerRehearsal(run.id, text, seconds, null)).then(after)}
+          camera={camera}
+          onFilm={(blob) => {
+            const reply = run.replies.length;
+            onFilms([...films.filter((one) => one.reply !== reply), { run: run.id, reply, asked: step.asked, blob }]);
+          }}
+          onSend={(text, seconds, heard) => go(() => api.answerRehearsal(run.id, text, seconds, heard)).then(after)}
         />
       )}
       {deciding && !stuck && <Busy onCancel={() => void api.cancel("rehearsal")}>{t.rehearsal.deciding}</Busy>}
@@ -81,6 +94,7 @@ export function RehearsalRun({ run, active, onStep, onLeave }: Props) {
           )}
         </>
       )}
+      {step.at === "done" && <Films films={films} lang={run.setup.lang} onChange={onFilms} />}
       {stuck && <ErrorNote failure={stuck.failure} onRetry={stuck.retry} />}
       {stuck && deciding && (
         <button className="secondary" onClick={() => void go(() => api.followUpRehearsal(run.id, true)).then(after)}>
@@ -109,21 +123,32 @@ type AnsweringProps = {
   run: Rehearsal;
   step: Extract<Rehearsal["step"], { at: "ask" }>;
   active: boolean;
-  onSend: (text: string, seconds: number) => Promise<void>;
+  camera: Camera;
+  onFilm: (film: Blob) => void;
+  onSend: (text: string, seconds: number, heard: Heard | null) => Promise<void>;
 };
 
-function Answering({ run, step, active, onSend }: AnsweringProps) {
+function Answering({ run, step, active, camera, onFilm, onSend }: AnsweringProps) {
   const t = useTexts();
   const id = useId();
   const seconds = useSeconds(active);
   const [text, setText] = useState("");
+  const [heard, setHeard] = useState<Heard | null>(null);
+  const spoken = run.setup.format !== "written";
+  /** Konuşma yazıya dökülünce ya da kullanıcı isteyince yazı alanı açılır. */
+  const [typing, setTyping] = useState(!spoken);
   const [sending, setSending] = useState(false);
   const left = run.setup.minutes * 60 - run.spent - seconds;
   const send = async (answer: string) => {
     setSending(true);
-    await onSend(answer, seconds);
+    await onSend(answer, seconds, answer === "" ? null : heard);
     setSending(false);
   };
+  const skip = (
+    <button type="button" className="secondary" disabled={sending} onClick={() => void send("")}>
+      {t.rehearsal.skip}
+    </button>
+  );
   return (
     <>
       <p className="muted">
@@ -136,26 +161,73 @@ function Answering({ run, step, active, onSend }: AnsweringProps) {
           {step.asked}
         </h1>
       </div>
-      <form
-        className="rehearsal-answer"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void send(text.trim());
-        }}
-      >
-        <label htmlFor={id}>{t.rehearsal.answer}</label>
-        <textarea id={id} rows={8} autoFocus lang={run.setup.lang} value={text} onChange={(event) => setText(event.target.value)} />
-        <div className="row">
-          <button className="primary" disabled={sending || text.trim() === ""}>
-            {t.rehearsal.send}
-          </button>
-          <button type="button" className="secondary" disabled={sending} onClick={() => void send("")}>
-            {t.rehearsal.skip}
-          </button>
-        </div>
-      </form>
+      {camera.stream && <Mirror stream={camera.stream} />}
+      {camera.failure && (
+        <>
+          <ErrorNote failure={camera.failure} onRetry={camera.retry} />
+          <p className="muted">{t.voice.noCamera}</p>
+        </>
+      )}
+      {typing ? (
+        <form
+          className="rehearsal-answer"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send(text.trim());
+          }}
+        >
+          <label htmlFor={id}>{t.rehearsal.answer}</label>
+          <textarea id={id} rows={8} autoFocus lang={run.setup.lang} value={text} onChange={(event) => setText(event.target.value)} />
+          {heard && <p className="muted">{t.voice.check}</p>}
+          <div className="row">
+            <button className="primary" disabled={sending || text.trim() === ""}>
+              {t.rehearsal.send}
+            </button>
+            {spoken && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={sending}
+                onClick={() => {
+                  setHeard(null);
+                  setText("");
+                  setTyping(false);
+                }}
+              >
+                {heard ? t.voice.redo : t.voice.speakInstead}
+              </button>
+            )}
+            {skip}
+          </div>
+        </form>
+      ) : (
+        <SpokenAnswer
+          question={step.asked}
+          lang={run.setup.lang}
+          active={active}
+          camera={camera.stream}
+          onFilm={onFilm}
+          onHeard={(next) => {
+            setHeard(next);
+            setText(next.text);
+            setTyping(true);
+          }}
+          onType={() => setTyping(true)}
+          skip={skip}
+        />
+      )}
     </>
   );
+}
+
+/** Kendini aynadaki gibi görür; kayıt aynalanmaz. */
+function Mirror({ stream }: { stream: MediaStream }) {
+  const t = useTexts();
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (video.current) video.current.srcObject = stream;
+  }, [stream]);
+  return <video ref={video} className="mirror" aria-label={t.voice.mirror} autoPlay muted playsInline />;
 }
 
 /** Ekran görünürken geçen saniye. */

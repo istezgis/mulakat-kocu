@@ -67,6 +67,7 @@ Mentor dakikalarca sürebilir. Kilit elde tutulsaydı uygulama o süre boyunca d
 ## `work.rs`: iptal edilebilen işler
 
 - **Ne:** Süren mentor işlerinin kaydı. "İptal" düğmesi buradan işareti kaldırır.
+- `needs_mentor`: dosya indirmek ve sesi yazıya çevirmek mentoru kullanmaz; mentor hesabı değişince onlar durmaz.
 - `Working` kapsamdan çıkınca `Drop` kaydı siler. C#'taki `using` + `IDisposable`.
 - Aynı türde yeni iş başlarsa eskisi durdurulur. Eski iş biterken yenisinin kaydını silmesin diye `ptr_eq` ile "bu benim kaydım mı?" diye bakılır (`ReferenceEquals`).
 
@@ -90,6 +91,9 @@ if state.writing.swap(true, Ordering::SeqCst) {
 
 - `identifier`: işletim sisteminin tanıdığı değişmez kimlik.
 - `csp`: sayfa yalnızca kendi dosyalarını yükleyebilir, internete çıkamaz. Arayüzde bir açık olsa bile dışarıya veri gönderemez.
+- `media-src 'self' blob:`: görüntülü provanın kaydı bellektedir, oynatıcı onu `blob:` adresinden açar.
+- `Info.plist` ve `lang/`: mikrofon ve kamera izni istenirken görünen cümle, Türkçe ve İngilizce. Yoksa macOS uygulamayı izin sormadan kapatır.
+- `Entitlements.plist`: imzalı uygulamanın mikrofon ve kamera isteyebilmesi için gereken bildirim. İzni yine kullanıcı verir.
 - `signingIdentity: "-"`: geçici imza. Apple Silicon imzasız programı hiç çalıştırmaz. Bu, Apple onayı **değildir**; satış için Apple Developer hesabı gerekir.
 
 ## `capabilities/default.json`

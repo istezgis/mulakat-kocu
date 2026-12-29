@@ -17,6 +17,7 @@ React ve TypeScript. Ek bir arayüz kütüphanesi, yönlendirici ya da durum yö
 | `screens/` | İlk açılış, Bugün, Konular, İşler, Vakalar, Prova, Skor, Ayarlar |
 | `today/`, `quiz/` | Bugün'ün alt bandı; soru, açıklama, özet |
 | `mentor/` | Bağlanma akışı ve penceresi |
+| `rehearsal/recorder.ts`, `reading.ts`, `camera.ts` | Mikrofon, soruyu okuyan ses, kamera; anlatımı [10-ses.md](10-ses.md) |
 | `jobs/`, `cases/`, `rehearsal/`, `exercise/`, `score/` | O ekranların parçaları |
 | `styles/` | Görünüm; renkler yalnızca `tokens.css` içinde |
 

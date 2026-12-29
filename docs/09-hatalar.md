@@ -34,6 +34,10 @@ Bir şey ters gittiğinde ekranda üç şey yazar: ne oldu, verin ne durumda, ş
 | `db_closed` | Dosya açılamadı ya da yazılamadı | Pencere yine açılır, "Yeniden dene" dosyayı baştan açar | `UnauthorizedAccessException` |
 | `crashed` | Rust kodunda beklenmeyen `panic!` | `safely` yakalar, uygulama kapanmaz | Exception middleware |
 | ekran açılamadı | React bileşeni çizilirken hata verdi | `src/Boundary.tsx` yakalar, menü çalışır | Blazor `<ErrorBoundary>` |
+| `voice_missing`, `voice_broken` | Konuşma tanıma dosyası yok ya da özeti tutmuyor | Yazarak sürdürür, indirme düğmesini gösterir | `FileNotFoundException` |
+| `voice_download` | İndirme yarıda kaldı | İnen kısmı saklar, kaldığı yerden sürer | `HttpRequestException` |
+| `voice_silent` | Kayıtta konuşma yok | Motoru hiç çalıştırmaz, yeniden söylemeyi önerir | Doğrulama hatası |
+| `voice_failed` | Motor çalışamadı | Yazarak sürdürür | `ExternalException` |
 | `doc_*` | Belge parolalı, bozuk, taranmış, büyük | Öteki dosyalar okunmayı sürdürür | `InvalidDataException` |
 
 ## Kurallar

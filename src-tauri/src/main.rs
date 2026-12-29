@@ -5,6 +5,7 @@
 
 mod background;
 mod commands;
+mod voice;
 mod work;
 
 use std::path::{Path, PathBuf};
@@ -28,6 +29,8 @@ pub struct AppState {
     /// Aynı anda iki soru üretimi çalışmasın.
     writing: AtomicBool,
     works: work::Works,
+    /// Bu açılışta bozulmamış olduğu görülen konuşma tanıma dosyası; her cevapta yeniden okunmasın.
+    voice_checked: Mutex<Option<coach_voice::model::Size>>,
     /// Süren giriş; kod yapıştırmak ve sayfayı yeniden açmak için.
     connecting: Mutex<Option<Arc<Session>>>,
 }
@@ -70,13 +73,18 @@ pub fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64
 }
 
-/// Kayıtların durduğu dosya. Mac: ~/Library/Application Support, Windows: %APPDATA%.
-fn database() -> std::io::Result<PathBuf> {
+/// Uygulamanın dosyaları. Mac: ~/Library/Application Support, Windows: %APPDATA%.
+fn data_folder() -> std::io::Result<PathBuf> {
     let folder = dirs::data_dir()
         .ok_or_else(|| std::io::Error::other("kullanıcı veri klasörü bulunamadı"))?
         .join(coach_core::APP_ID);
     std::fs::create_dir_all(&folder)?;
-    Ok(folder.join("coach.db"))
+    Ok(folder)
+}
+
+/// Kayıtların durduğu dosya.
+fn database() -> std::io::Result<PathBuf> {
+    Ok(data_folder()?.join("coach.db"))
 }
 
 fn open(database: &Path) -> coach_core::error::Result<Coach> {
@@ -108,6 +116,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             unopened: Mutex::new(unopened),
             writing: AtomicBool::new(false),
             works: work::Works::default(),
+            voice_checked: Mutex::new(None),
             connecting: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
@@ -148,6 +157,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::rehearsals,
             commands::remove_rehearsal,
             commands::repeat_rehearsal_question,
+            voice::voice_files,
+            voice::download_voice,
+            voice::remove_voice,
+            voice::transcribe,
+            voice::keep_recording,
+            voice::show_recordings,
             commands::cancel,
             commands::install_info,
             commands::connect,
@@ -187,6 +202,7 @@ mod tests {
             coach: Arc::new(Mutex::new(Coach::new(Store::in_memory().unwrap()).unwrap())),
             unopened: Mutex::new(Some(file.clone())),
             writing: AtomicBool::new(false),
+            voice_checked: Mutex::new(None),
             works: work::Works::default(),
             connecting: Mutex::new(None),
         };

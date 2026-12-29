@@ -22,6 +22,9 @@ Mülakatta "neden bunu seçtiniz?" sorusunun cevapları. Her birinde bedelini de
 | **Yeni soru bitince tur kısa kalır** | Sessizce tekrar etmek, uygulama bozukmuş gibi görünür | Bazı turlar 7 sorudan az |
 | **Arka planda günde en çok 2 parti** | Kullanım hakkı habersiz tükenmez | Çok çalışan, düğmeyle ek parti ister |
 | **Prova puanı ayrı durur**, skora katılmaz | Az soruya ve mentorun yorumuna dayanır | Bakılacak iki sayı var |
+| **Konuşma bilgisayarda yazıya çevrilir**, buluta gitmez | Ses kişisel veridir; internetsiz çalışır, ücreti yok | 547 MB dosya iner, derleme CMake ister |
+| **Görüntü değerlendirilmez** | Yüzden duygu ya da özgüven okumak güvenilir değil, ayrımcılık riski taşır | Kendini izleyip kararı kullanıcı verir |
+| **Kayıt bellekte durur**, istenirse yazılır | Unutulan video diskte kalmaz | Uygulama kapanınca saklanmayan kayıt gider |
 | **Kapalı lisans** | Satışı düşünülüyor | Dışarıdan katkı gelmez |
 
 ## Bir cümlelik proje tanımı

@@ -3,17 +3,20 @@ import { useState } from "react";
 import { api, type Failure, type Rehearsal, type RehearsalReview, type Scope, toFailure, type Topic } from "../api";
 import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
+import { type Film, Films } from "./Films";
 
 type Props = {
   run: Rehearsal;
   report: NonNullable<Rehearsal["report"]>;
   topics: Topic[];
+  films: Film[];
+  onFilms: (films: Film[]) => void;
   onStep: (run: Rehearsal) => void;
   onStart: (scope: Scope, name?: string) => void;
   onLeave: () => void;
 };
 
-export function RehearsalReport({ run, report, topics, onStep, onStart, onLeave }: Props) {
+export function RehearsalReport({ run, report, topics, films, onFilms, onStep, onStart, onLeave }: Props) {
   const t = useTexts();
   const [failure, setFailure] = useState<Failure>();
   const points = report.reviews.reduce((sum, review) => sum + review.points, 0);
@@ -37,6 +40,7 @@ export function RehearsalReport({ run, report, topics, onStep, onStart, onLeave 
         {report.summary}
       </p>
       {failure && <ErrorNote failure={failure} />}
+      <Films films={films} lang={run.setup.lang} onChange={onFilms} />
       {asked.map((question) => {
         const review = report.reviews.find((one) => one.question === question);
         const topic = run.topics[question];

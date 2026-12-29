@@ -32,7 +32,7 @@ use coach_mentor::rehearsal as mentor_rehearsal;
 use coach_mentor::talk::{self, Reply};
 use coach_mentor::{Error as MentorError, Model, postings};
 use percent_encoding::percent_decode_str;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_opener::OpenerExt;
@@ -60,13 +60,13 @@ impl From<MentorError> for Failure {
     }
 }
 
-type CommandResult<T> = Result<T, Failure>;
+pub type CommandResult<T> = Result<T, Failure>;
 
 /// Beklenmeyen bir `panic!` olursa arayüze hata döndürür.
 ///
 /// Bu olmasaydı uygulama kapanmazdı ama komutun yanıtı da hiç gelmez, ekran sonsuza kadar
 /// "yükleniyor"da kalırdı. ASP.NET Core'daki exception middleware'in işini görür.
-fn safely<T>(work: impl FnOnce() -> CommandResult<T>) -> CommandResult<T> {
+pub fn safely<T>(work: impl FnOnce() -> CommandResult<T>) -> CommandResult<T> {
     catch_unwind(AssertUnwindSafe(work))
         .unwrap_or_else(|_| Err(Failure { code: "crashed", message: String::new() }))
 }
@@ -480,6 +480,13 @@ pub fn case_results(state: State<AppState>) -> CommandResult<Vec<CaseResult>> {
 
 // ---- Mülakat provası ----
 
+/// Sesli cevap: tanımanın yazdığı, düzeltilmemiş metin ve konuşma süresi.
+#[derive(Deserialize)]
+pub struct Heard {
+    text: String,
+    seconds: u32,
+}
+
 /// Mentor soruları yazar, prova kaydedilir. Sonraki her adım kayıttan sürer.
 #[tauri::command(async)]
 pub fn start_rehearsal(state: State<AppState>, setup: Setup) -> CommandResult<RehearsalView> {
@@ -492,19 +499,19 @@ pub fn start_rehearsal(state: State<AppState>, setup: Setup) -> CommandResult<Re
     })
 }
 
-/// `text` boşsa soru geçilir. `heard`: sesli cevapta tanımanın yazdığı, düzeltilmemiş metin.
+/// `text` boşsa soru geçilir. `seconds`: soruda geçen süre.
 #[tauri::command(async)]
 pub fn answer_rehearsal(
     state: State<AppState>,
     id: i64,
     text: String,
     seconds: u32,
-    heard: Option<String>,
+    heard: Option<Heard>,
 ) -> CommandResult<RehearsalView> {
     safely(|| {
         let coach = state.coach();
         let mut rehearsal = coach.rehearsal(id)?;
-        let measured = heard.map(|heard| speech::measure(&heard, seconds, rehearsal.setup.lang));
+        let measured = heard.map(|heard| speech::measure(&heard.text, heard.seconds, rehearsal.setup.lang));
         rehearsal.answer(&text, seconds, measured)?;
         coach.save_rehearsal(&rehearsal)?;
         Ok(rehearsal.into())

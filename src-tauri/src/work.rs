@@ -19,6 +19,10 @@ pub enum Work {
     Case,
     Rehearsal,
     Talk,
+    /// Konuşma tanıma dosyasını indirme.
+    Voice,
+    /// Konuşmayı yazıya çevirme.
+    Hearing,
 }
 
 impl Work {
@@ -33,7 +37,14 @@ impl Work {
             Work::Case => "case",
             Work::Rehearsal => "rehearsal",
             Work::Talk => "talk",
+            Work::Voice => "voice",
+            Work::Hearing => "hearing",
         }
+    }
+
+    /// Mentor hesabını kullanıyor mu? Çıkış yapmak ötekileri etkilemez.
+    fn needs_mentor(self) -> bool {
+        !matches!(self, Work::Voice | Work::Hearing)
     }
 }
 
@@ -61,12 +72,16 @@ impl Works {
         }
     }
 
+    /// Mentorun süren bir işi var mı?
     pub fn any(&self) -> bool {
-        !self.lock().is_empty()
+        self.lock().keys().any(|work| work.needs_mentor())
     }
 
+    /// Mentorun bütün işlerini durdurur.
     pub fn cancel_all(&self) {
-        self.lock().values().for_each(|cancel| cancel.store(true, Ordering::SeqCst));
+        let running = self.lock();
+        let mentor = running.iter().filter(|(work, _)| work.needs_mentor());
+        mentor.for_each(|(_, cancel)| cancel.store(true, Ordering::SeqCst));
     }
 
     fn lock(&self) -> MutexGuard<'_, HashMap<Work, Cancel>> {
@@ -124,6 +139,9 @@ mod tests {
         assert!(!stopped(&case) && stopped(&exercise));
         works.cancel_all();
         assert!(stopped(&case) && works.any());
+        let download = works.start(Work::Voice);
+        works.cancel_all();
+        assert!(!stopped(&download), "hesaptan çıkmak dosya indirmeyi durdurmaz");
         drop((case, exercise));
         assert!(!works.any());
     }

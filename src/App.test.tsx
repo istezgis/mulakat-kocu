@@ -21,6 +21,7 @@ import type {
   ScoreRow,
   Settings,
   Topic,
+  VoiceFile,
 } from "./api";
 import { App } from "./App";
 import { systemTexts, texts } from "./i18n";
@@ -103,6 +104,9 @@ const result: CaseResult = {
   ],
 };
 
+const ready: VoiceFile = { size: "large", bytes: 574_041_195, have: 574_041_195, ready: true };
+const small: VoiceFile = { size: "small", bytes: 190_085_487, have: 0, ready: false };
+
 type Call = { command: string; args: unknown; headers: Record<string, string> | undefined };
 let calls: Call[];
 /** Komutların taklit yanıtları; her test yalnızca kendine gerekeni değiştirir. */
@@ -122,6 +126,7 @@ beforeEach(() => {
     cases: () => [vaka],
     case_results: () => [],
     rehearsals: () => [],
+    voice_files: () => [ready, small],
     remove_question: () => true,
     refill: () => ({ added: 0, batches: 0, max: 2, hold: null, error: null }),
   };
@@ -582,7 +587,7 @@ test("arayüzün çağırdığı her komut Rust tarafında kayıtlıdır", () =>
   const main = readFileSync("src-tauri/src/main.rs", "utf8");
   const names = [...api.matchAll(/(?:invoke|upload)<.*?>\("(\w+)"/g)].map((match) => match[1]);
   expect(names.length).toBeGreaterThan(10);
-  for (const name of names) expect(main).toContain(`commands::${name},`);
+  for (const name of names) expect(main).toMatch(new RegExp(`(commands|voice)::${name},`));
 });
 
 const spent = { provider: "claude", work: "case", requests: 3, failed: 1, uncounted: 1, input: 1200, cached: 300, output: 45 };
@@ -1014,4 +1019,210 @@ test("hak dolunca ne zaman açılacağı yazar, öteki mentora tek düğmeyle ge
   await click("ChatGPT ile dene");
   await screen.findByRole("heading", { name: "How do you read a query plan?" });
   expect(called("save_settings")).toMatchObject([{ settings: { mentor: "chatgpt" } }]);
+});
+
+/** Sahte mikrofon, kamera ve okuyan ses. Gerçek aygıt hiçbir testte açılmaz. */
+function fakeDevices({ voices = ["tr-TR", "en-US"], deny = "" }: { voices?: string[]; deny?: "" | "audio" | "video" } = {}) {
+  const spoken: { text: string; lang: string }[] = [];
+  const tracks: { kind: string; readyState: string; stop: () => void }[] = [];
+  let listener: { port: { onmessage?: (event: { data: Float32Array }) => void } } | undefined;
+  class Stream {
+    constructor(public tracks: { kind: string }[]) {}
+    getTracks = () => this.tracks;
+    getAudioTracks = () => this.tracks.filter((track) => track.kind === "audio");
+    getVideoTracks = () => this.tracks.filter((track) => track.kind === "video");
+  }
+  vi.stubGlobal("MediaStream", Stream);
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: {
+      getUserMedia: async (wish: { audio?: unknown; video?: unknown }) => {
+        const kind = wish.audio ? "audio" : "video";
+        if (deny === kind) throw new DOMException("", "NotAllowedError");
+        const track = { kind, readyState: "live", stop: () => void (track.readyState = "ended") };
+        tracks.push(track);
+        return new Stream([track]);
+      },
+    },
+  });
+  vi.stubGlobal(
+    "AudioContext",
+    class {
+      state = "running";
+      audioWorklet = { addModule: async () => {} };
+      createMediaStreamSource = () => ({ connect: () => {} });
+      resume = async () => {};
+      suspend = async () => {};
+      close = async () => void (this.state = "closed");
+    },
+  );
+  vi.stubGlobal(
+    "AudioWorkletNode",
+    class {
+      port = {};
+      constructor() {
+        listener = this;
+      }
+    },
+  );
+  vi.stubGlobal(
+    "MediaRecorder",
+    class {
+      static isTypeSupported = (type: string) => type === "video/mp4";
+      state = "recording";
+      mimeType = "video/mp4";
+      ondataavailable?: (event: { data: Blob }) => void;
+      onstop?: () => void;
+      start = () => {};
+      stop = () => {
+        this.state = "inactive";
+        this.ondataavailable?.({ data: new Blob(["film"]) });
+        this.onstop?.();
+      };
+    },
+  );
+  vi.stubGlobal(
+    "SpeechSynthesisUtterance",
+    class {
+      lang = "";
+      constructor(public text: string) {}
+    },
+  );
+  vi.stubGlobal("speechSynthesis", {
+    getVoices: () => [{ lang: "en-US", localService: false }, ...voices.map((lang) => ({ lang, localService: true }))],
+    speak: (words: { text: string; lang: string }) => spoken.push({ text: words.text, lang: words.lang }),
+    cancel: () => {},
+    addEventListener: (_: string, done: () => void) => done(),
+  });
+  URL.createObjectURL = () => "blob:film";
+  URL.revokeObjectURL = () => {};
+  return {
+    spoken,
+    live: () => tracks.filter((track) => track.readyState === "live").map((track) => track.kind),
+    hear: (seconds: number) => listener?.port.onmessage?.({ data: new Float32Array(16_000 * seconds).fill(0.5) }),
+  };
+}
+afterEach(() => vi.unstubAllGlobals());
+
+test("sesli prova: soru okunur, konuşma yazıya çevrilir, düzeltilen metin gider, mikrofon kapanır", async () => {
+  const devices = fakeDevices();
+  const voiced: Rehearsal = { ...rehearsal, setup: { ...rehearsal.setup, format: "voice" } };
+  answers.overview = () => ({ ...overview, jobs: [work] });
+  answers.mentor_status = () => [claude];
+  answers.start_rehearsal = () => voiced;
+  answers.transcribe = () => "Um, I look the scans.";
+  answers.answer_rehearsal = () => ({ ...voiced, step: { at: "deciding" }, replies: [reply] });
+  answers.follow_up_rehearsal = () => later().promise;
+  render(<App />);
+  await screen.findByText("Claude bağlı");
+  await goTo("Prova");
+  fireEvent.click(await screen.findByLabelText("Sesli"));
+  await click("Provaya başla");
+  await screen.findByRole("heading", { name: "How do you read a query plan?" });
+  await waitFor(() => expect(devices.spoken).toEqual([{ text: "How do you read a query plan?", lang: "en-US" }]));
+  expect(devices.live()).toEqual([]);
+
+  await click("Cevaplamaya başla");
+  await screen.findByText("Mikrofon açık, kayıt sürüyor");
+  expect(devices.live()).toEqual(["audio"]);
+  devices.hear(12);
+  await click("Cevabı bitir");
+  const box = await screen.findByLabelText("Cevabın");
+  expect(box).toHaveProperty("value", "Um, I look the scans.");
+  expect(devices.live()).toEqual([]);
+  const sent = calls.find((call) => call.command === "transcribe")!;
+  expect((sent.args as Uint8Array).length).toBe(12 * 16_000 * 2);
+  expect(sent.headers).toEqual({ lang: "en" });
+
+  // Düzeltilen metin gider; ölçü için söylenen de yanında durur.
+  fireEvent.change(box, { target: { value: "I look at the scans." } });
+  await click("Cevabı gönder");
+  await waitFor(() =>
+    expect(called("answer_rehearsal")).toMatchObject([
+      { text: "I look at the scans.", heard: { text: "Um, I look the scans.", seconds: 12 } },
+    ]),
+  );
+});
+
+test("mikrofon izni yoksa ya da ses kurulu değilse yazarak sürer", async () => {
+  fakeDevices({ voices: ["tr-TR"], deny: "audio" });
+  answers.rehearsals = () => [{ ...rehearsal, setup: { ...rehearsal.setup, format: "voice" } }];
+  render(<App />);
+  await goTo("Prova");
+  await click("Örnek A.Ş., Dev: Sürdür");
+  // İnternete metin yollayan ses varken bile kullanılmaz.
+  await screen.findByText(/İngilizce okuyan bir ses yok/);
+  await click("Cevaplamaya başla");
+  await screen.findByText(/Mikrofon izni verilmedi/);
+  await click("Yazarak cevapla");
+  screen.getByLabelText("Cevabın");
+});
+
+test("kayıt sürerken başka ekrana geçilince mikrofon kapanır", async () => {
+  const devices = fakeDevices();
+  answers.rehearsals = () => [{ ...rehearsal, setup: { ...rehearsal.setup, format: "voice" } }];
+  answers.transcribe = () => "I start with";
+  render(<App />);
+  await goTo("Prova");
+  await click("Örnek A.Ş., Dev: Sürdür");
+  await click("Cevaplamaya başla");
+  await screen.findByText("Mikrofon açık, kayıt sürüyor");
+  await goTo("Konular");
+  await waitFor(() => expect(devices.live()).toEqual([]));
+  await goTo("Prova");
+  expect(await screen.findByLabelText("Cevabın")).toHaveProperty("value", "I start with");
+});
+
+test("görüntülü prova: kayıt bellekte kalır, Sakla denince yazılır, silinince gider", async () => {
+  const devices = fakeDevices();
+  const filmed: Rehearsal = { ...rehearsal, setup: { ...rehearsal.setup, format: "video" } };
+  answers.rehearsals = () => [filmed];
+  answers.transcribe = () => "I look the scans.";
+  answers.answer_rehearsal = () => ({ ...filmed, step: { at: "done" }, replies: [reply] });
+  answers.grade_rehearsal = () => ({ ...reviewed, setup: filmed.setup });
+  answers.keep_recording = () => "2026-12-29 14.05 1.mp4";
+  render(<App />);
+  await goTo("Prova");
+  await click("Örnek A.Ş., Dev: Sürdür");
+  await screen.findByLabelText("Kendi görüntün");
+  expect(devices.live()).toEqual(["video"]);
+  await click("Cevaplamaya başla");
+  await screen.findByText("Mikrofon ve kamera açık, kayıt sürüyor");
+  devices.hear(1);
+  await click("Cevabı bitir");
+  await click("Cevabı gönder");
+  await screen.findByRole("heading", { name: "Kayıtların" });
+  await screen.findByText("Clear start.");
+  await waitFor(() => expect(devices.live()).toEqual([]));
+  expect(called("keep_recording")).toHaveLength(0);
+
+  await click("Sakla");
+  await screen.findByText(/TUTOD içinde: 2026-12-29 14.05 1.mp4/);
+  const kept = calls.find((call) => call.command === "keep_recording")!;
+  expect(kept.headers).toMatchObject({ kind: "mp4" });
+  await click("Listeden kaldır");
+  expect(screen.queryByRole("heading", { name: "Kayıtların" })).toBeNull();
+});
+
+test("dosya yoksa prova başlamadan indirilir; yarım kalan sürer", async () => {
+  let files: VoiceFile[] = [{ ...ready, have: 100 * 1024 * 1024, ready: false }, small];
+  const work_ = later<VoiceFile[]>();
+  answers.overview = () => ({ ...overview, jobs: [work] });
+  answers.mentor_status = () => [claude];
+  answers.voice_files = () => files;
+  answers.download_voice = () => work_.promise;
+  render(<App />);
+  await screen.findByText("Claude bağlı");
+  await goTo("Prova");
+  expect(await screen.findByRole("button", { name: "Provaya başla" })).toHaveProperty("disabled", false);
+  fireEvent.click(screen.getByLabelText("Sesli"));
+  expect(button("Provaya başla")).toHaveProperty("disabled", true);
+  const setup = screen.getByText(/bir dosya gerekiyor/).parentElement!;
+  within(setup).getByText("100 MB indi, yarım kaldı");
+  fireEvent.click(within(setup).getByRole("button", { name: "Büyük: İndirmeyi sürdür" }));
+  await act(async () => void (await emit("voice", { size: "large", have: 287_020_598 })));
+  await within(setup).findByText("İniyor, %50");
+  files = [ready, small];
+  await act(async () => work_.resolve(files));
+  await waitFor(() => expect(button("Provaya başla")).toHaveProperty("disabled", false));
 });

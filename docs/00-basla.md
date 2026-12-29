@@ -20,6 +20,8 @@ Bu klasör, uygulamanın bütün kodunu **ne yapıyor, nasıl yapıyor, neden b�
  MCP sunucusu (crates/mcp)  ◄── Claude ya da Codex sohbeti
 ```
 
+Kabuk ayrıca `crates/voice`'u çağırır: sesi bu bilgisayarda yazıya çevirir.
+
 Oklar hep çekirdeğe bakar. Çekirdek pencereyi de yapay zekâyı da tanımaz. Clean Architecture'daki bağımlılık kuralı budur: iş kuralları dış dünyayı bilmez, dış dünya iş kurallarını bilir.
 
 ## Okuma sırası
@@ -35,6 +37,7 @@ Oklar hep çekirdeğe bakar. Çekirdek pencereyi de yapay zekâyı da tanımaz. 
 | 7 | [07-kararlar.md](07-kararlar.md) | "Neden bunu seçtiniz?" sorularının cevapları |
 | 8 | [08-alistirmalar.md](08-alistirmalar.md) | Kolaydan zora, koda kendin ekleyeceğin 8 parça |
 | 9 | [09-hatalar.md](09-hatalar.md) | Her hatanın nedeni, uygulamanın ne yaptığı, C# karşılığı |
+| 10 | [10-ses.md](10-ses.md) | Sesi bilgisayarda yazıya çevirmek, mikrofon ve kamera, büyük dosya indirmek |
 
 Bir yandan ilgili dosyayı aç. Uygulamadaki **Rust** konusu da bu koddan sorar.
 
