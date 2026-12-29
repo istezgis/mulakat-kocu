@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type {
   Case,
   CaseResult,
+  Company,
   ErrorCode,
   Feedback,
   MentorStatus,
@@ -115,6 +116,7 @@ beforeEach(() => {
     answer: () => feedback,
     mentor_status: () => noMentor,
     readiness: () => [],
+    company: () => ({ skip: null, company: null, stale: false }),
     score_board: () => board,
     cases: () => [vaka],
     case_results: () => [],
@@ -822,4 +824,53 @@ test("arka planda yazma Ayarlar'da kapatılır; bugünkü sayı ve bekleme neden
   fireEvent.click(within(group).getByLabelText("Kapalı"));
   await waitFor(() => expect(called("save_settings")).toEqual([{ settings: { ...settings, refill: false } }]));
   await waitFor(() => expect(screen.queryByText(/şimdilik beklemede/)).toBeNull());
+});
+
+const work = { id: 5, company: "Örnek A.Ş.", role: "Dev", from_posting: true, topics: ["sql"], documents: [], score: null, measured: 0 };
+const fact = (text: string, date: string | null) => ({ text, url: "https://www.ornek.example/hakkinda", date });
+const company: Company = {
+  name: "Örnek A.Ş.",
+  at: 1_700_000_000,
+  author: "Claude",
+  lang: "tr",
+  found: "employer",
+  about: [fact("Ödeme altyapısı sunar.", null)],
+  products: [],
+  technologies: [fact("C# kullanır.", "2026-11")],
+  news: [],
+  reasons: [],
+};
+
+test("şirket araştırılır; her bilgi kaynağıyla, bulunamayan yazıyla görünür", async () => {
+  let stored: Company | null = null;
+  answers.overview = () => ({ ...overview, jobs: [{ ...work, status: "Test bekleniyor" }] });
+  answers.mentor_status = () => [claude];
+  answers.company = () => ({ skip: null, company: stored, stale: stored !== null });
+  answers.research_company = () => ((stored = company), null);
+  render(<App />);
+  await goTo("İşler");
+  await screen.findByText("Başvuru durumu: Test bekleniyor");
+  await click("Şirketi araştır");
+  await screen.findByText(/Ödeme altyapısı sunar/);
+  expect(called("research_company")).toEqual([{ job: 5 }]);
+  expect(screen.getAllByRole("link", { name: "ornek.example" })).toHaveLength(2);
+  screen.getByText(/, Kasım 2026/);
+  expect(screen.getAllByText("Bulunamadı")).toHaveLength(3);
+  screen.getByText(/Bir aydan eski, değişmiş olabilir/);
+  button("Yenile");
+});
+
+test("adı belli olmayan ya da aracı olan işveren hakkında bilgi gösterilmez", async () => {
+  answers.overview = () => ({ ...overview, jobs: [work] });
+  answers.company = () => ({ skip: "hidden", company: null, stale: false });
+  render(<App />);
+  await goTo("İşler");
+  await screen.findByText("İlan şirketin adını vermiyor, bu yüzden araştırılamaz.");
+  expect(screen.queryByRole("button", { name: "Şirketi araştır" })).toBeNull();
+  cleanup();
+  answers.company = () => ({ skip: null, company: { ...company, found: "agency" }, stale: false });
+  render(<App />);
+  await goTo("İşler");
+  await screen.findByText(/işe alım firmasına ait/);
+  expect(screen.queryByText("Ne yapıyor")).toBeNull();
 });

@@ -208,6 +208,7 @@ impl Cli {
         let mut command = self.command();
         let tools = match web {
             Web::Search => "WebSearch",
+            Web::Read => "WebSearch,WebFetch",
             Web::Off => "",
         };
         command
@@ -275,7 +276,8 @@ impl Cli {
         std::fs::write(&schema_file, schema.to_string())?;
 
         let web = match web {
-            Web::Search => r#"web_search="live""#,
+            // Codex'in araması sayfa açmayı da kapsar; ayrı bir seçeneği yoktur.
+            Web::Search | Web::Read => r#"web_search="live""#,
             Web::Off => r#"web_search="disabled""#,
         };
         let mut command = self.command();

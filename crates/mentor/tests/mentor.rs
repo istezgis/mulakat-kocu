@@ -53,6 +53,9 @@ impl Links for FakeLinks {
     fn page_exists(&self, url: &str) -> bool {
         url.contains("good")
     }
+    fn page_text(&self, _: &str) -> Option<String> {
+        None
+    }
 }
 
 fn draft(q: &str, link: &str) -> Value {

@@ -54,6 +54,9 @@ impl Links for NoLinks {
     fn page_exists(&self, _: &str) -> bool {
         false
     }
+    fn page_text(&self, _: &str) -> Option<String> {
+        None
+    }
 }
 
 /// `names` adlı soruları yazar.

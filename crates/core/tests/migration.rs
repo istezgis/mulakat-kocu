@@ -227,3 +227,43 @@ fn new_features_work_on_an_old_database() {
     let readiness = readiness_of(&path);
     assert_eq!((readiness[1].job, readiness[1].score, readiness[1].rows.len()), (5, Some(0.875), 1));
 }
+
+#[test]
+fn company_facts_are_shared_by_its_jobs_and_age_visibly() {
+    use coach_core::companies::{Company, Fact, Match, Skip};
+    let mut coach = Coach::new(Store::in_memory().unwrap()).unwrap();
+    let job = |company: &str, role: &str| Job {
+        company: company.into(),
+        role: role.into(),
+        from_posting: true,
+        topics: vec![],
+        status: None,
+    };
+    let first = coach.add_job(&job("Örnek Yazılım", "Dev")).unwrap();
+    let second = coach.add_job(&job("ÖRNEK YAZILIM", "Lead")).unwrap();
+    let hidden = coach.add_job(&job("Gizli firma", "Dev")).unwrap();
+    assert_eq!(coach.company(first, 0).unwrap().company, None);
+    let found = Company {
+        name: "Örnek Yazılım".into(),
+        at: 1_000,
+        author: "Claude".into(),
+        lang: Lang::Tr,
+        found: Match::Employer,
+        about: vec![Fact {
+            text: "Yazılım üretir.".into(),
+            url: "https://ornek.example/".into(),
+            date: None,
+        }],
+        products: vec![],
+        technologies: vec![],
+        news: vec![],
+        reasons: vec![],
+    };
+    coach.save_company(&found).unwrap();
+    let view = coach.company(second, 1_000 + 30 * 86_400).unwrap();
+    assert_eq!((view.company.as_ref(), view.stale), (Some(&found), false));
+    assert!(coach.company(second, 1_001 + 30 * 86_400).unwrap().stale);
+    assert_eq!(coach.company(hidden, 0).unwrap().skip, Some(Skip::Hidden));
+    assert!(coach.company_to_find(hidden).is_err(), "adı gizli işveren aramaya çıkmamalı");
+    assert_eq!(coach.company_to_find(second).unwrap(), ("ÖRNEK YAZILIM".into(), "Lead".into()));
+}

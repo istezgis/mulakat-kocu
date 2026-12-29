@@ -17,7 +17,7 @@ pub trait Model {
 - **Neden:** Soru üreten kod, karşısında Claude mu ChatGPT mi olduğunu bilmez. Yarın "kullanıcının kendi API anahtarı" eklenirse yalnızca yeni bir `impl Model` yazılır. Testler de sahte model takar; test için internet ve abonelik gerekmez.
 - `&'static str`: programın içinde sabit duran metin, ömrü program kadar.
 
-`Web::Search` / `Web::Off`: `complete(prompt, schema, true)` okunduğunda `true`'nun anlamı belli olmazdı. Enum, çağrıyı cümle gibi okutur.
+`Web::Search` / `Web::Read` / `Web::Off`: `complete(prompt, schema, true)` okunduğunda `true`'nun anlamı belli olmazdı. Enum, çağrıyı cümle gibi okutur.
 
 `Error::code()` arayüze kısa kod verir; Türkçe ya da İngilizce mesajı arayüz seçer.
 
@@ -165,6 +165,17 @@ Mülakatta "LLM uygulamasını nasıl güvenli yaparsınız?" sorusunun somut ce
 - Modelin alıntısı cevapta geçmiyorsa boşaltılır. Söylemediğin söz sana mal edilmez.
 
 ---
+
+## `companies.rs`: şirketi araştırmak
+
+İş sayfasındaki "Şirket hakkında" bölümünü doldurur: ne yapıyor, ürünleri, teknolojileri, son 12 ayın gelişmeleri ve "neden başvurdun?" sorusuna dayanaklar.
+
+1. **Ne çıkıyor?** İstemde yalnızca şirketin ve rolün adı var. Kullanıcının adı, belgesi, özgeçmişi ve başvurduğu bilgisi yok. Bu yüzden sayfa açmaya izin veren `Web::Read` yalnızca burada kullanılır.
+2. **Doğru şirket mi?** Model önce `found` alanını doldurur: işveren, aracı firma ya da belirsiz. İşveren değilse listeler yok sayılır. Adı gizli ilanlar hiç aranmaz (`coach_core::companies::skip`).
+3. **Kaynak var mı?** `open_all` sayfaları aynı anda açar. Açılmayan ya da şirketin adını taşımayan sayfanın bilgisi atılır. Otomatik isteği geri çeviren bir site doğru olsa bile elenir; eksik bilgi yanlış bilgiden iyidir.
+4. **Güncel mi?** Tarihi okunamayan ya da 12 aydan eski gelişme haber sayılmaz. 30 günden eski kayıt ekranda söylenir.
+
+Bu denetim cümlenin sayfada aynen geçtiğini kanıtlamaz; ekran bu yüzden önemli olanı kaynağından okumayı söyler.
 
 ## `connect.rs`: terminalsiz giriş
 

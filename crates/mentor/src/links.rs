@@ -8,10 +8,15 @@ use std::time::Duration;
 use coach_core::model::Video;
 use serde::Deserialize;
 
+/// Okunacak en büyük sayfa (bayt). Daha uzunu okunmaz, yalnızca açıldığı bilinir.
+const MAX_PAGE: u64 = 4 * 1024 * 1024;
+
 /// Bağlantı denetimi. Testler internete çıkmasın diye arayüz olarak ayrıldı.
 pub trait Links {
     fn video(&self, url: &str) -> Option<Video>;
     fn page_exists(&self, url: &str) -> bool;
+    /// Sayfanın metni. Açılamıyorsa `None`; açılıyor ama okunamıyorsa boş metin.
+    fn page_text(&self, url: &str) -> Option<String>;
 }
 
 /// Gerçek denetim: internete sorar.
@@ -60,6 +65,15 @@ impl Links for Online {
 
     fn page_exists(&self, url: &str) -> bool {
         is_public_https(url) && self.agent.get(url).call().is_ok()
+    }
+
+    fn page_text(&self, url: &str) -> Option<String> {
+        if !is_public_https(url) {
+            return None;
+        }
+        let mut page = self.agent.get(url).call().ok()?;
+        let body = page.body_mut().with_config().limit(MAX_PAGE).lossy_utf8(true).read_to_string();
+        Some(body.unwrap_or_default())
     }
 }
 

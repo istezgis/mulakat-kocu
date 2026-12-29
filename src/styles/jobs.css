@@ -129,3 +129,34 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Şirket bilgisi: solda ne olduğu, sağda kaynaklı cümleler. */
+.company {
+  align-self: stretch;
+}
+.company-parts {
+  display: grid;
+  gap: 18px;
+}
+.company-parts > div {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 68ch);
+  gap: 4px 24px;
+}
+.company-parts dt {
+  color: var(--soft);
+}
+.company-parts dd {
+  display: grid;
+  gap: 8px;
+}
+.company-source {
+  color: var(--soft);
+  font-size: 13px;
+}
+
+@media (max-width: 46rem) {
+  .company-parts > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

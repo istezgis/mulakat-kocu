@@ -127,6 +127,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::read_requirements,
             commands::update_requirement,
             commands::remove_requirement,
+            commands::company,
+            commands::research_company,
             commands::readiness,
             commands::score_board,
             commands::create_exercise,

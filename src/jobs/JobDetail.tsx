@@ -3,10 +3,12 @@ import { api, type Failure, type Job, type JobReadiness, type Scope, toFailure, 
 import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
 import { Confirm } from "../ui";
+import { CompanyInfo } from "./CompanyInfo";
 import { Documents } from "./Documents";
 import { JobForm } from "./JobForm";
 import { OtherRequirements } from "./OtherRequirements";
 import { Requirements } from "./Requirements";
+import type { CompanyFinder } from "./useCompanyFinder";
 import type { RequirementReader } from "./useRequirementReader";
 
 /** Değişikliği yapar ve ekranı tazeler. Başaramazsa hatayı sayfada gösterir ve `false` döner. */
@@ -17,13 +19,14 @@ type Props = {
   topics: Topic[];
   readiness: JobReadiness | undefined;
   reader: RequirementReader;
+  finder: CompanyFinder;
   onStart: (scope: Scope, name?: string) => void;
   onChange: () => Promise<void>;
   onRemoved: () => void;
   onSolveCase: () => void;
 };
 
-export function JobDetail({ job, topics, readiness, reader, onStart, onChange, onRemoved, onSolveCase }: Props) {
+export function JobDetail({ job, topics, readiness, reader, finder, onStart, onChange, onRemoved, onSolveCase }: Props) {
   const t = useTexts();
   const [editing, setEditing] = useState(false);
   const [failure, setFailure] = useState<Failure>();
@@ -71,6 +74,7 @@ export function JobDetail({ job, topics, readiness, reader, onStart, onChange, o
       {failure && <ErrorNote failure={failure} />}
 
       <Requirements job={job} topics={topics} readiness={readiness} reader={reader} act={act} onStart={onStart} />
+      <CompanyInfo job={job} finder={finder} />
       <div className="job-more">
         <OtherRequirements others={readiness?.others ?? []} act={act} />
         <Documents job={job} act={act} />

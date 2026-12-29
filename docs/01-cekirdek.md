@@ -396,6 +396,8 @@ Bu sayı "işe alınma ihtimali" değildir ve ekranda öyle sunulmaz.
 
 ---
 
+`companies`: şirket bilgisi, anahtarı şirketin sadeleştirilmiş adıdır. Aynı şirkete yapılan iki başvuru tek kaydı paylaşır, araştırma bir kez yapılır.
+
 ## `lib.rs`: tek kapı, `Coach`
 
 **Ne:** Yukarıdakileri birleştirir. Dışarısı (kabuk, MCP) yalnızca bunu kullanır. Facade kalıbı.

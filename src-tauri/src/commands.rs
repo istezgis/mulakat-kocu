@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use coach_core::cases;
+use coach_core::companies::CompanyView;
 use coach_core::documents;
 use coach_core::error::Error as CoreError;
 use coach_core::level::LevelChoice;
@@ -21,6 +22,7 @@ use coach_core::view::{Feedback, Overview, QuestionView, Refill, Settings};
 use coach_mentor::account::{self, Account};
 use coach_mentor::cases::{self as mentor_cases, Turn};
 use coach_mentor::cli::{self, Cli, Provider};
+use coach_mentor::companies as mentor_companies;
 use coach_mentor::connect::{self, How, InstallInfo, Session};
 use coach_mentor::links::Online;
 use coach_mentor::questions::{self, Wish};
@@ -248,6 +250,29 @@ pub fn update_requirement(state: State<AppState>, requirement: Requirement) -> C
 #[tauri::command(async)]
 pub fn remove_requirement(state: State<AppState>, id: i64) -> CommandResult<()> {
     safely(|| Ok(state.coach().remove_requirement(id)?))
+}
+
+/// İşin şirketi hakkında kayıtlı bilgi. İnternete çıkmaz.
+#[tauri::command(async)]
+pub fn company(state: State<AppState>, job: i64) -> CommandResult<CompanyView> {
+    safely(|| Ok(state.coach().company(job, now())?))
+}
+
+/// Şirketi mentora araştırtır ve bulunanı eskisinin yerine kaydeder.
+#[tauri::command(async)]
+pub fn research_company(state: State<AppState>, job: i64) -> CommandResult<CompanyView> {
+    safely(|| {
+        let (settings, (name, role)) = {
+            let coach = state.coach();
+            (coach.settings()?, coach.company_to_find(job)?)
+        };
+        let (mentor, _working) = mentor_for(&state, &settings, Work::Company)?;
+        let found =
+            mentor_companies::research(&mentor, &Online::default(), &name, &role, settings.lang, now())?;
+        let coach = state.coach();
+        coach.save_company(&found)?;
+        Ok(coach.company(job, now())?)
+    })
 }
 
 #[tauri::command(async)]

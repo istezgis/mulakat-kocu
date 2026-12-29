@@ -231,6 +231,29 @@ export type JobReadiness = {
   gap: { text: string; topic: string; jobs: number } | null;
 };
 
+/** Kaynaklı tek bir bilgi. `date`: sayfanın kendi tarihi, "2026-11" ya da "2026-11-03". */
+export type Fact = { text: string; url: string; date: string | null };
+export type Company = {
+  name: string;
+  at: number;
+  author: string;
+  lang: Lang;
+  /** "agency": aracı firma. "unclear": hangi şirket olduğu anlaşılamadı. İkisinde de listeler boştur. */
+  found: "employer" | "agency" | "unclear";
+  about: Fact[];
+  products: Fact[];
+  technologies: Fact[];
+  news: Fact[];
+  reasons: Fact[];
+};
+export type CompanyView = {
+  /** Adı belli olmayan işveren aranmaz. */
+  skip: "hidden" | "client" | null;
+  company: Company | null;
+  /** 30 günden eski. */
+  stale: boolean;
+};
+
 export type Criterion = { name: string; expect: string; topic: string | null };
 export type Case = {
   id: string;
@@ -265,7 +288,7 @@ export type ConnectStep =
   /** `page`: tarayıcı açılmadıysa düğmeyle açılabilir. `code`: sayfa bir kod verirse yapıştırılabilir. */
   | { step: "waiting"; page: boolean; code: boolean };
 /** Uzun süren ve iptal edilebilen mentor işleri. */
-export type Work = "connect" | "exercise" | "posting" | "requirements" | "case" | "talk";
+export type Work = "connect" | "exercise" | "posting" | "requirements" | "company" | "case" | "talk";
 /** Token harcayan işler; adları src-tauri/src/work.rs ve background.rs yazar. */
 export type Spender = Exclude<Work, "connect"> | "questions";
 
@@ -357,6 +380,9 @@ export const api = {
   readRequirements: (job: number) => invoke<void>("read_requirements", { job }),
   updateRequirement: (requirement: Requirement) => invoke<void>("update_requirement", { requirement }),
   removeRequirement: (id: number) => invoke<void>("remove_requirement", { id }),
+  company: (job: number) => invoke<CompanyView>("company", { job }),
+  /** Mentor internette araştırır; bir dakika kadar sürer. */
+  researchCompany: (job: number) => invoke<CompanyView>("research_company", { job }),
   readiness: () => invoke<JobReadiness[]>("readiness"),
 
   createExercise: (text: string, count: number, level: LevelChoice) =>

@@ -15,6 +15,7 @@ pub enum Work {
     Exercise,
     Posting,
     Requirements,
+    Company,
     Case,
     Talk,
 }
@@ -27,6 +28,7 @@ impl Work {
             Work::Exercise => "exercise",
             Work::Posting => "posting",
             Work::Requirements => "requirements",
+            Work::Company => "company",
             Work::Case => "case",
             Work::Talk => "talk",
         }

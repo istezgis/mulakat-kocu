@@ -8,6 +8,7 @@
 pub mod account;
 pub mod cases;
 pub mod cli;
+pub mod companies;
 pub mod connect;
 pub mod links;
 pub mod postings;
@@ -42,6 +43,8 @@ pub trait Model {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Web {
     Search,
+    /// Arar ve bulduğu sayfayı açıp okur. İstemde kişisel bilgi varken kullanılmaz.
+    Read,
     Off,
 }
 

@@ -4,6 +4,7 @@
 
 use crate::Coach;
 use crate::cases;
+use crate::companies::{self, Company, CompanyView};
 use crate::error::{Error, Result};
 use crate::level::{Level, LevelChoice};
 use crate::mastery::State;
@@ -31,6 +32,29 @@ impl Coach {
             .collect::<Result<Vec<_>>>()?;
         let name = |id: &str| self.bank.topic_name(id).to_string();
         Ok(readiness::of_jobs(&jobs, &self.store.attempts()?, &self.store.case_results()?, &name))
+    }
+
+    /// İşin şirketi hakkında bildiklerimiz. İnternete çıkmaz.
+    pub fn company(&self, job: i64, now: i64) -> Result<CompanyView> {
+        let name = self.saved_job(job)?.company;
+        let company = self.store.company(&companies::key(&name))?;
+        let stale = company.as_ref().is_some_and(|company| company.is_stale(now));
+        Ok(CompanyView { skip: companies::skip(&name), company, stale })
+    }
+
+    /// Aramaya çıkacak tek bilgi: şirketin ve rolün adı.
+    pub fn company_to_find(&self, job: i64) -> Result<(String, String)> {
+        let job = self.saved_job(job)?;
+        match companies::skip(&job.company) {
+            None => Ok((job.company, job.role)),
+            Some(_) => {
+                Err(Error::InvalidContent { id: job.company, reason: "şirket adı belli değil".into() })
+            }
+        }
+    }
+
+    pub fn save_company(&self, company: &Company) -> Result<()> {
+        self.store.save_company(&companies::key(&company.name), company)
     }
 
     /// İşe özel vakalar ve ardından hazır vakalar.

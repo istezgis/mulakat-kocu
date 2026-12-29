@@ -5,6 +5,7 @@ import { ErrorNote } from "../ErrorNote";
 import { AddJobs } from "../jobs/AddJobs";
 import { JobDetail } from "../jobs/JobDetail";
 import { JobPicker } from "../jobs/JobPicker";
+import { useCompanyFinder } from "../jobs/useCompanyFinder";
 import { useRequirementReader } from "../jobs/useRequirementReader";
 import type { Loaded } from "../load";
 
@@ -24,6 +25,7 @@ type Props = {
 export function Jobs({ overview, readiness, selected, onSelect, onStart, onChange, onSolveCase }: Props) {
   const { jobs, topics } = overview;
   const reader = useRequirementReader(onChange);
+  const finder = useCompanyFinder();
   const [notes, setNotes] = useState<string[]>([]);
   const adding = selected === "new" || jobs.length === 0;
   const job = adding ? undefined : (jobs.find((one) => one.id === selected) ?? jobs[0]);
@@ -62,6 +64,7 @@ export function Jobs({ overview, readiness, selected, onSelect, onStart, onChang
           topics={topics}
           readiness={readiness.data?.find((one) => one.job === job.id)}
           reader={reader}
+          finder={finder}
           onStart={onStart}
           onChange={onChange}
           onRemoved={() => select(null)}

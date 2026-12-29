@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::companies::Company;
 use crate::error::Result;
 use crate::level::LevelChoice;
 use crate::model::{Case, CaseResult, Document, Job, Outcome, Question, Requirement, Topic};
@@ -155,6 +156,10 @@ impl Store {
                  auto  INTEGER NOT NULL,
                  added INTEGER NOT NULL DEFAULT 0,
                  error TEXT
+             );
+             CREATE TABLE IF NOT EXISTS companies (
+                 key  TEXT PRIMARY KEY,
+                 json TEXT NOT NULL
              );",
         )?;
         Ok(Self { db })
@@ -311,6 +316,22 @@ impl Store {
         )?;
         tx.execute("DELETE FROM jobs WHERE position = ?1", [id])?;
         tx.commit()?;
+        Ok(())
+    }
+
+    pub fn company(&self, key: &str) -> Result<Option<Company>> {
+        let sql = "SELECT json FROM companies WHERE key = ?1";
+        let json: Option<String> = self.db.query_row(sql, [key], |row| row.get(0)).optional()?;
+        Ok(json.map(|json| serde_json::from_str(&json)).transpose()?)
+    }
+
+    /// Yeni araştırma eskisinin yerine geçer.
+    pub fn save_company(&self, key: &str, company: &Company) -> Result<()> {
+        self.db.execute(
+            "INSERT INTO companies (key, json) VALUES (?1, ?2)
+             ON CONFLICT (key) DO UPDATE SET json = excluded.json",
+            params![key, serde_json::to_string(company)?],
+        )?;
         Ok(())
     }
 

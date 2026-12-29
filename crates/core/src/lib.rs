@@ -10,6 +10,7 @@
 pub const APP_ID: &str = "com.istezgis.interviewcoach";
 
 pub mod cases;
+pub mod companies;
 pub mod content;
 pub mod documents;
 pub mod error;
