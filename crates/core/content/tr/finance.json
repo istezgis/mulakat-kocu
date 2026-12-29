@@ -113,8 +113,8 @@
      "why": "Yalnızca bir önceki değeri tutar. Müşteri ikinci kez şube değiştirince ilk şube kaybolur."
     },
     {
-     "t": "Şubeyi müşteriden çıkarır, bütün satışları yeniden yüklerim",
-     "why": "Kaynakta yalnızca bugünkü şube varsa yeniden yüklemek de aynı yanlışı üretir."
+     "t": "Satışları silip bugünkü müşteri tablosundan yeniden yüklerim",
+     "why": "Bugünkü tablo yalnızca B şubesini bilir. Yeniden yüklemek aynı yanlışı üretir."
     }
    ],
    "explain": "Buna SCD Type 2 denir. Her satırın kendi anahtarı olur; ocak satışı A'lı satıra, nisan satışı B'li satıra bağlanır. Böylece rapor işlemin yapıldığı günü anlatır.",

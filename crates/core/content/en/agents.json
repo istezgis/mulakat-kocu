@@ -55,7 +55,7 @@
    "topic": "agents",
    "kind": "choice",
    "q": "You are writing an MCP server for an accounting assistant. It must be able to read the refund policy and start refunds, but no refund may go out without human approval. Different clients will connect to the server. How do you set it up?",
-   "answer": "Policy as a resource, refund as a tool; the server looks up the approval record",
+   "answer": "Policy as a resource, refund as a tool; the server refuses without an approval record",
    "wrong": [
     {
      "t": "Both as tools; the refund description says to get approval first",

@@ -501,4 +501,4 @@ Testleri: `crates/core/tests/retired.rs`.
 | `py-pydantic-amount` | [Pydantic, fields](https://docs.pydantic.dev/latest/concepts/fields/) |
 | `rs-borrow-retain`, `py-count-lines` | Kod çalıştırılarak |
 
-`arc-refund-contract`, `fin-valor-holiday`, `pay-late-cancel`, `pay-recall-recon-gap` ve `sd-cap-wallet` alanın yerleşik bilgisine dayanır, tek bir belgeye bağlanmadı. On yedi çoktan seçmeli soru, cevabı görmeyen iki ayrı gözle iki dilde çözüldü; ikisi de 17/17 aynı şıkkı seçti. Birden çok şıkkın savunulabildiği yerler (örneğin `match_phrase`) senaryoya eklenen bilgiyle kapatıldı.
+`arc-refund-contract`, `fin-valor-holiday`, `pay-late-cancel`, `pay-recall-recon-gap` ve `sd-cap-wallet` alanın yerleşik bilgisine dayanır, tek bir belgeye bağlanmadı. On yedi çoktan seçmeli soru, cevabı görmeyen iki ayrı gözle iki dilde çözüldü; ikisi de 17/17 aynı şıkkı seçti. İfadeler düzeltildikten sonra hepsi yeniden çözüldü, sonuç yine 17/17. Birden çok şıkkın savunulabildiği yerler (örneğin `match_phrase`) senaryoya eklenen bilgiyle kapatıldı.

@@ -125,7 +125,7 @@
    "topic": "architecture",
    "kind": "choice",
    "q": "An order total may not exceed 50,000 TL. Two endpoints insert lines straight into the OrderLines table, and orders above the limit have appeared in production. Some came from two requests in the same second. What is your lasting fix?",
-   "answer": "Add lines only through Order, checking its version on each add",
+   "answer": "Check the limit in Order and reject a save with a stale version",
    "wrong": [
     {
      "t": "Write the same total check in both endpoints before the insert",

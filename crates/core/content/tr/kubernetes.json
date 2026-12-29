@@ -32,7 +32,7 @@
    "topic": "kubernetes",
    "kind": "choice",
    "q": "PDF üreten .NET servisinin pod'u birkaç saatte bir OOMKilled oluyor. Bellek limiti 512 MB. GC heap 200 MB'ta sabit duruyor, ama pod'un belleği her PDF'ten sonra biraz artıyor. Önce neye bakarsın?",
-   "answer": "PDF kitaplığının heap dışında ayırıp bırakmadığı belleğe bakarım",
+   "answer": "PDF kitaplığının heap dışında ayırıp geri vermediği belleğe bakarım",
    "wrong": [
     {
      "t": "GC heap'ine daha düşük bir üst sınır koymanın etkisine bakarım",

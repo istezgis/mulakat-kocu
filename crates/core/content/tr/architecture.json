@@ -125,7 +125,7 @@
    "topic": "architecture",
    "kind": "choice",
    "q": "Bir siparişin toplamı 50.000 TL'yi geçemez. İki ayrı uç nokta satırları doğrudan OrderLines tablosuna ekliyor ve üretimde limiti aşan siparişler çıktı. Bazıları aynı saniyede gelen iki istekten oluşmuş. Kalıcı çözümün ne olur?",
-   "answer": "Satırı Order üzerinden ekler, her eklemede sürümünü artırıp denetlerim",
+   "answer": "Limiti Order'da denetler, sürümü çakışan kaydı reddederim",
    "wrong": [
     {
      "t": "İki uç noktaya da satır eklemeden önce aynı toplam kontrolünü yazarım",

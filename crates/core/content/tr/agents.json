@@ -55,7 +55,7 @@
    "topic": "agents",
    "kind": "choice",
    "q": "Muhasebe asistanına bir MCP sunucusu yazıyorsun. Asistan iade politikasını okuyabilmeli ve iade başlatabilmeli, ama hiçbir iade insan onayı olmadan yapılmamalı. Sunucuya farklı istemciler bağlanacak. Nasıl kurarsın?",
-   "answer": "Politikayı resource, iadeyi tool yapar; onay kaydını sunucuda ararım",
+   "answer": "Politikayı resource, iadeyi tool yapar; onay kaydı yoksa sunucuda reddederim",
    "wrong": [
     {
      "t": "İkisini de tool yapar; iadenin açıklamasına önce onay almasını yazarım",

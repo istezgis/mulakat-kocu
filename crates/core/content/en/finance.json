@@ -113,8 +113,8 @@
      "why": "It holds only one earlier value. When the customer moves a second time, the first branch is lost."
     },
     {
-     "t": "Take the branch out of the customer and reload all sales",
-     "why": "If the source only has today's branch, reloading produces the same mistake."
+     "t": "Clear the sales and reload them from today's customer table",
+     "why": "Today's table only knows branch B. Reloading produces the same mistake."
     }
    ],
    "explain": "This is SCD Type 2. Each row has its own key: the January sale points to the row with A and the April sale to the row with B, so the report describes the day of the transaction.",
