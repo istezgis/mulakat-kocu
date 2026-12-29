@@ -220,3 +220,60 @@ fn a_rehearsal_asks_grounded_single_questions() {
     }
     println!("istekler {:?}", seen.lock().unwrap());
 }
+
+/// Aynı soruya güçlü, yüzeysel ve yanlış cevap: takip sorusu cevaba dayanmalı. Üç kısa istek harcar.
+#[test]
+#[ignore = "gerçek mentor ister"]
+fn a_follow_up_fits_strong_shallow_and_wrong_answers() {
+    use coach_core::asking::Beat;
+    use coach_core::rehearsal::{Format, Kind, Planned, Rehearsal, Setup};
+    use coach_mentor::rehearsal::follow_up;
+
+    let mentor = cli::choose(&std::env::var("MENTOR").unwrap_or("claude".into())).unwrap();
+    let mentor = Counted { inner: mentor, left: 3.into() };
+    let setup = Setup { job: None, lang: Lang::Tr, format: Format::Written, kind: Kind::Mixed, minutes: 10 };
+    for (kind, answer) in [
+        (
+            "güçlü",
+            "Önce aynı ödeme isteğinin iki kez işlenip işlenmediğine bakardım. İstemci her denemede aynı \
+             anahtarı yollar, ben anahtarı ödeme kaydıyla aynı işlemde yazar, üstüne tekil kısıt koyarım. \
+             İkinci istek kısıta takılınca ilk sonucu dönerim. Anahtarları 24 saat tutarım, çünkü mobil \
+             uygulama en geç bir gün içinde yeniden deniyor. Bankaya giden istekte de aynı anahtarı kullanırım.",
+        ),
+        (
+            "yüzeysel",
+            "Loglara bakarım, sonra kodu düzeltirim. Genelde böyle sorunları cache ekleyerek çözüyoruz.",
+        ),
+        (
+            "yanlış",
+            "Zaman aşımına uğrayan istek bankaya hiç ulaşmamış demektir, o yüzden yeni bir istekle güvenle \
+             tekrar çekerim. Kullanıcı iki kez görürse sayfayı yenilemesi yeter.",
+        ),
+    ] {
+        let planned = Planned {
+            question: "Müşteri bir kez ödedi ama kartından iki kez para çekildi. İlk isteğin zaman aşımına \
+                       uğradığını görüyorsun. Nasıl ilerlersin?"
+                .into(),
+            beat: Some(Beat::Technical),
+            measures: "Aynı ödemenin iki kez çekilmesini önleme".into(),
+            looks_for: vec![
+                "Zaman aşımı sonucu belirsiz bırakır".into(),
+                "Aynı anahtarla yeniden denenir".into(),
+            ],
+            trap: String::new(),
+            topic: None,
+            concept: None,
+        };
+        let mut run = Rehearsal::new(
+            setup,
+            "Örnek".into(),
+            "Senior .NET Developer".into(),
+            "Claude".into(),
+            vec![planned],
+            0,
+        )
+        .unwrap();
+        run.answer(answer, 30, None).unwrap();
+        println!("{kind}: {:?}", follow_up(&mentor, &run));
+    }
+}
