@@ -362,7 +362,7 @@ impl Coach {
     pub fn draft_job(&self, name: &str, text: &str) -> Job {
         let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
         let role = stem.split(['_', '-', ' ']).filter(|word| !word.is_empty()).collect::<Vec<_>>().join(" ");
-        Job { company: String::new(), role, from_posting: true, topics: self.topics_in(text) }
+        Job { company: String::new(), role, from_posting: true, topics: self.topics_in(text), status: None }
     }
 
     /// İşi ekler ve kimliğini döndürür. Aynı şirket ve rol zaten varsa yenisini açmaz, konularını birleştirir.
@@ -377,13 +377,16 @@ impl Coach {
         };
         merge(&mut known.topics, job.topics.clone());
         known.from_posting |= job.from_posting;
+        known.status = job.status.clone().or(known.status);
         self.store.update_job(id, &known)?;
         Ok(id)
     }
 
     pub fn update_job(&mut self, id: i64, job: &Job) -> Result<()> {
         self.check_job(job)?;
-        self.store.update_job(id, job)
+        // Düzenleme formu durumu göndermez; kayıtlı olan silinmesin.
+        let status = job.status.clone().or(self.saved_job(id)?.status);
+        self.store.update_job(id, &Job { status, ..job.clone() })
     }
 
     pub fn remove_job(&mut self, id: i64) -> Result<()> {

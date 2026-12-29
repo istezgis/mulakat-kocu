@@ -57,6 +57,7 @@ export function JobDetail({ job, topics, readiness, reader, onStart, onChange, o
               .filter(Boolean)
               .join(". ")}
           </p>
+          {job.status && <p>{t.jobs.status(job.status)}</p>}
         </div>
         <div className="row">
           <button className="secondary" disabled={ids.length === 0} onClick={() => onStart({ mode: "topics", ids }, name)}>

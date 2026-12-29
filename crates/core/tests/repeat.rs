@@ -207,6 +207,7 @@ fn new_questions_are_written_when_few_are_left_and_never_more_than_twice_a_day()
         role: "Dev".into(),
         from_posting: true,
         topics: topics.iter().map(|topic| topic.to_string()).collect(),
+        status: None,
     };
     coach.add_job(&job(&["payments", "sql"])).unwrap();
     coach.add_job(&Job { role: "Lead".into(), ..job(&["payments"]) }).unwrap();

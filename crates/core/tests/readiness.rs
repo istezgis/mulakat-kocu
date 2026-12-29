@@ -10,8 +10,13 @@ use Outcome::{Lucky, Solid, Wrong};
 
 fn job(id: i64, topics: &[&str], requirements: Vec<Requirement>) -> (SavedJob, Vec<Requirement>) {
     let topics = topics.iter().map(|topic| topic.to_string()).collect();
-    let job =
-        Job { company: format!("Şirket {id}"), role: "Geliştirici".into(), from_posting: true, topics };
+    let job = Job {
+        company: format!("Şirket {id}"),
+        role: "Geliştirici".into(),
+        from_posting: true,
+        topics,
+        status: None,
+    };
     (SavedJob { id, job }, requirements)
 }
 

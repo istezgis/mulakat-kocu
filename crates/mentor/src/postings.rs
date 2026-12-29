@@ -71,7 +71,7 @@ fn finish_job(raw: RawJob, bank: &Bank) -> Option<Job> {
             topics.push(topic);
         }
     }
-    Some(Job { company: company.into(), role: role.into(), from_posting: true, topics })
+    Some(Job { company: company.into(), role: role.into(), from_posting: true, topics, status: None })
 }
 
 #[derive(Deserialize)]

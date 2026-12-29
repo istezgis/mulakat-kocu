@@ -157,6 +157,9 @@ pub struct Job {
     #[serde(default)]
     pub from_posting: bool,
     pub topics: Vec<String>,
+    /// Başvurunun son durumu, kullanıcının listesindeki sözlerle: "CV görüntülendi (27.12)".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
 }
 
 /// İlandaki şart zorunlu mu, tercih mi?

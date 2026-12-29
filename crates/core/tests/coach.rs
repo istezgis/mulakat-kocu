@@ -256,8 +256,13 @@ fn jobs_are_imported_all_or_nothing() {
     let jobs = coach.overview(NOW).unwrap().jobs;
     assert_eq!((jobs.len(), jobs[0].job.company.as_str()), (1, "A"));
 
-    let job =
-        Job { company: "C".into(), role: "Lead".into(), from_posting: false, topics: vec!["agents".into()] };
+    let job = Job {
+        company: "C".into(),
+        role: "Lead".into(),
+        from_posting: false,
+        topics: vec!["agents".into()],
+        status: None,
+    };
     coach.add_job(&job).unwrap();
     assert_eq!(coach.overview(NOW).unwrap().jobs.len(), 2);
 
@@ -370,4 +375,23 @@ fn requirements_and_case_results_reach_the_readiness_of_the_job() {
     coach.remove_job(job).unwrap();
     assert_eq!(coach.case_results().unwrap()[0].job, None);
     assert!(coach.readiness().unwrap().is_empty());
+}
+
+#[test]
+fn an_edit_keeps_the_application_status_and_a_newer_one_replaces_it() {
+    let mut coach = coach();
+    let job = |status: Option<&str>| Job {
+        company: "Örnek".into(),
+        role: "Dev".into(),
+        from_posting: true,
+        topics: vec![],
+        status: status.map(String::from),
+    };
+    let id = coach.add_job(&job(Some("Test bekleniyor"))).unwrap();
+    // Düzenleme formu durumu bilmez; boş gelen, kayıtlıyı silmemeli.
+    coach.update_job(id, &Job { role: "Lead".into(), ..job(None) }).unwrap();
+    let status = |coach: &mut Coach| coach.overview(NOW).unwrap().jobs[0].job.status.clone();
+    assert_eq!(status(&mut coach).as_deref(), Some("Test bekleniyor"));
+    assert_eq!(coach.add_job(&Job { role: "Lead".into(), ..job(Some("Görüşme")) }).unwrap(), id);
+    assert_eq!(status(&mut coach).as_deref(), Some("Görüşme"));
 }

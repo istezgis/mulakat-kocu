@@ -246,6 +246,7 @@ fn attached_document_adds_topics_and_leaves_with_its_job() {
         role: "Geliştirici".into(),
         from_posting: true,
         topics: vec!["csharp".into()],
+        status: None,
     };
     let id = coach.add_job(&job).unwrap();
     assert_eq!(coach.attach(id, "ilan.pdf", POSTING).unwrap(), 3);
@@ -274,7 +275,8 @@ fn attached_document_adds_topics_and_leaves_with_its_job() {
 fn unreadable_document_or_unknown_job_leaves_nothing_behind() {
     let mut coach = Coach::new(Store::in_memory().unwrap()).unwrap();
     assert!(matches!(coach.attach(99, "ilan.pdf", POSTING), Err(Error::InvalidContent { .. })));
-    let job = Job { company: "Örnek".into(), role: "R".into(), from_posting: false, topics: vec![] };
+    let job =
+        Job { company: "Örnek".into(), role: "R".into(), from_posting: false, topics: vec![], status: None };
     let id = coach.add_job(&job).unwrap();
     assert!(matches!(coach.attach(id, "a.pdf", LOCKED), Err(Error::Document(Problem::Locked))));
     assert!(coach.overview(0).unwrap().jobs[0].documents.is_empty());

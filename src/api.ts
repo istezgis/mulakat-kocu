@@ -96,6 +96,8 @@ export type Job = {
   role: string;
   from_posting: boolean;
   topics: string[];
+  /** Başvurunun son durumu; bilinmiyorsa alan gelmez. */
+  status?: string;
   score: number | null;
   measured: number;
 };

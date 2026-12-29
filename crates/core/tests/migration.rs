@@ -203,7 +203,8 @@ fn new_features_work_on_an_old_database() {
     coach.count_request(&request).unwrap();
     assert_eq!(coach.usage(NOW, NOW).unwrap().total[0].input, 5);
     // Yeni işin numarası eskilerle çakışmaz.
-    let job = Job { company: "Yeni".into(), role: "Dev".into(), from_posting: false, topics: vec![] };
+    let job =
+        Job { company: "Yeni".into(), role: "Dev".into(), from_posting: false, topics: vec![], status: None };
     assert_eq!(coach.add_job(&job).unwrap(), 6);
     coach.remove_job(6).unwrap();
     drop(coach);

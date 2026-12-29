@@ -194,6 +194,7 @@ fn own_topic_is_scored_and_disappears_when_removed() {
         role: "Dev".into(),
         from_posting: true,
         topics: vec!["sql".into(), topic.id.clone()],
+        status: None,
     };
     coach.add_job(&job).unwrap();
     let sql = choice(&coach, "sql").id;
@@ -238,7 +239,8 @@ fn removed_topic_leaves_the_requirements() {
     let path = folder.path().join("coach.db");
     let mut coach = Coach::open(&path).unwrap();
     let topic = own_topic(&mut coach, &["gen-1"]);
-    let job = Job { company: "A".into(), role: "Dev".into(), from_posting: true, topics: vec![] };
+    let job =
+        Job { company: "A".into(), role: "Dev".into(), from_posting: true, topics: vec![], status: None };
     let id = coach.add_job(&job).unwrap();
     let requirement = Requirement {
         id: 0,
