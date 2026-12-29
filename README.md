@@ -2,6 +2,11 @@
 
 A desktop app that builds short quizzes around the skills asked for in the jobs you apply to. After each answer it explains the topic the way a mentor would, finds your weak spots, and asks again when you are about to forget. Runs on macOS and Windows, in English and Turkish.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/question-light.png">
+  <img src="docs/images/question-dark.png" width="800" alt="A quiz question about refunds with four options and the buttons I'm sure and I'm guessing. Below it, topics are grouped as weak, growing and ready.">
+</picture>
+
 This README describes the current source. The published v0.2.0 download is older and does not include some of these features, such as mock interviews and company research.
 
 ## How it works
@@ -18,6 +23,25 @@ This README describes the current source. The published v0.2.0 download is older
 - **No terminal needed.** Connect your Claude or ChatGPT account with a button in the app. You approve it in the browser, and the app never sees your password or session data.
 - **Account and usage.** See which account is connected, what percentage of your limit is left and how many tokens TUTOD has used. You can sign out from the same place.
 - **Access from chat.** Add the MCP server to Claude and you can ask "where am I weak?" in a chat. For now you set it up by hand: [docs/03-mcp.md](docs/03-mcp.md) (in Turkish).
+
+## Screenshots
+
+Screenshots use sample data.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/explanation.png" alt="After an answer: the correct option, why each other option is wrong, and a note from the mentor."><br>After an answer: why the other options are wrong, and the mentor's note</td>
+    <td width="50%" valign="top"><img src="docs/images/topics.png" alt="Topics in three groups, weak, growing and ready, each with a score and a level."><br>Topics, grouped by how ready you are</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/job-readiness.png" alt="A job page: 63% ready, with the posting's requirements grouped as weak, growing and ready."><br>How ready you are for one posting</td>
+    <td width="50%" valign="top"><img src="docs/images/mock-interview.png" alt="A mock interview question with a drawing in place of the camera picture and buttons to answer, read the question aloud, type or skip."><br>A mock interview question, with your own camera on</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/mock-interview-feedback.png" alt="Feedback on a mock interview: a summary, then what worked, what was missing, a strong answer and a language correction."><br>Feedback on each answer</td>
+    <td width="50%" valign="top"><img src="docs/images/topics-light.png" alt="The topics screen in the light theme."><br>The light theme</td>
+  </tr>
+</table>
 
 ## Privacy
 
