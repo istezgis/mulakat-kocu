@@ -250,6 +250,10 @@ fn a_follow_up_fits_strong_shallow_and_wrong_answers() {
              tekrar çekerim. Kullanıcı iki kez görürse sayfayı yenilemesi yeter.",
         ),
     ] {
+        // Yalnızca biri denensin diye: ANSWER=güçlü
+        if std::env::var("ANSWER").is_ok_and(|only| only != kind) {
+            continue;
+        }
         let planned = Planned {
             question: "Müşteri bir kez ödedi ama kartından iki kez para çekildi. İlk isteğin zaman aşımına \
                        uğradığını görüyorsun. Nasıl ilerlersin?"
