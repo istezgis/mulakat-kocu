@@ -1348,3 +1348,23 @@ test("dosya yoksa prova başlamadan indirilir; yarım kalan sürer", async () =>
   await act(async () => work_.resolve(files));
   await waitFor(() => expect(button("Provaya başla")).toHaveProperty("disabled", false));
 });
+
+test("alçak pencerede bant grup başına bir konu gösterir, kalanı Konular'a götürür", async () => {
+  answers.overview = () => ({ ...overview, topics: [topic("sql", "SQL", 0.3), topic("redis", "Redis", 0.2), topic("csharp", "C#", 0.8)] });
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("max-height"),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  try {
+    render(<App />);
+    const band = await screen.findByRole("region", { name: "Konular" });
+    expect(within(band).getByRole("button", { name: /^SQL:/ })).toBeDefined();
+    expect(within(band).queryByRole("button", { name: /^Redis:/ })).toBeNull();
+    fireEvent.click(within(band).getByRole("button", { name: "1 daha" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Konular" })).toBeDefined();
+    expect(screen.getByRole("button", { name: /^Redis:/ })).toBeDefined();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

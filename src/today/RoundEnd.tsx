@@ -57,19 +57,20 @@ export function RoundEnd({ round, overview, writing, added, onWrite, onStart }: 
 }
 
 /** Kullanıcının kendi isteğiyle açtığı tekrar turları. Çözülecek bir şey yoksa görünmez. */
-export function RoundLinks({ overview, onStart }: Pick<Props, "overview" | "onStart">) {
+export function RoundLinks({ overview, onStart, small }: Pick<Props, "overview" | "onStart"> & { small?: boolean }) {
   const t = useTexts();
   const { due, mistakes } = overview;
   if (due === 0 && mistakes === 0) return null;
+  const look = small ? "secondary small" : "secondary";
   return (
     <>
       {mistakes > 0 && (
-        <button className="secondary" onClick={() => onStart({ mode: "mistakes" })}>
+        <button className={look} onClick={() => onStart({ mode: "mistakes" })}>
           {t.roundEnd.mistakes(mistakes)}
         </button>
       )}
       {due > 0 && (
-        <button className="secondary" onClick={() => onStart({ mode: "due" })}>
+        <button className={look} onClick={() => onStart({ mode: "due" })}>
           {t.roundEnd.due(due)}
         </button>
       )}

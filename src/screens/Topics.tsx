@@ -53,11 +53,12 @@ export function Topics({ overview, onStart, onChange }: Props) {
       </div>
     </li>
   );
+  // Son bilgi bölünmez: sığmazsa bütün hâlde alta iner, son sözcük tek başına kalmaz.
   const describe = (topic: Topic) =>
     [
       topic.score !== null && t.common.percent(topic.score),
       t.topics.seen(topic.seen, topic.total),
-      topic.jobs > 0 && t.topics.jobs(topic.jobs),
+      topic.jobs > 0 && t.topics.jobs(topic.jobs).replaceAll(" ", "\u00a0"),
     ]
       .filter(Boolean)
       .join(", ");
@@ -71,7 +72,7 @@ export function Topics({ overview, onStart, onChange }: Props) {
           <p className="muted">{t.topics.hint} {t.level.topicHint}</p>
         </div>
         <div className="row">
-          <RoundLinks overview={overview} onStart={onStart} />
+          <RoundLinks small overview={overview} onStart={onStart} />
           <ExerciseToggle />
         </div>
       </header>

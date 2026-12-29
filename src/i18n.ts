@@ -289,7 +289,7 @@ const tr = {
     emptyGroup: "Şimdilik boş.",
     unmeasured: (n: number) => `Ölçülmedi: ${n} konu`,
     see: "Konulara bak",
-    more: (n: number) => `${n} konu daha`,
+    more: (n: number) => `${n} daha`,
     seen: (seen: number, total: number) => `${seen} / ${total} soru görüldü`,
     jobs: (n: number) => `${n} iş istiyor`,
     removeTopic: "Konuyu sil",

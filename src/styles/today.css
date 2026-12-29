@@ -71,6 +71,35 @@
   line-height: 17px;
 }
 
+/* Alçak pencere (ilk açılış boyutu da böyle): soru ile bant birlikte sığsın. Sınır Band.tsx'teki SHORT ile aynı. */
+@media (max-height: 860px) {
+  .today {
+    gap: 16px;
+    padding-block: 12px 14px;
+  }
+  .today .quiz-body {
+    gap: 16px;
+  }
+  .band {
+    gap: 10px;
+    padding-block: 14px;
+  }
+}
+@media (min-width: 46.01rem) and (max-height: 860px) {
+  .band .chips {
+    flex-wrap: nowrap;
+  }
+  .band .chips > li {
+    min-width: 0;
+  }
+  .band .chip {
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .band .chips > li:last-child:not(:first-child) {
+    flex-shrink: 0;
+  }
+}
 @media (max-width: 46rem) {
   .today {
     padding: 16px 20px 40px;
