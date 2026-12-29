@@ -1,10 +1,12 @@
-//! Konuşma tanıma: dil modeli dosyasının indirilmesi ve sesin yazıya çevrilmesi.
+//! Konuşma tanıma ve okuma: model dosyalarının indirilmesi, sesin yazıya, yazının sese çevrilmesi.
 //!
 //! İnternete yalnızca model dosyasını indirmek için çıkılır, o da kullanıcı düğmeye basınca.
 //! Ses bellekte gelir, yazıya çevrilir ve bırakılır; diske yazılmaz, gönderilmez.
 
 pub mod hear;
 pub mod model;
+pub mod natural;
+pub mod script;
 pub mod speak;
 
 use std::io::ErrorKind;

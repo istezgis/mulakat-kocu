@@ -1,4 +1,4 @@
-//! Konuşma tanıma dosyası: var mı, indir, doğrula, sil.
+//! Konuşma tanıma dosyası: var mı, indir, doğrula, sil. Doğal ses de aynı indirmeyi kullanır.
 //!
 //! Dosya kuruluma konmaz, çünkü uygulamanın kendisinden kat kat büyüktür. Yarım kalan indirme
 //! `.part` uzantısıyla durur ve kaldığı yerden sürer. Asıl adını ancak SHA-256'sı tutunca alır.
@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use sha1::Sha1;
 use sha2::{Digest, Sha256};
 
 use crate::{Error, Result};
@@ -71,10 +72,18 @@ pub trait Source {
 
 pub struct Online {
     agent: ureq::Agent,
+    home: &'static str,
 }
 
 impl Default for Online {
     fn default() -> Self {
+        Self::at(HOME)
+    }
+}
+
+impl Online {
+    /// `home`: dosya adlarının ekleneceği adres.
+    pub fn at(home: &'static str) -> Self {
         let tls = ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
         let config = ureq::Agent::config_builder()
             .tls_config(tls)
@@ -83,7 +92,7 @@ impl Default for Online {
             // Bir parçaya ait süre. Yarıda kesilse de inen baytlar diskte kalır.
             .timeout_global(Some(Duration::from_secs(120)))
             .build();
-        Self { agent: config.into() }
+        Self { agent: config.into(), home }
     }
 }
 
@@ -91,7 +100,7 @@ impl Source for Online {
     fn open(&self, file: &str, from: u64, most: u64) -> Result<Box<dyn Read>> {
         let response = self
             .agent
-            .get(format!("{HOME}/{file}"))
+            .get(format!("{}/{file}", self.home))
             .header("Range", format!("bytes={from}-{}", from + most - 1))
             .call()
             .map_err(|error| Error::Download(error.to_string()))?;
@@ -136,55 +145,13 @@ impl Shelf {
         cancel: &AtomicBool,
         progress: &mut dyn FnMut(u64),
     ) -> Result<()> {
-        if self.show(spec).ready {
-            return Ok(());
-        }
-        fs::create_dir_all(&self.folder)?;
-        let part = self.part(spec);
-        if length(&part) > spec.bytes {
-            fs::remove_file(&part)?;
-        }
-        let mut file = OpenOptions::new().create(true).append(true).open(&part)?;
-        let mut have = file.metadata()?.len();
-        let mut failed = 0;
-        while have < spec.bytes {
-            let before = have;
-            let most = PIECE.min(spec.bytes - have);
-            let result = source
-                .open(spec.file, have, most)
-                .and_then(|from| copy(from.take(most), &mut file, cancel, &mut have, progress));
-            match result {
-                // Disk dolması ya da iptal yinelenince düzelmez.
-                Err(error @ (Error::Io(_) | Error::Cancelled)) => return Err(error),
-                _ if have > before => failed = 0,
-                Err(error) if failed + 1 >= TRIES => return Err(error),
-                Ok(()) if failed + 1 >= TRIES => return Err(Error::Download("boş yanıt".into())),
-                _ => {
-                    failed += 1;
-                    std::thread::sleep(Duration::from_millis(250 << failed));
-                }
-            }
-        }
-        file.sync_all()?;
-        drop(file);
-        if digest(&part, cancel)? != spec.sha256 {
-            // Bozuk parça durursa sonraki deneme de aynı yerden sürüp yine tutmazdı.
-            fs::remove_file(&part)?;
-            return Err(Error::Broken);
-        }
-        fs::rename(&part, self.path(spec))?;
-        Ok(())
+        let item = Item { file: spec.file, bytes: spec.bytes, seal: Seal::Sha256(spec.sha256) };
+        fetch(&self.folder, &item, source, cancel, progress)
     }
 
     /// Hem dosyayı hem yarım kalanı siler.
     pub fn remove(&self, spec: &Spec) -> Result<()> {
-        for path in [self.path(spec), self.part(spec)] {
-            match fs::remove_file(path) {
-                Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
-                _ => {}
-            }
-        }
-        Ok(())
+        clear(&self.folder, spec.file)
     }
 
     fn path(&self, spec: &Spec) -> PathBuf {
@@ -192,8 +159,111 @@ impl Shelf {
     }
 
     fn part(&self, spec: &Spec) -> PathBuf {
-        self.folder.join(format!("{}.part", spec.file))
+        part(&self.folder, spec.file)
     }
+}
+
+/// Dosyanın tutması gereken özeti.
+#[derive(Debug, Clone, Copy)]
+pub enum Seal {
+    Sha256(&'static str),
+    /// Git'in dosya kimliği. Küçük dosyalar için kaynağın yayımladığı tek özet budur.
+    Git(&'static str),
+}
+
+/// İndirilecek dosya. `file` alt klasör de içerebilir.
+#[derive(Debug, Clone, Copy)]
+pub struct Item {
+    pub file: &'static str,
+    pub bytes: u64,
+    pub seal: Seal,
+}
+
+impl Item {
+    pub fn have(&self, folder: &Path) -> u64 {
+        if self.ready(folder) { self.bytes } else { length(&part(folder, self.file)).min(self.bytes) }
+    }
+
+    pub fn ready(&self, folder: &Path) -> bool {
+        length(&folder.join(self.file)) == self.bytes
+    }
+
+    pub fn check(&self, folder: &Path, cancel: &AtomicBool) -> Result<()> {
+        if self.sealed(&folder.join(self.file), cancel)? { Ok(()) } else { Err(Error::Broken) }
+    }
+
+    fn sealed(&self, path: &Path, cancel: &AtomicBool) -> Result<bool> {
+        Ok(match self.seal {
+            Seal::Sha256(wanted) => digest(path, cancel)? == wanted,
+            Seal::Git(wanted) => {
+                let head = format!("blob {}\0", self.bytes);
+                hash(path, Sha1::new().chain_update(head), cancel)? == wanted
+            }
+        })
+    }
+}
+
+fn part(folder: &Path, file: &str) -> PathBuf {
+    folder.join(format!("{file}.part"))
+}
+
+/// İndirir ya da yarım kalanı sürdürür. `progress`: bu dosyanın inen baytı.
+pub fn fetch(
+    folder: &Path,
+    item: &Item,
+    source: &dyn Source,
+    cancel: &AtomicBool,
+    progress: &mut dyn FnMut(u64),
+) -> Result<()> {
+    if item.ready(folder) {
+        return Ok(());
+    }
+    let (part, path) = (part(folder, item.file), folder.join(item.file));
+    fs::create_dir_all(path.parent().unwrap_or(folder))?;
+    if length(&part) > item.bytes {
+        fs::remove_file(&part)?;
+    }
+    let mut file = OpenOptions::new().create(true).append(true).open(&part)?;
+    let mut have = file.metadata()?.len();
+    let mut failed = 0;
+    while have < item.bytes {
+        let before = have;
+        let most = PIECE.min(item.bytes - have);
+        let result = source
+            .open(item.file, have, most)
+            .and_then(|from| copy(from.take(most), &mut file, cancel, &mut have, progress));
+        match result {
+            // Disk dolması ya da iptal yinelenince düzelmez.
+            Err(error @ (Error::Io(_) | Error::Cancelled)) => return Err(error),
+            _ if have > before => failed = 0,
+            Err(error) if failed + 1 >= TRIES => return Err(error),
+            Ok(()) if failed + 1 >= TRIES => return Err(Error::Download("boş yanıt".into())),
+            _ => {
+                failed += 1;
+                std::thread::sleep(Duration::from_millis(250 << failed));
+            }
+        }
+    }
+    file.sync_all()?;
+    drop(file);
+    if !item.sealed(&part, cancel)? {
+        // Bozuk parça durursa sonraki deneme de aynı yerden sürüp yine tutmazdı.
+        fs::remove_file(&part)?;
+        return Err(Error::Broken);
+    }
+    fs::rename(&part, path)?;
+    Ok(())
+}
+
+/// Dosyayı ve yarım kalanını siler.
+pub fn clear(folder: &Path, file: &str) -> Result<()> {
+    for path in [folder.join(file), part(folder, file)] {
+        match fs::remove_file(path) {
+            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// Hazır dosya hâlâ indirildiği gibi mi? Başka bir programın bozduğu dosya motoru çökertebilir.
@@ -227,8 +297,11 @@ fn copy(
 }
 
 fn digest(path: &Path, cancel: &AtomicBool) -> Result<String> {
+    hash(path, Sha256::new(), cancel)
+}
+
+fn hash(path: &Path, mut hash: impl Digest, cancel: &AtomicBool) -> Result<String> {
     let mut file = File::open(path)?;
-    let mut hash = Sha256::new();
     let mut buffer = vec![0; 1024 * 1024];
     loop {
         stop_if(cancel)?;
@@ -240,6 +313,6 @@ fn digest(path: &Path, cancel: &AtomicBool) -> Result<String> {
     }
 }
 
-fn stop_if(cancel: &AtomicBool) -> Result<()> {
+pub(crate) fn stop_if(cancel: &AtomicBool) -> Result<()> {
     if cancel.load(Ordering::SeqCst) { Err(Error::Cancelled) } else { Ok(()) }
 }

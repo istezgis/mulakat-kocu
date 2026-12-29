@@ -13,6 +13,18 @@ thiserror.workspace = true
 sha2 = "0.11"
 ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
 
+sha1 = "0.11"
+serde_json.workspace = true
+unicode-normalization = "0.1"
+rand = "0.10"
+# Doğal sesi hoparlöre verir; Mac ve Windows'ta aynı kod çalışır.
+rodio = { version = "0.22", default-features = false, features = ["playback"] }
+
+# Doğal ses modelini çalıştıran ONNX Runtime. Hazır ikilisi derlemede cdn.pyke.io'dan iner; SHA-256'sı
+# paketin içinde sabittir, tutmazsa derleme durur. Intel Mac için ikilisi yoktur: orada sistemin sesi okur.
+[target.'cfg(not(all(target_os = "macos", target_arch = "x86_64")))'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-rustls", "api-24"] }
+
 # whisper.cpp'nin Rust sarmalayıcısı. C++ kaynağını derlediği için bilgisayarda CMake ister.
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 whisper-rs = "=0.16.0"
