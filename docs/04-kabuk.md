@@ -72,7 +72,7 @@ Mentor dakikalarca sürebilir. Kilit elde tutulsaydı uygulama o süre boyunca d
 
 ## `background.rs`
 
-`start_refill` açılıştan 5 saniye sonra ve her yarım saatte bir bakar. Çekirdek "sırası geldi" derse (`refill_is_due`) mentorun kalan haftalık hakkı sorulur. Hakkın %20'sinden azı kaldıysa ya da hak okunamadıysa yazılmaz, nedeni Ayarlar'da görünür. Bir parti iki konuya beşer sorudur.
+`start_refill` açılıştan 5 saniye sonra ve her yarım saatte bir bakar. Çekirdek "sırası geldi" derse (`refill_is_due`) mentorun kalan hakkı sorulur. Haftalık hakkın %20'sinden ya da beş saatlik hakkın yarısından azı kaldıysa yazılmaz; biri okunamıyorsa dolu sayılır (`why_wait`). İkinci konudan önce yeniden bakılır. Neden Ayarlar'da görünür. Kullanıcının kendi başlattığı iş bu eşiğe takılmaz. Bir parti iki konuya beşer sorudur.
 
 ```rust
 if state.writing.swap(true, Ordering::SeqCst) {

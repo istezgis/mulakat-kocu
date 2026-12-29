@@ -144,7 +144,7 @@ export type Refill = {
   batches: number;
   max: number;
   /** Neden bekliyor: haftalık hak azaldı ya da okunamadı. */
-  hold: "limit" | "unknown" | null;
+  hold: "limit" | "short" | "unknown" | null;
   error: ErrorCode | null;
 };
 

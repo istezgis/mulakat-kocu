@@ -8,9 +8,10 @@ use std::thread;
 use std::time::Duration;
 
 use coach_core::view::Brief;
-use coach_mentor::account::{Limit, WEEK};
+use coach_mentor::account::{FIVE_HOURS, Limit, WEEK};
+use coach_mentor::cli::{self, Cli};
 use coach_mentor::links::Online;
-use coach_mentor::{cli, questions};
+use coach_mentor::questions;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -21,8 +22,10 @@ use crate::{AppState, now};
 const TOPICS_PER_BATCH: usize = 2;
 /// Havuza bu aralıkla bakılır; bakmak mentora istek göndermez.
 const CHECK_EVERY: Duration = Duration::from_secs(30 * 60);
-/// Mentorun haftalık hakkının yüzde bu kadarı kalmadan arka planda yazılmaz.
-const KEEP_FREE: f64 = 20.0;
+/// Arka planda yazmak için haftalık hakkın en az bu yüzdesi kalmış olmalı.
+const KEEP_WEEKLY: f64 = 20.0;
+/// Beş saatlik hak için bu eşik daha yüksektir: kullanıcı o an çalışıyor olabilir.
+const KEEP_SHORT: f64 = 50.0;
 
 /// Arayüze gönderilen durum bildirimi.
 #[derive(Debug, Clone, Serialize)]
@@ -64,22 +67,35 @@ fn refill_is_allowed(state: &AppState) -> bool {
     }
     // Mentor bağlı değilse beklenir; kullanıcı gün içinde giriş yapabilir.
     let Ok(mentor) = cli::choose(&preference) else { return false };
-    // Kilit bırakıldı: kalan hakkı sormak birkaç saniye sürer.
+    has_room(state, &mentor)
+}
+
+/// Kendiliğinden başlayan işe yer var mı? Yoksa nedeni Ayarlar'da gösterilmek üzere yazılır.
+/// Kullanıcının kendi başlattığı iş buraya sorulmaz.
+fn has_room(state: &AppState, mentor: &Cli) -> bool {
+    // Kilit tutulmaz: kalan hakkı sormak birkaç saniye sürer, ama kullanım hakkından düşmez.
     let limits = mentor.account().map(|account| account.limits).unwrap_or_default();
-    match weekly_left(&limits) {
-        Some(left) if left >= KEEP_FREE => true,
-        left => {
-            let why = if left.is_some() { "limit" } else { "unknown" };
-            let _ = state.coach().hold_refill(why);
-            false
-        }
+    let Some(why) = why_wait(&limits) else { return true };
+    let _ = state.coach().hold_refill(why);
+    false
+}
+
+/// Arka plan neden beklemeli? `None` ise beklemesi gerekmez.
+///
+/// Okunamayan sınır dolu sayılır: yanlışlıkla harcamak, bir parti eksik yazmaktan kötüdür.
+fn why_wait(limits: &[Limit]) -> Option<&'static str> {
+    match (left(limits, WEEK), left(limits, FIVE_HOURS)) {
+        (None, _) | (_, None) => Some("unknown"),
+        (Some(week), _) if week < KEEP_WEEKLY => Some("limit"),
+        (_, Some(short)) if short < KEEP_SHORT => Some("short"),
+        _ => None,
     }
 }
 
-/// Haftalık hakkın kalan yüzdesi. Birden çok haftalık sınır varsa en çok dolanı; hiç yoksa `None`.
-fn weekly_left(limits: &[Limit]) -> Option<f64> {
-    let weekly = limits.iter().filter(|limit| limit.minutes == Some(WEEK));
-    weekly.map(|limit| (100.0 - limit.used_percent).max(0.0)).min_by(f64::total_cmp)
+/// Bu süreli sınırın kalan yüzdesi. Aynı süreli birden çok sınır varsa en çok dolanı; hiç yoksa `None`.
+fn left(limits: &[Limit], minutes: i64) -> Option<f64> {
+    let same = limits.iter().filter(|limit| limit.minutes == Some(minutes));
+    same.map(|limit| (100.0 - limit.used_percent).max(0.0)).min_by(f64::total_cmp)
 }
 
 /// Bir parti soru ürettirir ve sonucu arayüze bildirir. Zaten çalışıyorsa hiçbir şey yapmaz.
@@ -121,7 +137,7 @@ fn write_batch(state: &AppState, auto: bool, topics: &[String]) -> Result<usize,
     }; // Kilit burada bırakılır.
 
     let mut added = 0;
-    let result = fill(state, &brief, &preference, &mut added);
+    let result = fill(state, &brief, &preference, auto, &mut added);
     let error = result.as_ref().err().map(|failure| failure.code);
     state.coach().finish_writing(id, added, error)?;
     // İlk konunun soruları eklendiyse ikincinin hatası onları gizlemesin; hata kaydı Ayarlar'da durur.
@@ -132,9 +148,21 @@ fn write_batch(state: &AppState, auto: bool, topics: &[String]) -> Result<usize,
 }
 
 /// Konuları tek tek yazdırır ki biri hata verirse ötekinin soruları kaybolmasın.
-fn fill(state: &AppState, brief: &Brief, preference: &str, added: &mut usize) -> Result<(), Failure> {
+///
+/// Arka planda her konudan önce kalan hakka yeniden bakılır: kullanıcı bu arada mentoru kullanmış olabilir.
+fn fill(
+    state: &AppState,
+    brief: &Brief,
+    preference: &str,
+    auto: bool,
+    added: &mut usize,
+) -> Result<(), Failure> {
     let mentor = state.mentor(preference, "questions")?;
-    for topic in &brief.topics {
+    for (index, topic) in brief.topics.iter().enumerate() {
+        // İlk konudan önce `refill_is_allowed` zaten baktı.
+        if auto && index > 0 && !has_room(state, &mentor) {
+            break;
+        }
         let one = Brief { topics: vec![topic.clone()], ..brief.clone() };
         let written = questions::write(&mentor, &Online::default(), &one, now(), &mut rand::rng())?;
         let mut coach = state.coach();
@@ -152,18 +180,29 @@ fn fill(state: &AppState, brief: &Brief, preference: &str, added: &mut usize) ->
 mod tests {
     use super::*;
 
+    fn limit(minutes: i64, used_percent: f64) -> Limit {
+        Limit { minutes: Some(minutes), model: None, used_percent, resets_at: None, resets_text: None }
+    }
+
     #[test]
-    fn the_fullest_weekly_limit_decides() {
-        let limit = |minutes, used_percent| Limit {
-            minutes: Some(minutes),
-            model: None,
-            used_percent,
-            resets_at: None,
-            resets_text: None,
-        };
-        assert_eq!(weekly_left(&[limit(300, 99.0), limit(WEEK, 40.0), limit(WEEK, 85.0)]), Some(15.0));
-        assert_eq!(weekly_left(&[limit(WEEK, 130.0)]), Some(0.0));
-        // Beş saatlik sınır haftalığın yerini tutmaz: bilinmiyorsa arka planda harcanmaz.
-        assert_eq!(weekly_left(&[limit(300, 1.0)]), None);
+    fn background_work_waits_unless_both_limits_have_room() {
+        let wait = |short, week| why_wait(&[limit(FIVE_HOURS, short), limit(WEEK, week)]);
+        assert_eq!(wait(50.0, 80.0), None);
+        assert_eq!(wait(51.0, 10.0), Some("short"));
+        assert_eq!(wait(130.0, 10.0), Some("short"));
+        assert_eq!(wait(10.0, 81.0), Some("limit"));
+    }
+
+    #[test]
+    fn an_unread_limit_counts_as_full() {
+        assert_eq!(why_wait(&[]), Some("unknown"));
+        assert_eq!(why_wait(&[limit(FIVE_HOURS, 1.0)]), Some("unknown"));
+        assert_eq!(why_wait(&[limit(WEEK, 1.0)]), Some("unknown"));
+    }
+
+    #[test]
+    fn the_fullest_of_several_limits_decides() {
+        let limits = [limit(FIVE_HOURS, 5.0), limit(WEEK, 40.0), limit(WEEK, 85.0)];
+        assert_eq!(why_wait(&limits), Some("limit"));
     }
 }

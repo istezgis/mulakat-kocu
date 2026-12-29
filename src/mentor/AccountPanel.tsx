@@ -11,7 +11,7 @@ import { useTexts } from "../i18n";
 import { useLoad } from "../load";
 import { Busy, Choice, Confirm } from "../ui";
 import { useMentor } from "./MentorContext";
-import { readReset } from "./resets";
+import { renewal } from "./resets";
 
 export function AccountPanel({ provider }: { provider: Provider }) {
   const t = useTexts();
@@ -109,25 +109,13 @@ function Who({ account }: { account: Account }) {
   );
 }
 
+const clock = (at: Date, locale: string) => new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(at);
 /** "edu_plus" → "Edu plus" */
 const planName = (plan: string) => plan.charAt(0).toUpperCase() + plan.slice(1).replaceAll("_", " ");
-const clock = (at: Date, locale: string) => new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(at);
 
 function LimitLine({ limit }: { limit: Limit }) {
   const t = useTexts();
-  const now = new Date();
-  const at =
-    limit.resets_at !== null
-      ? new Date(limit.resets_at * 1000)
-      : limit.resets_text !== null
-        ? readReset(limit.resets_text, now)
-        : null;
-  const today = at?.toDateString() === now.toDateString();
-  const when = at
-    ? today
-      ? t.account.today(clock(at, t.locale))
-      : new Intl.DateTimeFormat(t.locale, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(at)
-    : limit.resets_text;
+  const when = renewal(limit, new Date(), t);
   // Sınır aşılınca program 100'den büyük sayı verebilir.
   const used = Math.min(1, Math.max(0, limit.used_percent / 100));
   return (

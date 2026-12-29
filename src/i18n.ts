@@ -562,12 +562,13 @@ const tr = {
     refill: "Yeni soru azalınca arka planda yazılsın",
     refillChoices: { on: "Açık", off: "Kapalı" },
     refillHint:
-      "Bir konuda çözmediğin 5'ten az soru kalınca mentor yenilerini yazar: günde en çok 2 parti, parti başına en çok 10 soru. Haftalık hakkının %20'sinden azı kaldıysa yazmaz.",
+      "Bir konuda çözmediğin 5'ten az soru kalınca mentor yenilerini yazar: günde en çok 2 parti, parti başına en çok 10 soru. Haftalık hakkının %20'sinden ya da beş saatlik hakkının yarısından azı kaldıysa yazmaz.",
     refillToday: (added: number, batches: number, max: number) =>
       `Bugün ${added} yeni soru eklendi. Arka planda ${batches} / ${max} parti kullanıldı.`,
     refillHold: {
       limit: "Haftalık kullanım hakkın azaldığı için şimdilik beklemede.",
-      unknown: "Haftalık kullanım hakkın okunamadığı için şimdilik beklemede.",
+      short: "Beş saatlik kullanım hakkının yarısından azı kaldığı için şimdilik beklemede.",
+      unknown: "Kalan kullanım hakkın okunamadığı için şimdilik beklemede.",
     },
     refillError: (why: string) => `Son parti tamamlanmadı. ${why}`,
     profile: "Kısa özgeçmişin",
@@ -578,6 +579,7 @@ const tr = {
   trouble: {
     kept: "Yazdıkların ve eklediğin dosyalar duruyor.",
     sends: (name: string) => `${name} ile denersen bu işin metni ona gönderilir.`,
+    renews: (when: string) => `Hakkının yenilenme zamanı: ${when}.`,
     tryWith: (name: string) => `${name} ile dene`,
     reconnect: "Yeniden bağlan",
     details: "Teknik ayrıntı",
@@ -1165,12 +1167,13 @@ const en: Texts = {
     refill: "Write in the background when new questions run low",
     refillChoices: { on: "On", off: "Off" },
     refillHint:
-      "When a topic has fewer than 5 questions you haven't answered, your mentor writes more: at most 2 batches a day, up to 10 questions each. It stops when less than 20% of your weekly usage is left.",
+      "When a topic has fewer than 5 questions you haven't answered, your mentor writes more: at most 2 batches a day, up to 10 questions each. It waits when less than 20% of your weekly usage or less than half of your five-hour usage is left.",
     refillToday: (added, batches, max) =>
       `${count(added, "new question")} added today. ${batches} of ${max} background batches used.`,
     refillHold: {
       limit: "On hold for now because your weekly usage is running low.",
-      unknown: "On hold for now because your weekly usage couldn't be read.",
+      short: "On hold for now because less than half of your five-hour usage is left.",
+      unknown: "On hold for now because your remaining usage couldn't be read.",
     },
     refillError: (why) => `The last batch didn't finish. ${why}`,
     profile: "Short CV",
@@ -1180,6 +1183,7 @@ const en: Texts = {
   trouble: {
     kept: "What you wrote and the files you added are still here.",
     sends: (name) => `If you try ${name}, the text for this task is sent to it.`,
+    renews: (when) => `Your usage renews: ${when}.`,
     tryWith: (name) => `Try with ${name}`,
     reconnect: "Reconnect",
     details: "Technical details",

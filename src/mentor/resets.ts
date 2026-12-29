@@ -1,3 +1,6 @@
+import type { Limit } from "../api";
+import type { Texts } from "../i18n";
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const SHAPE = /^(?:([A-Z][a-z]{2}) (\d{1,2})(?:, (\d{4}))? at )?(\d{1,2})(?::(\d{2}))?(am|pm)$/;
 
@@ -20,4 +23,20 @@ export function readReset(text: string, now: Date): Date | null {
   at.setFullYear(year ? Number(year) : now.getFullYear(), index, Number(day));
   if (!year && at < now) at.setFullYear(at.getFullYear() + 1);
   return at;
+}
+
+/** Sınırın yenileneceği an, okunur biçimde: "bugün 18:36". Program bildirmediyse boş. */
+export function renewal(limit: Limit, now: Date, t: Texts): string | null {
+  const text = limit.resets_text;
+  const at = limit.resets_at !== null ? new Date(limit.resets_at * 1000) : text !== null ? readReset(text, now) : null;
+  if (!at) return text;
+  if (at.toDateString() === now.toDateString())
+    return t.account.today(new Intl.DateTimeFormat(t.locale, { timeStyle: "short" }).format(at));
+  return new Intl.DateTimeFormat(t.locale, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(at);
+}
+
+/** İşi durduran sınır: dolmuş olanlardan en geç açılanı. Hiçbiri dolu görünmüyorsa `undefined`. */
+export function blocking(limits: Limit[]): Limit | undefined {
+  const full = limits.filter((limit) => limit.used_percent >= 100);
+  return full.sort((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0))[0];
 }

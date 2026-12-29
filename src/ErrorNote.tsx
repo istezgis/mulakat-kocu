@@ -6,9 +6,11 @@
  * buna kullanıcı karar verir.
  */
 import { useState } from "react";
-import type { ErrorCode, Failure, Provider } from "./api";
+import { api, type ErrorCode, type Failure, type Provider } from "./api";
 import { useTexts } from "./i18n";
+import { useLoad } from "./load";
 import { useMentor } from "./mentor/MentorContext";
+import { blocking, renewal } from "./mentor/resets";
 
 /** Mentorun çalışırken verdiği hatalar. Bunlarda öteki mentorla denemek işe yarayabilir. */
 const MENTOR_ERRORS: readonly ErrorCode[] = [
@@ -29,8 +31,8 @@ export function ErrorNote({ failure, onRetry }: { failure: Failure; onRetry?: ()
   const { code, message } = failure;
   const mine = mentor.connected;
   const fromMentor = mine !== null && MENTOR_ERRORS.includes(code);
-  // `onRetry` yoksa yarım kalan bir iş de yoktur; mentor değiştirmek bir şeyi sürdürmez.
-  const other: Provider | null = fromMentor && onRetry ? (mine === "claude" ? "chatgpt" : "claude") : null;
+  // `onRetry` yoksa sürecek yarım iş de yoktur. Hak dolduysa mentor değiştirmek yine işe yarar.
+  const other: Provider | null = fromMentor && (onRetry || code === "limit") ? (mine === "claude" ? "chatgpt" : "claude") : null;
 
   const retry = onRetry && { text: t.common.retry, act: onRetry };
   const switchTo = other && {
@@ -54,6 +56,7 @@ export function ErrorNote({ failure, onRetry }: { failure: Failure; onRetry?: ()
     <div className="error" role="alert">
       <div className="stack">
         <p>{t.errors[code] ?? t.errors.core}</p>
+        {code === "limit" && mine && <Renews provider={mine} />}
         {fromMentor && <p>{t.trouble.kept}</p>}
         {other && <p className="muted">{t.trouble.sends(t.mentor.names[other])}</p>}
         {(main || second) && (
@@ -75,6 +78,15 @@ export function ErrorNote({ failure, onRetry }: { failure: Failure; onRetry?: ()
       </div>
     </div>
   );
+}
+
+/** Dolan hak ne zaman açılır? Sormak kullanım hakkından düşmez; yanıt gelmezse bir şey yazılmaz. */
+function Renews({ provider }: { provider: Provider }) {
+  const t = useTexts();
+  const { data: account } = useLoad(() => api.mentorAccount(provider), provider);
+  const limit = blocking(account?.limits ?? []);
+  const when = limit && renewal(limit, new Date(), t);
+  return when ? <p>{t.trouble.renews(when)}</p> : null;
 }
 
 /** Programın kendi sözü. Rust adres, e-posta ve anahtar olabilecek parçaları önceden çıkarır. */

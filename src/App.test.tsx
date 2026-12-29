@@ -985,3 +985,33 @@ test("yarım prova sürer; mentor hata verince takip sorusu olmadan geçilir", a
   await click("Provayı sil");
   expect(called("remove_rehearsal")).toEqual([{ id: 3 }]);
 });
+
+test("hak dolunca ne zaman açılacağı yazar, öteki mentora tek düğmeyle geçilir", async () => {
+  const at = Math.floor(Date.now() / 1000) + 60;
+  let full = true;
+  answers.overview = () => ({ ...overview, jobs: [work] });
+  answers.mentor_status = () => [claude, { ...claude, provider: "chatgpt" }];
+  answers.mentor_account = () => ({
+    ...account,
+    limits: [
+      { minutes: 300, model: null, used_percent: 100, resets_at: at, resets_text: null },
+      { minutes: 10080, model: null, used_percent: 30, resets_at: at + 999_999, resets_text: null },
+    ],
+  });
+  answers.start_rehearsal = () => {
+    if (full) throw { code: "limit", message: "" };
+    return rehearsal;
+  };
+  render(<App />);
+  await screen.findByText("Claude bağlı");
+  await goTo("Prova");
+  await click("Provaya başla");
+  const clock = new Intl.DateTimeFormat("tr-TR", { timeStyle: "short" }).format(new Date(at * 1000));
+  await screen.findByText(new RegExp(`yenilenme zamanı: .*${clock}`));
+  // Kendiliğinden geçilmez.
+  expect(called("save_settings")).toHaveLength(0);
+  full = false;
+  await click("ChatGPT ile dene");
+  await screen.findByRole("heading", { name: "How do you read a query plan?" });
+  expect(called("save_settings")).toMatchObject([{ settings: { mentor: "chatgpt" } }]);
+});

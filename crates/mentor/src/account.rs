@@ -18,7 +18,7 @@ const TIMEOUT: Duration = Duration::from_secs(20);
 /// `/usage` sorusunun modele gitmeden yanıtlandığı bu sürümde denendi. Daha eskisi onu
 /// sıradan bir istem sanabilir; hak harcamamak için sorulmaz.
 const CLAUDE_TELLS_USAGE: [u32; 3] = [2, 1, 319];
-const FIVE_HOURS: i64 = 300;
+pub const FIVE_HOURS: i64 = 300;
 pub const WEEK: i64 = 7 * 24 * 60;
 
 /// `Debug` bilerek yok: e-posta yanlışlıkla bir kayda yazılmasın.
