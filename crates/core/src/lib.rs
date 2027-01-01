@@ -10,6 +10,7 @@
 pub const APP_ID: &str = "com.istezgis.interviewcoach";
 
 pub mod asking;
+pub mod career;
 pub mod cases;
 pub mod companies;
 pub mod content;
@@ -644,6 +645,18 @@ impl Coach {
         self.store.mark_course(&format!("lab:{module}"), done, now)
     }
 
+    /// Meslekler, seviyeler, projeler ve sertifikaların durumu.
+    pub fn career(&self) -> Result<career::CareerView> {
+        Ok(career::career()?.view(&courses::catalog()?.paths, &self.store.course_progress()?))
+    }
+
+    pub fn mark_project(&self, id: &str, done: bool, now: i64) -> Result<()> {
+        if !career::career()?.has_project(id) {
+            return Err(Error::UnknownQuestion(id.to_string()));
+        }
+        self.store.mark_course(&format!("project:{id}"), done, now)
+    }
+
     pub fn course_exam(&self, id: &str, rng: &mut impl Rng) -> Result<Vec<courses::AskView>> {
         courses::catalog()?.exam(id, rng)
     }
@@ -688,6 +701,7 @@ impl Coach {
                 _ => Pace::Normal,
             },
             profile_offered: get("profile_offered", "")? == "yes",
+            certificate_name: get("certificate_name", "")?,
         })
     }
 
@@ -714,6 +728,7 @@ impl Coach {
         };
         self.store.set_setting("voice_pace", pace)?;
         self.store.set_setting("profile_offered", if settings.profile_offered { "yes" } else { "" })?;
+        self.store.set_setting("certificate_name", settings.certificate_name.trim())?;
         if settings.lang != self.lang {
             self.lang = settings.lang;
             self.bank = Bank::embedded(self.lang)?;

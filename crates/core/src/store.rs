@@ -226,8 +226,8 @@ impl Store {
         let count = |saved: i64| usize::try_from(saved).unwrap_or(0);
         let marks = self
             .db
-            .prepare("SELECT id FROM course_marks")?
-            .query_map([], |row| row.get(0))?
+            .prepare("SELECT id, at FROM course_marks")?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
             .collect::<rusqlite::Result<_>>()?;
         let grades = self
             .db

@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type {
+  Career,
   Case,
   CaseResult,
   Company,
@@ -40,6 +41,7 @@ const settings: Settings = {
   voice_en: "",
   voice_pace: "normal",
   profile_offered: true,
+  certificate_name: "",
 };
 const topic = (id: string, name: string, score: number | null): Topic => ({
   id,
@@ -1424,8 +1426,50 @@ const verdict = (id: string, correct: boolean): Verdict => ({
   why: correct ? null : "Çünkü hayır değil.",
   explain: "Gerekçe metni",
 });
+const project = {
+  id: "ajan",
+  path: "ai-engineer",
+  title: "Destek ajanı",
+  brief: "Kur ve yayına al.",
+  steps: ["Aracı yaz."],
+  done: ["Beş kişi kullandı."],
+  show: "Çizim.",
+};
+const career: Career = {
+  stages: [{ id: "temel", title: "Temel", goal: "Ortak dil.", modules: ["rag"], projects: [project] }],
+  roles: [
+    {
+      path: "ai-engineer",
+      title: "AI Engineer",
+      short: "Ürün yapar.",
+      question: "Çalışıyor mu?",
+      about: "Yazılımcıdır.",
+      owns: ["Arama"],
+      makes: ["Özellik"],
+      leaves: ["Model eğitimi"],
+      judged: "Kullanım.",
+      trap: "Ölçmemek.",
+      scene: "Taslak yazar.",
+    },
+  ],
+  phases: [{ title: "Kurmak", work: [{ title: "Arama yazmak", parts: ["leads"], module: "rag", note: "Günlük işi." }] }],
+  others: [],
+  sources: [],
+  projects_done: [],
+  certificates: [
+    {
+      id: "ai-engineer",
+      needs: [
+        { kind: "module", id: "rag", done: true },
+        { kind: "project", id: "ajan", done: false },
+      ],
+      earned: null,
+    },
+  ],
+};
 const courseAnswers = () => {
   answers.courses = () => [course];
+  answers.career = () => career;
   answers.lesson = () => lessonA;
   answers.answer_course = () => verdict("check:a", false);
 };
@@ -1522,4 +1566,55 @@ test("sınav: doğrular en sonda açılır, ara verilince yanıtlar durur, mento
   const boxes = await screen.findAllByLabelText<HTMLTextAreaElement>("Ne çalışmak istiyorsun?");
   expect(boxes.at(-1)!.value).toMatch(/^RAG\. Hedef: Kaynaklı yanıt\./);
   expect(called("create_exercise")).toHaveLength(0);
+});
+
+test("sıra seviyelere ayrılır: sınavlar bitince proje sıraya gelir ve yapıldığı kaydedilir", async () => {
+  courseAnswers();
+  const passed = { ...ragModule, exam: { ...noExam, passed: true } };
+  answers.courses = () => [{ ...course, modules: [passed], exam: { ...noExam, id: "final:ai-engineer", passed: true } }];
+  render(<App />);
+  await goTo("Eğitimler");
+  await screen.findByRole("heading", { name: "1. seviye: Temel" });
+  await click("Sıradaki proje: Destek ajanı");
+  await screen.findByText("AI Engineer sertifikası bu projeyi ister.");
+  fireEvent.click(screen.getByLabelText("Hepsini yaptım"));
+  await waitFor(() => expect(called("mark_project")).toEqual([{ id: "ajan", done: true }]));
+});
+
+test("meslekler: iş açılınca kimin yaptığı ve dersi görünür, ders oradan açılır", async () => {
+  courseAnswers();
+  render(<App />);
+  await goTo("Eğitimler");
+  await click("Meslekler");
+  await click("Arama yazmak");
+  await screen.findByText("Günlük işi.");
+  await click(/^Bunu öğreten modül/);
+  await screen.findByRole("heading", { name: ragModule.title });
+});
+
+test("sertifika: alınmadan örnek görünür ve yazdırılmaz, ad kaydedilir, alınınca yazdırılır", async () => {
+  courseAnswers();
+  render(<App />);
+  await goTo("Eğitimler");
+  await click("Sertifikalar");
+  await screen.findByText("2 koşulun 1 tanesi tamam");
+  const field = screen.getByLabelText("Sertifikada yazacak ad");
+  fireEvent.change(field, { target: { value: "Deneme Kişi" } });
+  fireEvent.blur(field);
+  await click("Örneğini gör");
+  await screen.findByText("Örnek, henüz alınmadı");
+  expect(screen.queryByRole("button", { name: "Yazdır ya da PDF kaydet" })).toBeNull();
+  await waitFor(() => expect(called("save_settings").at(-1)).toMatchObject({ settings: { certificate_name: "Deneme Kişi" } }));
+
+  cleanup();
+  answers.career = () => ({ ...career, certificates: [{ ...career.certificates[0]!, earned: 1_800_000_000 }] });
+  answers.settings = () => ({ ...settings, certificate_name: "Deneme Kişi" });
+  render(<App />);
+  await goTo("Eğitimler");
+  await click("Sertifikalar");
+  await click("Sertifikayı aç");
+  await screen.findByText("Deneme Kişi");
+  await screen.findByText(/resmî ya da akredite değildir/);
+  await click("Yazdır ya da PDF kaydet");
+  await waitFor(() => expect(called("print_certificate")).toHaveLength(1));
 });

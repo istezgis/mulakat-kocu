@@ -11,7 +11,7 @@ This README describes the current source. The published v0.2.0 download is older
 
 ## How it works
 
-- **Courses.** Four built-in courses: AI Engineer, Data Scientist / ML Engineer, Forward Deployed Engineer and AI Architectures. 72 short lessons with diagrams, read aloud while the part being explained is highlighted, plus an exam for every module and course. You can stop anywhere and pick up later. The lessons are in Turkish for now, and the app does not issue certificates.
+- **Courses.** Four built-in courses: AI Engineer, Data Scientist / ML Engineer, Forward Deployed Engineer and AI Architectures. 72 short lessons with diagrams, read aloud while the part being explained is highlighted, plus an exam for every module and course. You can stop anywhere and pick up later. A level-by-level order covers all four courses, with six hands-on projects, a map of who does what in each role, and a printable certificate of completion. The certificate is personal: it is not official or accredited. The lessons are in Turkish for now.
 - **Rounds of 7 questions.** Each round mixes questions due for review, weak topics and new questions. A question you answered today does not come back today, and a round has at most 2 questions you have seen before.
 - **Level.** Automatic, Easy, Medium or Hard. Automatic picks easy questions for weak topics and hard ones for topics you are ready in. You can set a level for each topic on the Topics screen. Reviews that are due ignore the level.
 - **"I'm sure" or "I'm guessing".** A question you were sure about but got wrong comes back the next day at the earliest. One you knew comes back after 3 days, then at growing intervals.

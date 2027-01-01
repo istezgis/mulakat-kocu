@@ -340,10 +340,10 @@ pub struct ExamResult {
     pub items: Vec<Verdict>,
 }
 
-/// Kayıtlı ilerleme. `marks`: bitenler (`lesson:…`, `lab:…`, geçilen `exam:…`).
+/// Kayıtlı ilerleme. `marks`: bitenler (`lesson:…`, `lab:…`, `project:…`, geçilen `exam:…`) ve zamanı.
 #[derive(Debug, Default)]
 pub struct Progress {
-    pub marks: HashSet<String>,
+    pub marks: HashMap<String, i64>,
     pub grades: HashMap<String, Grade>,
     /// Soru → son yanıtın zamanı ve doğruluğu.
     pub answers: HashMap<String, (i64, bool)>,
@@ -442,7 +442,7 @@ impl Catalog {
     pub fn view(&self, progress: &Progress) -> Vec<PathView> {
         let exam = |id: String, questions: usize| ExamView {
             questions,
-            passed: progress.marks.contains(&id),
+            passed: progress.marks.contains_key(&id),
             started: progress.places.contains(&id),
             last: progress.grades.get(&id).copied(),
             id,
@@ -456,7 +456,7 @@ impl Catalog {
                 .map(|(id, module)| {
                     let exam = exam(format!("exam:{id}"), module.exam.len());
                     let lessons: Vec<_> = module.lessons.iter().map(|lesson| lesson.row(progress)).collect();
-                    let lab_done = progress.marks.contains(&format!("lab:{id}"));
+                    let lab_done = progress.marks.contains_key(&format!("lab:{id}"));
                     ModuleView {
                         id: id.to_string(),
                         title: module.title.clone(),
@@ -595,7 +595,7 @@ impl Lesson {
             id: self.id.clone(),
             title: self.title.clone(),
             minutes: words.div_ceil(WORDS_A_MINUTE) + THINKING,
-            done: progress.marks.contains(&format!("lesson:{}", self.id)),
+            done: progress.marks.contains_key(&format!("lesson:{}", self.id)),
             started: progress.places.contains(&format!("lesson:{}", self.id)),
         }
     }

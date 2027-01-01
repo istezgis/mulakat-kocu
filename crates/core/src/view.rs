@@ -230,6 +230,9 @@ pub struct Settings {
     /// Prova ekranındaki "Özgeçmişini ekle" önerisi bir kez gösterilir.
     #[serde(default)]
     pub profile_offered: bool,
+    /// Sertifikada yazacak ad. Yalnızca bu bilgisayarda durur, mentora gönderilmez.
+    #[serde(default)]
+    pub certificate_name: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

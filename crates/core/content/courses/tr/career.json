@@ -1,0 +1,588 @@
+{
+ "stages": [
+  {
+   "id": "temel",
+   "title": "Temel",
+   "goal": "Python, SQL, istatistik ve dil modeli ortak dildir. Dört mesleğin hiçbiri bunlarsız yürümez.",
+   "modules": [
+    "python-ai",
+    "data",
+    "stats",
+    "llm-core",
+    "prompt"
+   ],
+   "projects": [
+    {
+     "id": "yorum-servisi",
+     "path": null,
+     "title": "Yorum sınıflandıran servis",
+     "brief": "Bir mağazaya gelen müşteri yorumlarını konuya ve aciliyete göre ayıran küçük bir API yaz. Sonucu SQL ile raporla.",
+     "steps": [
+      "Herkese açık bir veri kümesinden 300 yorum seç, 100 tanesini elle etiketle.",
+      "Python'da tek uç noktalı bir API yaz. Model yanıtını şemayla doğrula, zaman aşımı ve yeniden deneme ekle.",
+      "İki istemi aynı 100 yorumda karşılaştır. Farkın rastlantı olup olmadığını güven aralığıyla göster.",
+      "Konulara göre haftalık sayıyı veren SQL sorgusunu yaz ve üç satırı elle denetle."
+     ],
+     "done": [
+      "Yeni bir bilgisayarda README'yi izleyen biri servisi 10 dakikada çalıştırıyor.",
+      "Etiketli 100 yorumdaki doğruluk ve yorum başına maliyet README'de yazıyor.",
+      "İnternet kesilince servis çökmüyor, anlaşılır hata dönüyor."
+     ],
+     "show": "Ölçtüğün iki istemi ve neden birini seçtiğini anlatan yarım sayfa."
+    }
+   ]
+  },
+  {
+   "id": "kurmak",
+   "title": "Kurmak",
+   "goal": "Belgeye dayalı yanıt ve tahmin modeli kurar, ikisinin de ne kadar iyi olduğunu sayıyla söylersin.",
+   "modules": [
+    "search",
+    "rag",
+    "evals",
+    "ml-core",
+    "metrics",
+    "models"
+   ],
+   "projects": [
+    {
+     "id": "belge-asistani",
+     "path": null,
+     "title": "Kaynak gösteren belge asistanı",
+     "brief": "En az 200 sayfalık gerçek bir belge kümesine soru soran, her yanıtta kaynağını gösteren bir asistan kur.",
+     "steps": [
+      "50 soruluk bir sınav kümesi hazırla. 10 tanesinin cevabı belgelerde olmasın.",
+      "Önce yalnızca sözcük aramasıyla çalışan en basit sürümü kur ve ölç.",
+      "Gömme araması ve yeniden sıralama ekle. Her adımda aramayı ve yanıtı ayrı ayrı ölç.",
+      "Yanlış çıkan 10 yanıtı incele: arama mı bulamadı, model mi yanlış okudu?"
+     ],
+     "done": [
+      "Cevabı belgede olmayan 10 sorunun en az 9'unda asistan bilmediğini söylüyor.",
+      "Her sürümün sonucu tek tabloda duruyor. Bir adım işe yaramadıysa o da yazıyor.",
+      "Ölçüm tek komutla yeniden çalışıyor."
+     ],
+     "show": "Sürüm tablosu ve hata incelemesi. Demo videosundan daha inandırıcıdır."
+    }
+   ]
+  },
+  {
+   "id": "canliya",
+   "title": "Canlıya almak",
+   "goal": "Gösterimde çalışanı gerçek kullanıcıya açar, izler, korur ve bozulunca toparlarsın.",
+   "modules": [
+    "agents",
+    "multimodal",
+    "ai-security",
+    "responsible",
+    "llmops",
+    "mlops",
+    "fullstack"
+   ],
+   "projects": [
+    {
+     "id": "destek-ajani",
+     "path": "ai-engineer",
+     "title": "Canlıda çalışan destek ajanı",
+     "brief": "Sipariş sorgulayan ve iade başlatan bir destek ajanı yap, arayüzüyle birlikte yayına al. Veriler uydurma, sistem gerçek olsun.",
+     "steps": [
+      "Ajana en çok beş araç ver. Para ya da kayıt değiştiren araç insan onayı istesin.",
+      "Yanıtı akıtan, durdurulabilen ve hatayı söyleyen bir arayüz yaz.",
+      "İstem enjeksiyonu için 20 saldırı yaz, her yayından önce otomatik çalıştır.",
+      "İz kaydı, maliyet sınırı ve alarm kur. Modeli bilerek kapat ve sistemin ne yaptığını gör."
+     ],
+     "done": [
+      "Tanıdığın beş kişi kullandı, takıldıkları yerler düzeltildi.",
+      "20 saldırının hiçbiri onaysız iade başlatamıyor.",
+      "Sağlayıcı kapalıyken kullanıcı boş ekran görmüyor.",
+      "Bir hafta yayında kaldı. Maliyet, gecikme ve hata sayıları yazılı."
+     ],
+     "show": "Çalışan adres, mimari çizim ve bir arıza raporu: ne oldu, nasıl anladın, ne değişti."
+    }
+   ]
+  },
+  {
+   "id": "derinlesmek",
+   "title": "Derinleşmek",
+   "goal": "Hazır model yetmediğinde eğitir, ayarlar ve büyük veride çalıştırırsın.",
+   "modules": [
+    "deep",
+    "finetune",
+    "forecasting",
+    "scale-ml",
+    "model-arch"
+   ],
+   "projects": [
+    {
+     "id": "talep-tahmini",
+     "path": "ds-ml",
+     "title": "İzlenen talep tahmini hizmeti",
+     "brief": "Herkese açık satış verisiyle haftalık talep tahmini yap, hizmete çevir ve stok kararına bağla.",
+     "steps": [
+      "Geçen yılın aynı haftasını söyleyen basit kuralı kur. Her model bunu geçmek zorunda.",
+      "Zamana göre bölerek doğrula. Gelecekten sızan özellik olup olmadığını denetle.",
+      "Tahmini aralığıyla ver. Fazla ve eksik stokun maliyetinden sipariş miktarını çıkar.",
+      "Eğitimi tek komuta indir, modeli sürümle, kayma alarmı kur ve eski sürüme dönmeyi dene."
+     ],
+     "done": [
+      "Model basit kuralı en az dört ayrı dönemde geçiyor, ya da geçemediği açıkça yazıyor.",
+      "Yüzde 80'lik aralık gerçekten haftaların yaklaşık yüzde 80'ini kapsıyor.",
+      "Bozuk veri gelince alarm çalıyor ve eski sürüme 10 dakikada dönülüyor.",
+      "Kararı teknik olmayan birine tek sayfayla anlattın."
+     ],
+     "show": "Yöneticiye yazılmış bir sayfa ve arkasındaki çalıştırılabilir depo."
+    }
+   ]
+  },
+  {
+   "id": "yonetmek",
+   "title": "Müşteri ve mimari",
+   "goal": "Doğru sorunu bulur, müşterinin sistemine girer ve başkalarının üzerine kuracağı yapıyı çizersin.",
+   "modules": [
+    "discovery",
+    "integration",
+    "pilot",
+    "field",
+    "agent-arch",
+    "system-arch",
+    "platform-arch"
+   ],
+   "projects": [
+    {
+     "id": "iki-haftalik-pilot",
+     "path": "fde",
+     "title": "Gerçek biriyle iki haftalık pilot",
+     "brief": "Tanıdığın bir işletme, dernek ya da ekip bul. Bir işlerini gözle, küçük bir çözüm kur, kullandır ve devret.",
+     "steps": [
+      "İşi yapan kişiyi en az iki saat izle. Ne istediğini değil, zamanın nereye gittiğini yaz.",
+      "Başarı ölçüsünü ve pilotu durdurma koşulunu başlamadan birlikte yazın.",
+      "Onların kullandığı sisteme bağlan. Gerçek kişisel veriyi izin almadan kullanma.",
+      "İkinci haftanın sonunda önce ve sonrayı ölç, çalıştırma kılavuzunu bırakıp devret."
+     ],
+     "done": [
+      "İşi yapan kişi sen yokken en az üç gün kullandı.",
+      "Önce ve sonra ölçümü var. Sonuç kötüyse o da yazılı.",
+      "Kılavuzu izleyen başka biri sistemi yeniden başlatabiliyor."
+     ],
+     "show": "Bir sayfalık vaka: sorun, ne kurdun, ne değişti, neyi yanlış tahmin ettin. Adlarını izin alarak yaz."
+    },
+    {
+     "id": "platform-tasarimi",
+     "path": "ai-arch",
+     "title": "Kurum için yapay zekâ platformu tasarımı",
+     "brief": "On ekibin kullanacağı bir platformu kâğıt üzerinde tasarla, en riskli parçasını çalıştırarak kanıtla.",
+     "steps": [
+      "Kullanıcı sayısını, istek hacmini, gecikme hedefini ve veri kurallarını sayıyla yaz.",
+      "Bağlam, kapsayıcı ve veri akışı çizimlerini yap. Her kutunun neden orada olduğunu söyle.",
+      "En az dört karar kaydı yaz: seçenekler, seçim, bedeli, hangi koşulda geri döneceğin.",
+      "En riskli varsayımı küçük bir denemeyle ölç. Örneğin yedek sağlayıcıya geçiş süresi."
+     ],
+     "done": [
+      "Aylık maliyet hesabı var ve varsayımları görünüyor.",
+      "Sağlayıcı, veritabanı ve kimlik hizmeti çökünce ne olacağı tek tek yazılı.",
+      "Deneme en az bir kararını doğruladı ya da değiştirdi.",
+      "Deneyimli bir yazılımcıya sundun, itirazlarını ve yanıtlarını ekledin."
+     ],
+     "show": "Karar kayıtları. Mimar görüşmesinde en çok bunlar konuşulur."
+    }
+   ]
+  }
+ ],
+ "roles": [
+  {
+   "path": "ai-engineer",
+   "title": "AI Engineer",
+   "short": "Hazır modelleri çalışan bir ürüne dönüştürür.",
+   "question": "Bu özellik gerçek kullanıcıda güvenilir çalışıyor mu?",
+   "about": "Modeli çoğu zaman kendisi eğitmez. Var olan modeli arama, araçlar, ölçüm ve arayüzle birleştirip ürün yapar. Yazılım mühendisliği işin yarısından fazlasıdır.",
+   "owns": [
+    "İstem, bağlam ve yapılandırılmış çıktı",
+    "Belgeye dayalı yanıt ve arama kalitesi",
+    "Ajanlar, araçlar ve insan onayı",
+    "Dil modeli özelliğinin ölçüm kümesi",
+    "Gecikme, maliyet ve hata davranışı"
+   ],
+   "makes": [
+    "Yayındaki yapay zekâ özelliği",
+    "Her değişiklikte çalışan ölçüm",
+    "İz kaydı ve alarm"
+   ],
+   "leaves": [
+    "Sıfırdan model eğitmeyi ML Engineer'a",
+    "Müşteriyle kapsam konuşmasını FDE'ye",
+    "Şirket çapındaki standartları mimara"
+   ],
+   "judged": "Özelliğin kullanılması, doğru yanıt oranı, yanıt süresi ve istek başına maliyet.",
+   "trap": "Gösterimde çalışanı bitti sanmak. İşin zor kısmı ölçmek ve bozulunca anlamaktır.",
+   "scene": "Yorumları okuyup yanıt taslağı hazırlayan özelliği kurar, yanlış taslak oranını ölçer, yayına alır."
+  },
+  {
+   "path": "ds-ml",
+   "title": "Data Scientist - ML Engineer",
+   "short": "Veriden karar ve tahmin çıkarır, modeli canlıda yaşatır.",
+   "question": "Bu sonuca güvenebilir miyiz, yarın da doğru olacak mı?",
+   "about": "İki ayrı unvan, iç içe iki iş. Data Scientist soruyu kurar, deneyi yapar, sonucu yorumlar. ML Engineer modeli tekrarlanabilir eğitime ve güvenilir hizmete çevirir. Küçük ekipte ikisini aynı kişi yapar.",
+   "owns": [
+    "Veri kalitesi ve özelliklerin doğruluğu",
+    "Deney tasarımı ve A/B sonucu",
+    "Model seçimi, eğitim ve doğrulama",
+    "Eğitim hattı, model sürümü ve geri dönüş",
+    "Canlıda kaymanın izlenmesi"
+   ],
+   "makes": [
+    "Karara bağlanan analiz",
+    "Tekrarlanabilir eğitim hattı",
+    "İzlenen tahmin hizmeti"
+   ],
+   "leaves": [
+    "Ham veriyi taşıyan altyapıyı veri mühendisine",
+    "Dil modeli ürününün arayüzünü AI Engineer'a",
+    "İşin önceliğini ürün yöneticisine"
+   ],
+   "judged": "Kararın getirdiği kazanç, basit kurala göre iyileşme ve canlıdaki hatanın zamanla değişimi.",
+   "trap": "Modeli iyileştirirken yanlış soruyu çözmek. Ölçü, işin maliyetinden çıkmalıdır.",
+   "scene": "Hangi yorumun müşteri kaybına gittiğini tahmin eder, yanıtın işe yarayıp yaramadığını A/B deneyiyle gösterir."
+  },
+  {
+   "path": "fde",
+   "title": "Forward Deployed Engineer",
+   "short": "Müşterinin yanında oturur, sorunu bulur ve çalışanı kurar.",
+   "question": "Müşteri bunu biz gittikten sonra da kullanacak mı?",
+   "about": "Kod yazan bir mühendistir, satış mühendisi değildir. Zamanının önemli bir bölümünü müşterinin sisteminde ve masasında geçirir. Danışman, ürün yöneticisi ve mühendis işini birlikte yapar.",
+   "owns": [
+    "Gerçek sorunun bulunması ve kapsam",
+    "Müşteri sistemine bağlantı",
+    "Pilotun başarı ölçüsü ve takvimi",
+    "Kullanıcıya alıştırma ve devir",
+    "Sahadan ürün ekibine geri bildirim"
+   ],
+   "makes": [
+    "Müşteride çalışan çözüm",
+    "Önce ve sonra ölçümü",
+    "Çalıştırma kılavuzu ve devir"
+   ],
+   "leaves": [
+    "Ürünün ortak çekirdeğini ürün ekibine",
+    "Uzun süreli bakımı müşterinin ekibine ya da desteğe",
+    "Sözleşmeyi ve fiyatı satışa"
+   ],
+   "judged": "Pilotun canlıya geçmesi, müşterinin kullanması ve ilk değere kadar geçen süre.",
+   "trap": "Her isteğe evet demek. Bir müşteriye özel yazılan her satır sonradan bakım ister.",
+   "scene": "Destek ekibinin yanında iki gün oturur, asıl sorunun yanıt yazmak değil yorumu doğru kişiye yönlendirmek olduğunu bulur."
+  },
+  {
+   "path": "ai-arch",
+   "title": "AI Architect",
+   "short": "Parçaların nasıl birleşeceğine ve neyin standart olacağına karar verir.",
+   "question": "Bu yapı büyüyünce, pahalanınca ya da bir parçası çökünce ayakta kalır mı?",
+   "about": "Unvanı çoğu şirkette AI Architect ya da Solutions Architect'tir. Tek bir özelliği değil, birçok ekibin üzerine kuracağı yapıyı düşünür. Genellikle önce yıllarca sistem kurmuş kişiler yapar.",
+   "owns": [
+    "Model, sağlayıcı ve platform seçimi",
+    "Sistem sınırları ve veri akışı",
+    "Güvenlik, gizlilik ve yönetişim kuralları",
+    "Kapasite, maliyet ve yedeklilik planı",
+    "Karar kayıtları ve ortak standartlar"
+   ],
+   "makes": [
+    "Mimari çizim ve karar kaydı",
+    "Ekiplerin kullandığı ortak şablon",
+    "Maliyet ve risk hesabı"
+   ],
+   "leaves": [
+    "Özelliğin günlük geliştirmesini AI Engineer'a",
+    "Model eğitimini ML Engineer'a",
+    "Müşterideki kurulumu FDE'ye"
+   ],
+   "judged": "Ekiplerin ne kadar hızlı ve güvenli yayın yaptığı, toplam maliyet ve büyük arıza sayısı.",
+   "trap": "Gereğinden büyük tasarlamak. En iyi mimari, bugünkü yükü taşıyan ve yarın değişebilen en küçük yapıdır.",
+   "scene": "Yorumdaki kişisel verinin nerede silineceğine, hangi modelin kullanılacağına ve sağlayıcı çökünce ne olacağına karar verir."
+  }
+ ],
+ "phases": [
+  {
+   "title": "Sorunu bulmak",
+   "work": [
+    {
+     "title": "İşi yerinde gözlemek",
+     "parts": [
+      "knows",
+      "shares",
+      "leads",
+      "knows"
+     ],
+     "module": "discovery",
+     "note": "FDE işi yapan kişiyi izler. Data Scientist eldeki verinin sorunu gösterip göstermediğine bakar."
+    },
+    {
+     "title": "Başarı ölçüsünü koymak",
+     "parts": [
+      "shares",
+      "leads",
+      "leads",
+      "shares"
+     ],
+     "module": "metrics",
+     "note": "Müşteride FDE, şirket içinde Data Scientist yürütür. AI Engineer ölçünün otomatik hesaplanabileceğini, mimar maliyet sınırını söyler."
+    },
+    {
+     "title": "Kapsamı ve riski seçmek",
+     "parts": [
+      "shares",
+      "shares",
+      "leads",
+      "shares"
+     ],
+     "module": "discovery",
+     "note": "FDE iki haftada değer gösterecek dilimi seçer. Diğerleri neyin zor ya da riskli olduğunu söyler."
+    }
+   ]
+  },
+  {
+   "title": "Veriyi hazırlamak",
+   "work": [
+    {
+     "title": "Kaynak sistemlere bağlanmak",
+     "parts": [
+      "shares",
+      "shares",
+      "leads",
+      "shares"
+     ],
+     "module": "integration",
+     "note": "Müşteride FDE bağlanır. Şirket içinde veri mühendisi yapar. Mimar erişim kuralını koyar."
+    },
+    {
+     "title": "Veriyi temizlemek ve doğrulamak",
+     "parts": [
+      "knows",
+      "leads",
+      "shares",
+      "knows"
+     ],
+     "module": "data",
+     "note": "Data Scientist sayının doğruluğundan sorumludur. FDE alanların müşteride ne anlama geldiğini öğrenir."
+    },
+    {
+     "title": "Belgeleri aranır hâle getirmek",
+     "parts": [
+      "leads",
+      "knows",
+      "shares",
+      "shares"
+     ],
+     "module": "search",
+     "note": "AI Engineer bölme, gömme ve aramayı kurar. Mimar kimin hangi belgeyi görebileceğini tasarlar."
+    }
+   ]
+  },
+  {
+   "title": "Modeli kurmak",
+   "work": [
+    {
+     "title": "Modeli seçmek",
+     "parts": [
+      "leads",
+      "shares",
+      "shares",
+      "leads"
+     ],
+     "module": "model-arch",
+     "note": "AI Engineer kendi görevinde adayları ölçer. Mimar sözleşme, gizlilik ve maliyetle birlikte şirket için seçer."
+    },
+    {
+     "title": "Tahmin modeli eğitmek",
+     "parts": [
+      "knows",
+      "leads",
+      "knows",
+      "knows"
+     ],
+     "module": "models",
+     "note": "ML Engineer ve Data Scientist'in işidir. Diğerleri modelin ne zaman yanıldığını bilmelidir."
+    },
+    {
+     "title": "İnce ayar yapmak",
+     "parts": [
+      "shares",
+      "leads",
+      "knows",
+      "knows"
+     ],
+     "module": "finetune",
+     "note": "ML Engineer eğitir. AI Engineer önce istem ve aramanın yetmediğini ölçümle gösterir."
+    },
+    {
+     "title": "İstem, arama ve ajan yazmak",
+     "parts": [
+      "leads",
+      "knows",
+      "shares",
+      "shares"
+     ],
+     "module": "agents",
+     "note": "AI Engineer'ın günlük işidir. FDE müşteriye uyarlar, mimar ajanın yetki sınırını çizer."
+    }
+   ]
+  },
+  {
+   "title": "Güvenilir yapmak",
+   "work": [
+    {
+     "title": "Ölçüm kümesi hazırlamak",
+     "parts": [
+      "leads",
+      "leads",
+      "shares",
+      "knows"
+     ],
+     "module": "evals",
+     "note": "Dil modeli için AI Engineer, tahmin modeli için Data Scientist yürütür. FDE gerçek müşteri örneklerini getirir."
+    },
+    {
+     "title": "Güvenlik ve yetki",
+     "parts": [
+      "leads",
+      "shares",
+      "shares",
+      "leads"
+     ],
+     "module": "ai-security",
+     "note": "Mimar kuralı koyar, AI Engineer kodda uygular. Güvenlik ekibi ikisini de denetler."
+    },
+    {
+     "title": "Haksızlık ve mevzuat denetimi",
+     "parts": [
+      "shares",
+      "leads",
+      "shares",
+      "shares"
+     ],
+     "module": "responsible",
+     "note": "Data Scientist gruplar arasındaki farkı ölçer. Mimar kayıt ve onay düzenini kurar. Son sözü hukuk söyler."
+    }
+   ]
+  },
+  {
+   "title": "Canlıda yaşatmak",
+   "work": [
+    {
+     "title": "Arayüz ve hizmet yazmak",
+     "parts": [
+      "leads",
+      "knows",
+      "shares",
+      "knows"
+     ],
+     "module": "fullstack",
+     "note": "AI Engineer yazar. FDE müşteriye özel ekranı ekler."
+    },
+    {
+     "title": "Yayına almak ve izlemek",
+     "parts": [
+      "leads",
+      "leads",
+      "shares",
+      "shares"
+     ],
+     "module": "llmops",
+     "note": "Herkes kendi kurduğunu izler. Mimar ortak izleme ve yayın yolunu belirler."
+    },
+    {
+     "title": "Modeli yeniden eğitmek",
+     "parts": [
+      "knows",
+      "leads",
+      "knows",
+      "shares"
+     ],
+     "module": "mlops",
+     "note": "ML Engineer kaymayı görür, eğitir, gerekirse eski sürüme döner."
+    },
+    {
+     "title": "Arızayı toparlamak",
+     "parts": [
+      "leads",
+      "leads",
+      "leads",
+      "shares"
+     ],
+     "module": "field",
+     "note": "Kendi parçası bozulan yürütür. Müşteriyle konuşan FDE'dir."
+    }
+   ]
+  },
+  {
+   "title": "Büyütmek",
+   "work": [
+    {
+     "title": "Kullanıcıyı alıştırmak ve devretmek",
+     "parts": [
+      "shares",
+      "knows",
+      "leads",
+      "knows"
+     ],
+     "module": "pilot",
+     "note": "FDE eğitir, kılavuzu bırakır ve ayrılır."
+    },
+    {
+     "title": "Maliyet ve kapasite planı",
+     "parts": [
+      "shares",
+      "shares",
+      "knows",
+      "leads"
+     ],
+     "module": "system-arch",
+     "note": "Mimar toplamı planlar. AI Engineer istek başına, ML Engineer eğitim başına maliyeti düşürür."
+    },
+    {
+     "title": "Ortak platform ve standart",
+     "parts": [
+      "shares",
+      "shares",
+      "knows",
+      "leads"
+     ],
+     "module": "platform-arch",
+     "note": "Mimar çizer, ekipler kullanır. Kimsenin kullanmadığı standart yanlıştır."
+    }
+   ]
+  }
+ ],
+ "others": [
+  {
+   "title": "Data Engineer",
+   "does": "Veriyi kaynaktan alır, temiz ve zamanında sunar. Geç gelen veri en iyi modeli de bozar."
+  },
+  {
+   "title": "MLOps ya da platform mühendisi",
+   "does": "Eğitim, yayın ve izleme altyapısını kurar. Küçük ekipte bu iş ML Engineer'a kalır."
+  },
+  {
+   "title": "Ürün yöneticisi",
+   "does": "Hangi sorunun önce çözüleceğine karar verir. Ölçüyü seninle birlikte koyar."
+  },
+  {
+   "title": "Güvenlik ve hukuk",
+   "does": "Neyin yapılamayacağını söyler. Erken sorarsan tasarımı, geç sorarsan takvimi değiştirirsin."
+  }
+ ],
+ "sources": [
+  {
+   "title": "Gartner: What Are AI Architects and What Do They Do?",
+   "url": "https://www.gartner.com/en/articles/what-are-ai-architects-and-what-do-they-do-"
+  },
+  {
+   "title": "Red Hat: How AI is defining the new architect",
+   "url": "https://www.redhat.com/en/blog/how-ai-defining-new-architect"
+  },
+  {
+   "title": "KDnuggets: ML Engineer, AI Engineer, or LLM Engineer",
+   "url": "https://www.kdnuggets.com/ml-engineer-ai-engineer-or-llm-engineer-which-role-actually-builds-what-in-2026"
+  },
+  {
+   "title": "DataCamp: What is a Forward Deployed Engineer?",
+   "url": "https://www.datacamp.com/blog/what-is-forward-deployed-engineer"
+  }
+ ]
+}

@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use coach_core::asking::Why;
+use coach_core::career::CareerView;
 use coach_core::cases;
 use coach_core::companies::CompanyView;
 use coach_core::courses::{AskView, ExamResult, LessonView, PathView, Verdict};
@@ -160,6 +161,25 @@ pub fn save_course_place(state: State<AppState>, id: String, place: String) -> C
 #[tauri::command(async)]
 pub fn mark_lab(state: State<AppState>, module: String, done: bool) -> CommandResult<()> {
     safely(|| Ok(state.coach().mark_lab(&module, done, now())?))
+}
+
+#[tauri::command(async)]
+pub fn career(state: State<AppState>) -> CommandResult<CareerView> {
+    safely(|| Ok(state.coach().career()?))
+}
+
+/// Sertifikanın yazdırma penceresini açar. Mac sayfa yönünü belgeden okumaz, önce yatay yapılır.
+#[tauri::command]
+pub fn print_certificate(window: tauri::WebviewWindow) -> CommandResult<()> {
+    #[cfg(target_os = "macos")]
+    objc2_app_kit::NSPrintInfo::sharedPrintInfo()
+        .setOrientation(objc2_app_kit::NSPaperOrientation::Landscape);
+    window.print().map_err(|error| Failure { code: "core", message: error.to_string() })
+}
+
+#[tauri::command(async)]
+pub fn mark_project(state: State<AppState>, id: String, done: bool) -> CommandResult<()> {
+    safely(|| Ok(state.coach().mark_project(&id, done, now())?))
 }
 
 #[tauri::command(async)]

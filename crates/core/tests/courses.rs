@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use coach_core::Coach;
+use coach_core::career::{ALL, CareerView, NeedKind, Share};
 use coach_core::courses::{AskView, ExamView, ModuleView, PASS, catalog};
 use coach_core::mastery::State;
 use coach_core::schedule::DAY;
@@ -182,4 +183,52 @@ fn an_unfinished_lesson_or_exam_keeps_its_place_until_it_ends() {
     coach.grade_course_exam("exam:rag", &answers(&exam, 0), NOW).unwrap();
     let rag = module(&coach, "rag");
     assert!(!rag.lessons[0].started && !rag.exam.started);
+}
+
+fn certificate<'a>(view: &'a CareerView, id: &str) -> &'a coach_core::career::Certificate {
+    view.certificates.iter().find(|one| one.id == id).unwrap()
+}
+
+#[test]
+fn a_certificate_needs_every_module_exam_the_final_and_the_project() {
+    let mut coach = coach();
+    let path = coach.courses().unwrap().into_iter().find(|path| path.id == "ai-arch").unwrap();
+    let exams: Vec<_> =
+        path.modules.iter().map(|m| &m.exam).chain([&path.exam]).map(|e| e.id.clone()).collect();
+    for (place, id) in exams.iter().enumerate() {
+        assert_eq!(certificate(&coach.career().unwrap(), "ai-arch").earned, None, "{id}");
+        let all = answers(&coach.course_exam(id, &mut rng()).unwrap(), 0);
+        coach.grade_course_exam(id, &all, NOW + place as i64).unwrap();
+    }
+    let view = coach.career().unwrap();
+    let waiting: Vec<_> = certificate(&view, "ai-arch").needs.iter().filter(|need| !need.done).collect();
+    assert!(
+        matches!(waiting[..], [need] if need.kind == NeedKind::Project && need.id == "platform-tasarimi")
+    );
+
+    coach.mark_project("platform-tasarimi", true, NOW + DAY).unwrap();
+    let view = coach.career().unwrap();
+    assert_eq!(certificate(&view, "ai-arch").earned, Some(NOW + DAY));
+    // Dördü birden istenen sertifika tek eğitimle alınmaz.
+    assert_eq!(certificate(&view, ALL).earned, None);
+    assert_eq!(certificate(&view, ALL).needs.iter().filter(|need| need.done).count(), 1);
+
+    coach.mark_project("platform-tasarimi", false, NOW + DAY).unwrap();
+    assert_eq!(certificate(&coach.career().unwrap(), "ai-arch").earned, None);
+    assert!(coach.mark_project("olmayan", true, NOW).is_err());
+}
+
+/// Haritada hiçbir meslek boş kalmaz, hiçbir iş sahipsiz değildir.
+#[test]
+fn the_role_map_gives_every_role_work_to_lead() {
+    let view = coach().career().unwrap();
+    for (place, role) in view.career.roles.iter().enumerate() {
+        let leads = view
+            .career
+            .phases
+            .iter()
+            .flat_map(|phase| &phase.work)
+            .filter(|w| w.parts[place] == Share::Leads);
+        assert!(leads.count() >= 4, "{}", role.path);
+    }
 }

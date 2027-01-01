@@ -616,6 +616,7 @@ dependencies = [
  "coach-mentor",
  "coach-voice",
  "dirs 6.0.0",
+ "objc2-app-kit",
  "percent-encoding",
  "rand",
  "serde",

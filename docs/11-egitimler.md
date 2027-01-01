@@ -11,6 +11,18 @@ Dört hazır eğitim: AI Engineer, Data Scientist - ML Engineer, Forward Deploye
 - Sınav sorusunun kimliği sırasıdır (`exam:rag:3`). Yeni soruyu **sona** ekle; araya eklersen eski yanıtlar başka soruya kayar.
 - Doğru şık en uzun şık olmasın. Test, doğru şıkkın en uzun olduğu soruların oranını %35'in altında tutar.
 
+- `career.json`: seviyeler, projeler, meslekler, rol haritası. Rol haritasındaki `parts` mesleklerle aynı sıradadır.
+
+## Seviyeler, meslekler, sertifika: `career.rs`
+
+- **Seviyeler** dört eğitimi tek sıraya koyar: Temel, Kurmak, Canlıya almak, Derinleşmek, Müşteri ve mimari. Her modül tam bir seviyededir; yeni modülü buraya da yaz, yoksa test kırılır.
+- **Projeler** programın dışında yapılır. Program denetleyemez, yapıldığını kullanıcı söyler (`course_marks` içinde `project:…`). Sertifika bu yüzden "yaptığını bildirdiği proje" der.
+- **Sertifika** saklanmaz, hesaplanır: bütün modül sınavları, bitirme sınavı ve eğitimin projesi tamamsa vardır. Tarihi son koşulun tarihidir. Dördü de alınınca Full Stack AI Engineer açılır.
+- Sertifikadaki ad `certificate_name` ayarındadır, yalnızca bu bilgisayarda durur ve mentora gönderilmez.
+- Belge resmî ya da akredite değildir, üzerinde de böyle yazar. Başka kuruluşun adını ve logosunu koyma.
+- Yazdırmayı `print_certificate` komutu açar. Mac sayfa yönünü CSS'ten okumadığı için komut önce sayfayı yatay yapar.
+- Meslek tanımları sayfadaki kaynaklardan ve derslerden derlenmiş bir özettir; resmî bir tanım yoktur.
+
 ## Kurallar
 
 - Sınavı geçme notu %80. Geçilen sınav geçilmiş kalır. Cevaplar en sonda açılır.
@@ -24,6 +36,8 @@ Tablolar: `course_marks` (biten ders, uygulama, geçilen sınav), `course_grades
 - `LessonPlayer.tsx`: hatırlatma sorusu, slaytlar, ders sonu sorusu. Ekranda yalnızca o anki cümle durur.
 - `useNarration.ts`: cümleyi provadaki sesle okur, bitince sonrakine geçer. Başka ekrana geçince susar.
 - `Visual.tsx`: şemalar. Ders ekranında sarı yalnızca anlatılan parçadır.
+- `items.ts`: soldaki listenin sırası, tek eğitim ya da seviye seviye hepsi.
+- `Roles.tsx`, `ProjectDetail.tsx`, `Certificates.tsx`: meslekler, proje sayfası, sertifikalar.
 - `Exam.tsx`, `ModuleDetail.tsx`: sınav ve modül sayfası. "Mentora test yazdır" yalnızca kutuyu doldurur, yazdırmayı kullanıcı başlatır.
 
 ## Kapsam neye göre seçildi
@@ -36,4 +50,4 @@ Konular şu resmî sınav rehberleriyle karşılaştırıldı, eksik çıkanlar 
 - [Databricks ML Professional](https://www.databricks.com/learn/certification/machine-learning-professional)
 - [NVIDIA Agentic AI Professional](https://www.nvidia.com/en-us/learn/certification/agentic-ai-professional)
 
-Metin, şema ve sorular özgündür, bu kuruluşlardan alıntı yoktur. Uygulama sertifika vermez ve bu kuruluşlarla bağı yoktur. Gerçek sınavlar daha uzundur ve çok yanıtlı soru da sorar.
+Metin, şema ve sorular özgündür, bu kuruluşlardan alıntı yoktur. Uygulamanın bu kuruluşlarla bağı yoktur ve TUTOD sertifikası onlarınkinin yerine geçmez. Gerçek sınavlar daha uzundur ve çok yanıtlı soru da sorar.

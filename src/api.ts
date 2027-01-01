@@ -130,6 +130,8 @@ export type Settings = {
   voice_pace: Pace;
   /** Prova ekranındaki özgeçmiş önerisi bir kez gösterilir. */
   profile_offered: boolean;
+  /** Sertifikada yazacak ad; mentora gönderilmez. */
+  certificate_name: string;
 };
 
 /** Bilgisayarda kurulu ses. */
@@ -505,6 +507,49 @@ export type CourseModule = {
 export type CoursePath = { id: string; title: string; goal: string; modules: CourseModule[]; exam: CourseExam };
 export type ExamResult = { correct: number; total: number; passed: boolean; items: Verdict[] };
 
+export type CareerProject = {
+  id: string;
+  /** Sertifikası bu projeyi isteyen eğitim. */
+  path: string | null;
+  title: string;
+  brief: string;
+  steps: string[];
+  done: string[];
+  show: string;
+};
+export type Share = "leads" | "shares" | "knows";
+export type CareerCertificate = {
+  /** Eğitimin kimliği ya da `all`. */
+  id: string;
+  needs: { kind: "module" | "final" | "project" | "certificate"; id: string; done: boolean }[];
+  /** Son koşulun tamamlandığı an. */
+  earned: number | null;
+};
+/** Meslekler, dört eğitimi kapsayan seviyeler, projeler ve sertifikalar. */
+export type Career = {
+  stages: { id: string; title: string; goal: string; modules: string[]; projects: CareerProject[] }[];
+  roles: {
+    path: string;
+    /** Mesleğin adı; eğitimin adından farklı olabilir. */
+    title: string;
+    short: string;
+    question: string;
+    about: string;
+    owns: string[];
+    makes: string[];
+    leaves: string[];
+    judged: string;
+    trap: string;
+    scene: string;
+  }[];
+  /** `parts`, `roles` ile aynı sırada. */
+  phases: { title: string; work: { title: string; parts: Share[]; module: string; note: string }[] }[];
+  others: { title: string; does: string }[];
+  sources: { title: string; url: string }[];
+  projects_done: string[];
+  certificates: CareerCertificate[];
+};
+
 export const api = {
   overview: () => invoke<Overview>("overview"),
   startSession: (scope: Scope) => invoke<Question[]>("start_session", { scope }),
@@ -523,6 +568,9 @@ export const api = {
   coursePlace: (id: string) => invoke<string | null>("course_place", { id }),
   saveCoursePlace: (id: string, place: string) => invoke<void>("save_course_place", { id, place }),
   markLab: (module: string, done: boolean) => invoke<void>("mark_lab", { module, done }),
+  career: () => invoke<Career>("career"),
+  printCertificate: () => invoke<void>("print_certificate"),
+  markProject: (id: string, done: boolean) => invoke<void>("mark_project", { id, done }),
   courseExam: (id: string) => invoke<CourseQuestion[]>("course_exam", { id }),
   /** `answers`: soru kimliği ve seçilen şık. */
   gradeCourseExam: (id: string, answers: [string, string][]) => invoke<ExamResult>("grade_course_exam", { id, answers }),

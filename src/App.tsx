@@ -201,7 +201,7 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
           />
         );
       case "courses":
-        return <Courses settings={settings} active={tab === "courses"} />;
+        return <Courses settings={settings} active={tab === "courses"} onSave={onSave} />;
       case "topics":
         return <Topics overview={data.overview} onStart={start} onChange={refresh} />;
       case "jobs":

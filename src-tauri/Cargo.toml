@@ -22,3 +22,7 @@ dirs = "6"
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 percent-encoding = "2.3.2"
+
+# Sertifikayı yatay sayfaya yazdırmak için; tauri zaten kullanıyor.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPrintInfo"] }
