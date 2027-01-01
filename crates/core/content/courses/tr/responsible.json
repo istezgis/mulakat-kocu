@@ -1,0 +1,515 @@
+{
+ "title": "Sorumlu yapay zekâ",
+ "goal": "Modelin kime haksızlık ettiğini ölçer, korkuluk kurar, kararını açıklayıp kayda geçirirsin.",
+ "lessons": [
+  {
+   "id": "ra-fair",
+   "title": "Adaleti ölçmek",
+   "slides": [
+    {
+     "title": "Haksızlık nereden girer",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "past",
+         "t": "Geçmiş karar",
+         "s": "eski alışkanlık"
+        },
+        {
+         "id": "data",
+         "t": "Veri",
+         "s": "az temsil"
+        },
+        {
+         "id": "proxy",
+         "t": "Vekil özellik",
+         "s": "semt, okul"
+        },
+        {
+         "id": "model",
+         "t": "Model"
+        },
+        {
+         "id": "loop",
+         "t": "Yeni karar"
+        }
+       ]
+      ],
+      "back": "Yeni karar, yarının eğitim verisi olur"
+     },
+     "say": [
+      {
+       "t": "Model geçmişi öğrenir. Geçmişte haksızlık varsa onu da öğrenir.",
+       "on": "past"
+      },
+      {
+       "t": "Az görülen grupta hata yüksek olur, ortalamada kaybolur.",
+       "on": "data"
+      },
+      {
+       "t": "Cinsiyeti silmek yetmez. Semt ya da okul onu geri getirir.",
+       "on": "proxy"
+      },
+      {
+       "t": "Kredi verilmeyen kişi ödeyebileceğini hiç kanıtlayamaz. Döngü kendini haklı çıkarır.",
+       "on": "loop"
+      }
+     ]
+    },
+    {
+     "title": "Aynı anda hepsi olmaz",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Ölçü",
+       "Sorduğu",
+       "Ne zaman"
+      ],
+      "rows": [
+       {
+        "id": "p",
+        "cells": [
+         "Eşit kabul oranı",
+         "Gruplar aynı oranda mı seçiliyor",
+         "Fırsat dağıtırken"
+        ]
+       },
+       {
+        "id": "t",
+        "cells": [
+         "Eşit yakalama",
+         "Hak eden herkes aynı oranda mı bulunuyor",
+         "Hastalık, destek"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "Eşit kalibrasyon",
+         "%70 demek her grupta %70 mi",
+         "Puana göre karar verilirken"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Eleme oranlarını karşılaştırır. Birinin oranı ötekinin beşte dördünün altındaysa incelemek yaygın bir ilk eşiktir.",
+       "on": "p"
+      },
+      {
+       "t": "Kanser taramasında asıl soru, hasta olanın kaçının bulunduğudur.",
+       "on": "t"
+      },
+      {
+       "t": "Grupların temel oranı farklıysa bu ölçülerin hepsi birden tutmaz. Hangisinin önemli olduğu bir iş ve hukuk kararıdır.",
+       "on": "c"
+      }
+     ]
+    },
+    {
+     "title": "Ne yapabilirsin",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "see",
+        "t": "Gör",
+        "s": "sonucu gruba göre böl"
+       },
+       {
+        "id": "fix",
+        "t": "Veriyi onar",
+        "s": "eksik grubu topla"
+       },
+       {
+        "id": "cut",
+        "t": "Eşiği incele",
+        "s": "hukukla birlikte"
+       },
+       {
+        "id": "out",
+        "t": "İtiraz yolu",
+        "s": "insan yeniden bakar"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Genel doğruluğun yanına en kötü grubun doğruluğunu yaz.",
+       "on": "see"
+      },
+      {
+       "t": "En kalıcı çözüm eksik veriyi toplamaktır.",
+       "on": "fix"
+      },
+      {
+       "t": "Gruba göre farklı eşik bazı yerlerde yasaktır. Kendi başına karar verme.",
+       "on": "cut"
+      },
+      {
+       "t": "Model ne kadar iyi olursa olsun, yanlış karar verilen kişinin bir kapısı olmalı.",
+       "on": "out"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "İşe alım ön eleme modelinde cinsiyet alanı yok. Kadın adayların %18'i, erkeklerin %30'u geçiyor. Müdür \"cinsiyeti görmüyor, taraflı olamaz\" diyor. Ne yaparsın?",
+    "wrong": [
+     [
+      "Müdür haklı, oran aday havuzundan geliyordur",
+      "Olabilir, ama bilmiyorsun. 18 bölü 30, beşte dördün çok altında."
+     ],
+     [
+      "Kadın adaylara 12 puan eklerim, oranlar eşitlenir",
+      "Nedeni gizler ve birçok yerde hukuka aykırıdır."
+     ],
+     [
+      "Cinsiyeti modele eklerim ki dengelemeyi kendi öğrensin",
+      "Geçmiş kararları hedef alan model, farkı daha da iyi öğrenir."
+     ]
+    ],
+    "answer": "Elemeyi durdurur, vekil özellikleri ve etiketin kaynağını incelerim",
+    "explain": "Etiket \"iyi çalışan\" mı, \"geçmişte işe alınan\" mı? İkincisiyse model eski seçicileri taklit eder. Elemeyi insana döndür, hukuku çağır, sonra ölç."
+   }
+  },
+  {
+   "id": "ra-guard",
+   "title": "Korkuluk, açıklama, kayıt",
+   "slides": [
+    {
+     "title": "Korkuluk dört yerde durur",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "in",
+         "t": "Girdi",
+         "s": "kişisel veri, saldırı"
+        },
+        {
+         "id": "ctx",
+         "t": "Kaynak",
+         "s": "yetkili mi, güncel mi"
+        },
+        {
+         "id": "out",
+         "t": "Çıktı",
+         "s": "zararlı, dayanaksız"
+        },
+        {
+         "id": "act",
+         "t": "İşlem",
+         "s": "onay ve sınır"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Kişisel veriyi modele gitmeden maskele.",
+       "on": "in"
+      },
+      {
+       "t": "Kaynağı denetlemezsen temiz istem kirli belgeyle yanıt verir.",
+       "on": "ctx"
+      },
+      {
+       "t": "Yanıt kaynağa dayanıyor mu, zararlı mı? İkisi ayrı denetimdir.",
+       "on": "out"
+      },
+      {
+       "t": "Son kapı koddur. Öteki üçü yanılsa da bu durdurur.",
+       "on": "act"
+      }
+     ]
+    },
+    {
+     "title": "Sıkı korkuluğun bedeli",
+     "visual": {
+      "kind": "curve",
+      "x": "Korkuluk sıkılığı",
+      "y": "Oran",
+      "lines": [
+       {
+        "id": "harm",
+        "t": "Geçen zararlı içerik",
+        "points": [
+         [
+          0.0,
+          90.0
+         ],
+         [
+          25.0,
+          45.0
+         ],
+         [
+          50.0,
+          20.0
+         ],
+         [
+          75.0,
+          9.0
+         ],
+         [
+          100.0,
+          4.0
+         ]
+        ]
+       },
+       {
+        "id": "block",
+        "t": "Haksız engellenen soru",
+        "points": [
+         [
+          0.0,
+          2.0
+         ],
+         [
+          25.0,
+          5.0
+         ],
+         [
+          50.0,
+          12.0
+         ],
+         [
+          75.0,
+          35.0
+         ],
+         [
+          100.0,
+          75.0
+         ]
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Sıktıkça zararlı içerik azalır.",
+       "on": "harm"
+      },
+      {
+       "t": "Ama eczacının doz sorusu da engellenmeye başlar.",
+       "on": "block"
+      },
+      {
+       "t": "İki hatayı da ölç. Yalnızca engellenen saldırıyı rapor eden ekip, kaçırdığı müşteriyi görmez."
+      }
+     ]
+    },
+    {
+     "title": "Hesap verebilmek",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Kayıt",
+       "Kim sorar",
+       "Ne içerir"
+      ],
+      "rows": [
+       {
+        "id": "m",
+        "cells": [
+         "Model kartı",
+         "Ürün, denetçi",
+         "Amaç, sınır, grup sonuçları"
+        ]
+       },
+       {
+        "id": "d",
+        "cells": [
+         "Veri kökeni",
+         "Hukuk",
+         "Kaynak, izin, tarih"
+        ]
+       },
+       {
+        "id": "l",
+        "cells": [
+         "Karar kaydı",
+         "İtiraz eden müşteri",
+         "Girdi, sürüm, kaynak, onaylayan"
+        ]
+       },
+       {
+        "id": "r",
+        "cells": [
+         "Risk sınıfı",
+         "Yönetim, düzenleyici",
+         "Kimi etkiler, ne kadar"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "\"Nerede kullanılmamalı\" bölümü, en çok iş gören bölümdür.",
+       "on": "m"
+      },
+      {
+       "t": "Veriyi silmen istendiğinde nerede kullanıldığını bilmelisin.",
+       "on": "d"
+      },
+      {
+       "t": "Altı ay sonra \"neden böyle dedi\" sorusu, yalnızca o günkü sürüm kayıtlıysa yanıtlanır.",
+       "on": "l"
+      },
+      {
+       "t": "Önce riski sınıflandır. Öneri listesi ile kredi reddi aynı belgeyi istemez.",
+       "on": "r"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Sağlık asistanına sıkı filtre kondu. Zararlı yanıt %2'den %0,3'e indi. Aynı hafta hemşireler \"ilaç dozlarını sormaya kalkınca susuyor\" diye kullanımı bıraktı. Ne yaparsın?",
+    "wrong": [
+     [
+      "Güvenlik önce gelir, filtreyi olduğu gibi bırakırım",
+      "Hemşire başka, denetimsiz bir araca gider. Risk kaybolmaz, gözden kaybolur."
+     ],
+     [
+      "Filtreyi kaldırıp kullanım koşullarına uyarı eklerim",
+      "%2 zararlı yanıt sağlıkta çok. Uyarı kimseyi korumaz."
+     ],
+     [
+      "Filtreyi ortalama bir düzeye çekip herkese uygularım",
+      "Hasta için gevşek, hemşire için hâlâ sıkı kalır."
+     ]
+    ],
+    "answer": "Doğrulanmış hemşireye ayrı politika verir, iki hatayı da ölçerim",
+    "explain": "Aynı soru, soran kişiye göre farklı risk taşır. Kimliği doğrula, politikayı role bağla, haksız engellemeyi de haftalık rapora koy."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Kendi modelinin ya da asistanının sonucunu iki gruba göre böl, bir sayfalık model kartı yaz.",
+  "done": [
+   "En kötü grubun sonucu genel sonucun yanında yazıyor",
+   "\"Nerede kullanılmamalı\" bölümü dolu",
+   "Haksız engellenen 10 soru örneğin var"
+  ],
+  "fault": "Gruplardan birinin verisinin %80'ini sil ve yeniden eğit ya da ölç. Genel puan ne kadar, o grubun puanı ne kadar değişti?"
+ },
+ "exam": [
+  {
+   "q": "Kredi modelinin genel doğruluğu %91. 25 yaş altında %74. Yöneticiler sunumda yalnızca %91'i istiyor. Ne yazarsın?",
+   "wrong": [
+    [
+     "%91'i yazar, farkı teknik eke koyarım",
+     "Kararı verecek kişi eki okumaz. Sorunu sakladığın sonradan anlaşılır."
+    ],
+    [
+     "%74'ü düzeltene kadar sunumu ertelerim",
+     "Karar sensiz alınır. Yarım bilgiyle değil, açık bilgiyle git."
+    ],
+    [
+     "25 yaş altını modelden ve sunumdan çıkarırım",
+     "O kişiler başvurmaya devam eder, ne olacağı belirsiz kalır."
+    ]
+   ],
+   "answer": "İkisini de yazar, genç başvuruyu insana yönlendirmeyi öneririm",
+   "explain": "Ortalama, zararı gizlediği yerde yanıltır. Sayının yanına ne yapılacağını da koyarsan toplantı savunmaya değil karara döner."
+  },
+  {
+   "q": "Bir müşteri sohbetinin silinmesini istedi. Metin; kayıtlarda, vektör tabanında, test kümesinde ve ince ayar verisinde duruyor. Hangisi en zor ve baştan nasıl önlenirdi?",
+   "wrong": [
+    [
+     "Vektör tabanı, veriyi şifreleyerek",
+     "Kimliği kayıtlıysa vektör silinir. Şifre silme sorununu çözmez."
+    ],
+    [
+     "Kayıtlar, saklama süresini uzatarak",
+     "Kayıt silmek kolaydır, süreyi uzatmak sorunu büyütür."
+    ],
+    [
+     "Test kümesi, kopya sayısını artırarak ve yedekleyerek",
+     "Kopya arttıkça silinecek yer de artar."
+    ]
+   ],
+   "answer": "İnce ayarlı model, müşteri verisini eğitime hiç katmayarak",
+   "explain": "Ağırlıklara karışmış bir cümleyi geri çıkarmanın güvenilir ve ucuz yolu yoktur, çoğu kez yeniden eğitilir. Eğitim verisini en baştan anonim tut."
+  },
+  {
+   "q": "İki ekip iki araç istiyor: A, toplantı notu özetler. B, hangi öğrencinin burs alacağını sıralar. Yönetişim kurulu ikisine aynı 40 sayfalık formu veriyor. Ne önerirsin?",
+   "wrong": [
+    [
+     "Aynı form adildir, ikisi de doldursun",
+     "A'nın ekibi formdan kaçar ve aracı gizlice kullanır."
+    ],
+    [
+     "Formu kaldır, ekiplere güven",
+     "B bir insanın hayatını etkiler, denetimsiz kalamaz."
+    ],
+    [
+     "İkisini de yasakla, riski sıfırla",
+     "Kullanım durmaz, görünmez olur. Öğrenecek kimse de kalmaz."
+    ]
+   ],
+   "answer": "Riske göre ayır: A'ya kısa kayıt, B'ye tam inceleme",
+   "explain": "Denetimin ağırlığı, yanlışın kimi ne kadar etkilediğine göre belirlenir. Hafif iş için yol kolaysa ekipler kayıtlı yoldan gelir."
+  },
+  {
+   "q": "Asistan \"iadeniz onaylandı\" dedi, oysa onay yoktu. Müşteri ekran görüntüsüyle geldi. Kayıtta yalnızca son yanıt var. Gelecek olayda neyin kayıtlı olmasını istersin?",
+   "wrong": [
+    [
+     "Yanıtın daha uzun süre saklanan bir kopyası",
+     "Ne dediğini zaten biliyorsun, nedenini bilmiyorsun."
+    ],
+    [
+     "Müşterinin konum ve cihaz bilgileri de içinde olmak üzere her şey",
+     "Nedeni göstermez, gereksiz kişisel veri toplar."
+    ],
+    [
+     "Modelin kendi davranışını açıkladığı bir paragraf",
+     "Model olanı değil, akla yatkın olanı yazar. Kanıt sayılmaz."
+    ]
+   ],
+   "answer": "İstem sürümü, getirilen kaynak, araç çağrıları ve model sürümü",
+   "explain": "İz, olayı yeniden oynatabilmelidir. Bu dördüyle aynı isteği kurar, hangi adımın uydurduğunu görürsün. Müşteriye verilen sözü ne yapacağın ayrı ve acil bir karardır."
+  },
+  {
+   "q": "Öneri sistemi genç kullanıcılara giderek daha aşırı diyet içeriği gösteriyor. İzlenme süresi %11 arttı. Hangi değişiklik soruna dokunur?",
+   "wrong": [
+    [
+     "Her videoya uyarı yazısı koymak",
+     "Öneri döngüsü aynı kalır, uyarı birkaç günde görünmez olur."
+    ],
+    [
+     "Yaş alanını modelden çıkarmak",
+     "Model yaşı izleme geçmişinden yine çıkarır ve yaşa göre koruma da yapamazsın."
+    ],
+    [
+     "Modeli daha yeni veriyle eğitmek, eski alışkanlığı unutur",
+     "Yeni veri de aynı döngünün ürünü."
+    ]
+   ],
+   "answer": "Hedefe zarar ölçüsü eklemek ve bu türde art arda öneriyi sınırlamak",
+   "explain": "Model kendisine söyleneni büyütür: izlenme süresi. Hedef yanlışsa iyi model zararı hızlandırır."
+  }
+ ],
+ "sources": [
+  {
+   "title": "NIST yapay zekâ risk çerçevesi",
+   "url": "https://www.nist.gov/itl/ai-risk-management-framework"
+  },
+  {
+   "title": "Model kartları makalesi",
+   "url": "https://arxiv.org/abs/1810.03993"
+  },
+  {
+   "title": "Fairlearn rehberi",
+   "url": "https://fairlearn.org/"
+  },
+  {
+   "title": "AB yapay zekâ düzenlemesi",
+   "url": "https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai"
+  }
+ ]
+}

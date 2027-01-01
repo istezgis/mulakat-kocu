@@ -1,0 +1,693 @@
+{
+ "title": "Hangi model, hangi özellik",
+ "goal": "Tablo verisinde doğru modeli seçer, özelliği kurar ve sonucunu yöneticiye açıklarsın.",
+ "lessons": [
+  {
+   "id": "mo-pick",
+   "title": "Model ailesi",
+   "slides": [
+    {
+     "title": "Üç aile",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "l",
+        "t": "Doğrusal",
+        "items": [
+         "hızlı, açıklanır",
+         "az veride sağlam",
+         "etkileşimi kendi göremez"
+        ]
+       },
+       {
+        "id": "t",
+        "t": "Güçlendirilmiş ağaç",
+        "items": [
+         "tabloda en güçlü başlangıç",
+         "ölçek istemez",
+         "veri dışına taşamaz"
+        ]
+       },
+       {
+        "id": "n",
+        "t": "Sinir ağı",
+        "items": [
+         "metin, görüntü, ses",
+         "çok veri",
+         "ayarı zahmetli"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Kredi puanı gibi her kararın açıklanacağı yerde doğrusal model hâlâ güçlüdür.",
+       "on": "l"
+      },
+      {
+       "t": "Satır ve sütundan oluşan veride önce LightGBM, XGBoost ya da CatBoost dene.",
+       "on": "t"
+      },
+      {
+       "t": "Ham metin ve görüntüde sinir ağı öndedir.",
+       "on": "n"
+      }
+     ]
+    },
+    {
+     "title": "Ağaçlar nasıl güçlenir",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "a",
+         "t": "1. ağaç",
+         "s": "kaba tahmin"
+        },
+        {
+         "id": "e",
+         "t": "Kalan hata"
+        },
+        {
+         "id": "b",
+         "t": "2. ağaç",
+         "s": "hatayı öğrenir"
+        },
+        {
+         "id": "e2",
+         "t": "Kalan hata"
+        },
+        {
+         "id": "c",
+         "t": "300. ağaç",
+         "s": "ince düzeltme"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "İlk ağaç kaba bir tahmin yapar.",
+       "on": "a"
+      },
+      {
+       "t": "İkincisi hedefi değil, birincinin hatasını öğrenir.",
+       "on": "b"
+      },
+      {
+       "t": "Yüzlerce küçük düzeltme toplanır. Fazla ağaç ezberlemeye başlar, erken durdurma bunun için.",
+       "on": "c"
+      },
+      {
+       "t": "Rastgele orman ise ağaçları bağımsız kurup oylatır. Ayarı daha kolay, tavanı genelde biraz daha düşüktür."
+      }
+     ]
+    },
+    {
+     "title": "Ağacın kör noktası",
+     "visual": {
+      "kind": "curve",
+      "x": "Yıllar",
+      "y": "Satış",
+      "lines": [
+       {
+        "id": "a",
+        "t": "Gerçek",
+        "points": [
+         [
+          0.0,
+          10.0
+         ],
+         [
+          40.0,
+          40.0
+         ],
+         [
+          60.0,
+          55.0
+         ],
+         [
+          80.0,
+          72.0
+         ],
+         [
+          100.0,
+          90.0
+         ]
+        ]
+       },
+       {
+        "id": "b",
+        "t": "Ağaç tahmini",
+        "points": [
+         [
+          0.0,
+          10.0
+         ],
+         [
+          40.0,
+          40.0
+         ],
+         [
+          60.0,
+          55.0
+         ],
+         [
+          80.0,
+          57.0
+         ],
+         [
+          100.0,
+          57.0
+         ]
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Satış her yıl büyüyor.",
+       "on": "a"
+      },
+      {
+       "t": "Ağaç, eğitimde gördüğü en yüksek değerin üstünü söyleyemez. Düz bir çizgiye takılır.",
+       "on": "b"
+      },
+      {
+       "t": "Çözüm, seviyeyi değil değişimi tahmin etmek ya da eğilimi doğrusal modele bırakmaktır."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "40.000 satır, 60 sütunluk müşteri verisi. Ekip \"derin öğrenme yapalım\" diyor. Süre üç hafta, kararlar müşteriye açıklanacak. Neyle başlarsın?",
+    "wrong": [
+     [
+      "Çok katmanlı sinir ağı, sonra gerekirse basite inerim",
+      "Bu boyutta ağaçları geçmesi zor, üç hafta ayara gider."
+     ],
+     [
+      "Bir dil modeline satırları metin olarak verip sorarım",
+      "Pahalı, yavaş ve açıklaması güvenilir değil."
+     ],
+     [
+      "On modeli otomatik deneyen bir araç, kazananı alırım",
+      "Taban verir ama kazananı açıklayamazsın, sızıntıyı da fark etmezsin."
+     ]
+    ],
+    "answer": "Doğrusal taban ve LightGBM, açıklaması SHAP ile",
+    "explain": "Küçük tablo, kısa süre, açıklama şartı. Doğrusal model zaten yakınsa onu seç: bir puan için açıklanabilirlikten vazgeçme."
+   }
+  },
+  {
+   "id": "mo-feat",
+   "title": "Özellik ve açıklama",
+   "slides": [
+    {
+     "title": "İyi özellik iş bilgisidir",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Ham",
+       "Özellik",
+       "Neden"
+      ],
+      "rows": [
+       {
+        "id": "a",
+        "cells": [
+         "Son giriş tarihi",
+         "Kaç gündür girmedi",
+         "Model tarihi değil süreyi anlar"
+        ]
+       },
+       {
+        "id": "b",
+        "cells": [
+         "Aylık tutarlar",
+         "Son ay / önceki 3 ay",
+         "Düşüş, seviyeden çok şey söyler"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "Şehir (81)",
+         "Hedef kodlama",
+         "Az sütun, dikkatle"
+        ]
+       },
+       {
+        "id": "d",
+        "cells": [
+         "Saat 23 ve 00",
+         "Sinüs, kosinüs",
+         "Gece yarısı komşudur"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Ham tarihi verme. İşin diliyle sorulan soruyu ver.",
+       "on": "a"
+      },
+      {
+       "t": "Oran ve değişim, ayrılma modellerinde çoğu kez en güçlü işarettir.",
+       "on": "b"
+      },
+      {
+       "t": "Şehrin ortalama sonucunu yazarken o satırın kendi sonucunu katma. Katarsan sızıntı olur.",
+       "on": "c"
+      }
+     ]
+    },
+    {
+     "title": "SHAP ile açıklamak",
+     "visual": {
+      "kind": "bars",
+      "unit": "bu müşterinin ayrılma olasılığını ne kadar itti, puan",
+      "bars": [
+       {
+        "id": "a",
+        "t": "42 gündür girmedi",
+        "v": 21.0
+       },
+       {
+        "id": "b",
+        "t": "Kullanım yarıya indi",
+        "v": 14.0
+       },
+       {
+        "id": "c",
+        "t": "2 açık şikâyet",
+        "v": 9.0
+       },
+       {
+        "id": "d",
+        "t": "5 yıllık müşteri",
+        "v": -12.0
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Tahmini en çok yukarı iten, 42 gündür giriş yapmaması.",
+       "on": "a"
+      },
+      {
+       "t": "Beş yıllık olması ise aşağı çekiyor.",
+       "on": "d"
+      },
+      {
+       "t": "SHAP modelin neye baktığını söyler, dünyada neyin neden olduğunu söylemez. \"Giriş yaptırırsak kalır\" sonucu buradan çıkmaz."
+      }
+     ]
+    },
+    {
+     "title": "Dengesiz veri",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "w",
+        "t": "Ağırlık",
+        "items": [
+         "az görülen sınıfa daha çok ceza",
+         "ilk dene"
+        ]
+       },
+       {
+        "id": "t",
+        "t": "Eşik",
+        "items": [
+         "0,5 yerine işin maliyetine göre",
+         "çoğu kez yeter"
+        ]
+       },
+       {
+        "id": "s",
+        "t": "Örnekleme",
+        "items": [
+         "çoğunluğu azalt",
+         "olasılıklar kayar, düzelt"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Binde iki dolandırıcılıkta model hiçbir zaman 0,5'i geçmeyebilir. Eşiği indir.",
+       "on": "t"
+      },
+      {
+       "t": "Az görülen sınıfın hatasını pahalı yap.",
+       "on": "w"
+      },
+      {
+       "t": "Örneklemeyi yalnızca eğitimde yap. Test kümesi gerçek dünya gibi kalsın.",
+       "on": "s"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "SHAP'e göre ayrılmada en etkili özellik \"destek aramamış olmak\". Müdür, bütün müşterileri aramaya zorlayan bir kampanya istiyor. Ne dersin?",
+    "wrong": [
+     [
+      "Model en etkili özelliği söylüyor, kampanyaya başlayalım",
+      "Aramamak, ürünü zaten bırakmış olmanın belirtisi olabilir."
+     ],
+     [
+      "Özelliği modelden çıkaralım, yanlış yönlendiriyor",
+      "Tahmin için değerli. Yanlış olan, neden diye okumak."
+     ],
+     [
+      "SHAP güvenilmez, bu grafiği bir daha göstermeyelim",
+      "Grafik sorulan soruya doğru yanıt vermiş. Başka soru sorulmuş."
+     ]
+    ],
+    "answer": "Bu bir neden değil işaret, küçük bir deneyle sınayalım",
+    "explain": "Ateş ölçer hastalığı gösterir, ateş ölçeri buza koymak iyileştirmez. Rastgele 500 müşteriyi ara, 500'ünü arama ve ayrılmayı karşılaştır."
+   }
+  },
+  {
+   "id": "mo-unsup",
+   "title": "Etiket yokken: kümeleme ve öneri",
+   "slides": [
+    {
+     "title": "Kümeleme ne verir",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "raw",
+         "t": "Müşteriler",
+         "s": "40 sütun"
+        },
+        {
+         "id": "scale",
+         "t": "Ölçekle",
+         "s": "TL, gün, adet"
+        },
+        {
+         "id": "few",
+         "t": "Az boyut",
+         "s": "PCA"
+        },
+        {
+         "id": "group",
+         "t": "Kümele",
+         "s": "k-ortalama"
+        },
+        {
+         "id": "name",
+         "t": "Adlandır",
+         "s": "işle birlikte"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Ölçeklemezsen en büyük sayılı sütun kararı tek başına verir. TL, günü ezer.",
+       "on": "scale"
+      },
+      {
+       "t": "Birbirinin aynı sütunları birleştir. Uzaklık çok boyutta anlamını yitirir.",
+       "on": "few"
+      },
+      {
+       "t": "k-ortalama yuvarlak ve benzer boyda gruplar arar. Aykırı noktayı ayırmak istiyorsan yoğunluğa bakan yöntemi dene.",
+       "on": "group"
+      },
+      {
+       "t": "Kümeye kimse ad veremiyor ve ona göre farklı davranamıyorsa bulgu değildir.",
+       "on": "name"
+      }
+     ]
+    },
+    {
+     "title": "Öneri iki adımda çalışır",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "all",
+         "t": "Bütün ürünler",
+         "s": "2 milyon"
+        },
+        {
+         "id": "cand",
+         "t": "Aday bulma",
+         "s": "500, hızlı"
+        },
+        {
+         "id": "rank",
+         "t": "Sıralama",
+         "s": "20, dikkatli"
+        },
+        {
+         "id": "rule",
+         "t": "İş kuralı",
+         "s": "stok, çeşitlilik"
+        },
+        {
+         "id": "show",
+         "t": "Ekran"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Gömme ile yakın ürünleri milisaniyede bul. Burada kaçan ürün bir daha gelmez.",
+       "on": "cand"
+      },
+      {
+       "t": "Ağır model yalnızca 500 adayı puanlar.",
+       "on": "rank"
+      },
+      {
+       "t": "Aynı telefonun on rengini gösterme. Çeşitliliği kural sağlar.",
+       "on": "rule"
+      }
+     ]
+    },
+    {
+     "title": "Yeni gelen ve döngü",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Sorun",
+       "Belirti",
+       "İlk çözüm"
+      ],
+      "rows": [
+       {
+        "id": "c",
+        "cells": [
+         "Yeni kullanıcı",
+         "Geçmişi yok",
+         "Popüler ve bağlama uygun"
+        ]
+       },
+       {
+        "id": "i",
+        "cells": [
+         "Yeni ürün",
+         "Hiç gösterilmiyor",
+         "İçerikten benzerlik, küçük keşif payı"
+        ]
+       },
+       {
+        "id": "l",
+        "cells": [
+         "Döngü",
+         "Gösterilen tıklanır, tıklanan gösterilir",
+         "Bir pay rastgele, konumu hesaba kat"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Geçmiş yoksa kategoriye, güne, cihaza bak.",
+       "on": "c"
+      },
+      {
+       "t": "Trafiğin küçük bir payını yeni ürünlere ayırmazsan öğrenemezsin.",
+       "on": "i"
+      },
+      {
+       "t": "Birinci sıradaki ürün iyi olduğu için değil, birinci olduğu için tıklanıyor olabilir.",
+       "on": "l"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Pazarlama 7 müşteri kümesi istedi ve aldın. Yeni ayın verisiyle yeniden çalıştırınca müşterilerin %45'i küme değiştirdi. Ne sonuç çıkarırsın?",
+    "wrong": [
+     [
+      "Müşteriler değişiyor, kümeler canlı ve güncel demektir",
+      "Bir ayda yarısının kimliği değişmez. Oynayan sınırlar."
+     ],
+     [
+      "k yanlış seçilmiş, 12 küme deneyelim",
+      "Daha çok küme, daha çok sınır ve daha çok oynama demek."
+     ],
+     [
+      "İlk ayın kümelerini sabitleyip yıl boyu kullanalım",
+      "Oynaklığı gizler. Rastgele çizilmiş sınırlar kalıcı olur."
+     ]
+    ],
+    "answer": "Kümeler kararlı değil, kampanya bunlara bağlanmamalı",
+    "explain": "Kararlılık, kümelemenin test kümesidir. Alt örneklerle yinele ve aynı gruplar çıkıyor mu bak. Çıkmıyorsa iki üç basit iş kuralı daha dürüst bir bölümlemedir."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Açık bir ayrılma verisinde LightGBM kur, 5 iş özelliği üret, üç müşterinin tahminini açıkla.",
+  "done": [
+   "Hedef kodlama yalnızca eğitim katından hesaplanıyor",
+   "Her özelliğin katkısını çıkararak ölçtün",
+   "Açıklamayı teknik olmayan biri anladı"
+  ],
+  "fault": "Hedef kodlamayı bütün veriden hesapla. Doğrulama ne kadar şişiyor, canlıda ne olurdu?"
+ },
+ "exam": [
+  {
+   "q": "Ev fiyatı modelin (güçlendirilmiş ağaç) geçen yılın verisiyle eğitildi. Fiyatlar bu yıl %60 arttı ve model hep düşük söylüyor. Bu hafta ne yaparsın?",
+   "wrong": [
+    [
+     "Ağaç sayısını iki katına çıkarırım",
+     "Ağaç gördüğü en yüksek fiyatın üstüne yine çıkamaz."
+    ],
+    [
+     "Her tahmini 1,6 ile çarparım",
+     "İlk gün iş görür, her bölge aynı artmadı ve gelecek ay yine şaşar."
+    ],
+    [
+     "Yeni yılın verisi birikene kadar modeli kapatırım ve elle fiyat veririm",
+     "Aylarca değer üretmezsin. Elde kullanılabilir bilgi var."
+    ]
+   ],
+   "answer": "Fiyatı bölge endeksine oranlar, oranı tahmin ederim",
+   "explain": "Seviye değişir, oran daha kararlıdır. Hedefi dönüştürmek, modeli değiştirmekten güçlü bir araçtır."
+  },
+  {
+   "q": "Dolandırıcılık binde 2. Ekip azınlığı çoğaltıp veriyi 50/50 yaptı. Model canlıda her 10 işlemden birine \"sahte\" diyor. Neden?",
+   "wrong": [
+    [
+     "Model yeterince karmaşık değil",
+     "Sorun gücü değil, gördüğü oran."
+    ],
+    [
+     "Canlıda gerçekten bu kadar çok sahtecilik var",
+     "Oran binde 2 biliniyor."
+    ],
+    [
+     "Çoğaltılan örnekler yetmemiş, daha çok üretmeli",
+     "Oranı daha da bozar."
+    ]
+   ],
+   "answer": "Model, sahteciliğin yarı yarıya olduğunu sanıyor",
+   "explain": "Örnekleme olasılığı kaydırır. Ya olasılığı gerçek orana göre düzelt, ya veriyi bozmadan ağırlık ve eşikle çalış."
+  },
+  {
+   "q": "300 özellikli model, 12 özelliklisinden 0,4 puan iyi. 300'ün 90'ı başka ekiplerin tablolarından geliyor ve ayda bir biri bozuluyor. Seçimin?",
+   "wrong": [
+    [
+     "300 özellik, puan puandır",
+     "Her bozulan tablo sessiz bir hata. 0,4 puan bir arızada gider."
+    ],
+    [
+     "300 özellik, yanına 90 ayrı izleme kurarım",
+     "Yapılabilir ama bedeli kazancı aşar."
+    ],
+    [
+     "150 özellikte ortalama bir nokta",
+     "Ölçmeden seçilmiş sayı. Yine onlarca dış bağımlılık kalır."
+    ]
+   ],
+   "answer": "12 özellikli model, bakımı ve arızası az",
+   "explain": "Her özellik bir bağımlılıktır. Katkısını ölç, değmeyeni çıkar. 12 ile 300 arasında katkı eğrisini çizersen belki 18'de durursun."
+  },
+  {
+   "q": "Banka müşterisi \"neden reddedildim\" diye sordu. Model güçlendirilmiş ağaç, SHAP var. En doğru yanıt yolu?",
+   "wrong": [
+    [
+     "SHAP grafiğini olduğu gibi e-postayla göndermek, açıklama orada",
+     "Müşteri okuyamaz. Yanıt vermiş sayılmazsın."
+    ],
+    [
+     "\"Kararı yapay zekâ verdi, açıklanamaz\" demek",
+     "Birçok ülkede yasal olarak yeterli değil, güveni de bitirir."
+    ],
+    [
+     "Model ticari sır olduğu için yanıt vermemek",
+     "Formülü değil, kararın nedenlerini istiyor."
+    ]
+   ],
+   "answer": "Etkili nedenleri sade dille yazıp itiraz yolu vermek",
+   "explain": "\"Son altı ayda üç gecikmiş ödeme ve gelirinize göre yüksek borç\" cümlesi anlaşılır. Müşterinin değiştirebileceği nedeni öne koy, insan incelemesi seçeneği sun."
+  },
+  {
+   "q": "Özellik testte harika: \"müşterinin şehirdeki ortalama ayrılma oranı\". Canlıda etkisi yok. Oran bütün veriden hesaplanmış. Ne oldu?",
+   "wrong": [
+    [
+     "Canlıdaki şehir adları yanlış yazılmış",
+     "Bakılır, ama bütün veriden hesaplamak tek başına yeterli neden."
+    ],
+    [
+     "Özellik ağaç modeline uygun değil",
+     "Testte çok iyi kullanmış, demek uygun."
+    ],
+    [
+     "Şehir sayısı fazla geldiği için canlıda yavaş kalmış",
+     "Hız, etkiyi sıfırlamaz."
+    ]
+   ],
+   "answer": "Satırın kendi sonucu özelliğin içine sızdı",
+   "explain": "Üç müşterili bir ilçede ortalama, neredeyse yanıtın kendisidir. Kat dışı hesapla ve az kayıtlı şehirleri genel ortalamaya yaklaştır."
+  },
+  {
+   "q": "Öneri modelin tıklamayı %12 artırdı. Üç ayda satıcıların %60'ının görünürlüğü sıfıra yaklaştı ve yeni satıcılar ayrılıyor. Ne yaparsın?",
+   "wrong": [
+    [
+     "Tıklama artıyor, pazar kendini ayıklıyor",
+     "Yeni satıcı hiç gösterilmediği için sınanmadı bile. Seçenek azalınca müşteri de gider."
+    ],
+    [
+     "Bütün satıcıları sırayla eşit gösteririm",
+     "İlgisiz ürün gösterirsin, kazandığın %12'yi fazlasıyla kaybedersin."
+    ],
+    [
+     "Yeni satıcılara ücretsiz reklam veririm, model olduğu gibi kalır",
+     "Reklam bitince aynı döngüye düşerler."
+    ]
+   ],
+   "answer": "Keşif payı ayırır, satıcı görünürlüğünü de ölçüye katarım",
+   "explain": "Modele yalnızca tıklama verirsen yalnızca bugünü büyütür. Trafiğin küçük bir payı öğrenmeye gider ve karşılığında yarının iyi ürününü bulursun."
+  }
+ ],
+ "sources": [
+  {
+   "title": "LightGBM belgeleri",
+   "url": "https://lightgbm.readthedocs.io/en/stable/"
+  },
+  {
+   "title": "SHAP belgeleri",
+   "url": "https://shap.readthedocs.io/en/latest/"
+  },
+  {
+   "title": "Interpretable Machine Learning",
+   "url": "https://christophm.github.io/interpretable-ml-book/"
+  }
+ ]
+}

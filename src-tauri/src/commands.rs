@@ -11,6 +11,7 @@ use std::sync::atomic::Ordering;
 use coach_core::asking::Why;
 use coach_core::cases;
 use coach_core::companies::CompanyView;
+use coach_core::courses::{AskView, ExamResult, LessonView, PathView, Verdict};
 use coach_core::documents;
 use coach_core::error::Error as CoreError;
 use coach_core::level::LevelChoice;
@@ -122,6 +123,58 @@ pub fn settings(state: State<AppState>) -> CommandResult<Settings> {
 #[tauri::command(async)]
 pub fn save_settings(state: State<AppState>, settings: Settings) -> CommandResult<()> {
     safely(|| Ok(state.coach().save_settings(&settings)?))
+}
+
+// ---- Eğitimler ----
+
+#[tauri::command(async)]
+pub fn courses(state: State<AppState>) -> CommandResult<Vec<PathView>> {
+    safely(|| Ok(state.coach().courses()?))
+}
+
+#[tauri::command(async)]
+pub fn lesson(state: State<AppState>, id: String) -> CommandResult<LessonView> {
+    safely(|| Ok(state.coach().lesson(&id, now(), &mut rand::rng())?))
+}
+
+#[tauri::command(async)]
+pub fn answer_course(state: State<AppState>, id: String, picked: String) -> CommandResult<Verdict> {
+    safely(|| Ok(state.coach().answer_course(&id, &picked, now())?))
+}
+
+#[tauri::command(async)]
+pub fn finish_lesson(state: State<AppState>, id: String) -> CommandResult<()> {
+    safely(|| Ok(state.coach().finish_lesson(&id, now())?))
+}
+
+#[tauri::command(async)]
+pub fn course_place(state: State<AppState>, id: String) -> CommandResult<Option<String>> {
+    safely(|| Ok(state.coach().course_place(&id)?))
+}
+
+#[tauri::command(async)]
+pub fn save_course_place(state: State<AppState>, id: String, place: String) -> CommandResult<()> {
+    safely(|| Ok(state.coach().save_course_place(&id, &place)?))
+}
+
+#[tauri::command(async)]
+pub fn mark_lab(state: State<AppState>, module: String, done: bool) -> CommandResult<()> {
+    safely(|| Ok(state.coach().mark_lab(&module, done, now())?))
+}
+
+#[tauri::command(async)]
+pub fn course_exam(state: State<AppState>, id: String) -> CommandResult<Vec<AskView>> {
+    safely(|| Ok(state.coach().course_exam(&id, &mut rand::rng())?))
+}
+
+/// `answers`: soru kimliği ve seçilen şık.
+#[tauri::command(async)]
+pub fn grade_course_exam(
+    state: State<AppState>,
+    id: String,
+    answers: Vec<(String, String)>,
+) -> CommandResult<ExamResult> {
+    safely(|| Ok(state.coach().grade_course_exam(&id, &answers, now())?))
 }
 
 // ---- İşler ve belgeler ----

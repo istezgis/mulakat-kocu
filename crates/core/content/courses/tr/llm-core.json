@@ -1,0 +1,712 @@
+{
+ "title": "Dil modeli nasıl çalışır",
+ "goal": "Modelin neden uydurduğunu, neden yavaşladığını ve neden pahalılandığını mekanizmasından açıklarsın.",
+ "lessons": [
+  {
+   "id": "llm-next-token",
+   "title": "Sıradaki parçayı tahmin etmek",
+   "slides": [
+    {
+     "title": "Metinden tahmine",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "text",
+         "t": "Metin",
+         "s": "\"Fatura neden\""
+        },
+        {
+         "id": "tok",
+         "t": "Token",
+         "s": "sözcük parçaları"
+        },
+        {
+         "id": "net",
+         "t": "Model",
+         "s": "milyarlarca ağırlık"
+        },
+        {
+         "id": "prob",
+         "t": "Olasılıklar",
+         "s": "her token için"
+        },
+        {
+         "id": "pick",
+         "t": "Seçim",
+         "s": "bir token"
+        }
+       ]
+      ],
+      "back": "Seçilen token metne eklenir, baştan"
+     },
+     "say": [
+      {
+       "t": "Model cümle yazmaz. Sıradaki küçük parçayı tahmin eder, ekler ve yeniden başlar.",
+       "on": "text"
+      },
+      {
+       "t": "Bu parçaya token denir. Türkçede ekler yüzünden aynı anlam, İngilizceden daha çok token tutabilir.",
+       "on": "tok"
+      },
+      {
+       "t": "Modelin çıktısı bir cevap değil, sözlükteki bütün tokenlar için bir olasılık listesidir.",
+       "on": "prob"
+      },
+      {
+       "t": "Birini seçeriz ve döngü başa döner. Uzun yanıtın yavaş olması bundandır: her token ayrı bir tur.",
+       "on": "pick"
+      }
+     ]
+    },
+    {
+     "title": "Sıcaklık neyi değiştirir",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Sıcaklık",
+       "Seçim",
+       "Nerede"
+      ],
+      "rows": [
+       {
+        "id": "low",
+        "cells": [
+         "0'a yakın",
+         "Neredeyse hep en olası token",
+         "Sınıflandırma, veri çıkarma"
+        ]
+       },
+       {
+        "id": "mid",
+        "cells": [
+         "Orta",
+         "Olası olanlar arasında çeşit",
+         "Sohbet, özet"
+        ]
+       },
+       {
+        "id": "high",
+        "cells": [
+         "Yüksek",
+         "Uzak ihtimaller de gelir",
+         "Fikir üretme"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Düşük sıcaklık tutarlılık verir. Doğruluk vermez: en olası cevap da yanlış olabilir.",
+       "on": "low"
+      },
+      {
+       "t": "Sıfırda bile birebir aynı yanıt garanti değildir, çünkü sunucuda istekler birlikte hesaplanır. Testini harfi harfine eşitliğe kurma.",
+       "on": "low"
+      },
+      {
+       "t": "Çeşit istediğinde yükselt. Bazı akıl yürüten modeller bu ayarı hiç kabul etmez, belgesine bak.",
+       "on": "high"
+      }
+     ]
+    },
+    {
+     "title": "Neden uydurur",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "know",
+        "t": "Model ne yapar",
+        "items": [
+         "olası görünen metni üretir",
+         "eğitimde gördüğünü sıkıştırır",
+         "boşluğu akıcı doldurur"
+        ]
+       },
+       {
+        "id": "miss",
+        "t": "Ne yapmaz",
+        "items": [
+         "veritabanına bakmaz",
+         "kaynağı kontrol etmez",
+         "\"bilmiyorum\"u kendiliğinden seçmez"
+        ]
+       },
+       {
+        "id": "fix",
+        "t": "Ne işe yarar",
+        "items": [
+         "doğru belgeyi vermek",
+         "\"yoksa yok de\" demek",
+         "kaynağı koda denetletmek"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Model doğruyu değil, olası olanı üretir. Çoğu zaman ikisi aynıdır, sorun aynı olmadığında başlar.",
+       "on": "know"
+      },
+      {
+       "t": "Uydurulan kanun maddesi gerçek olan kadar akıcıdır. Tonundan anlayamazsın.",
+       "on": "miss"
+      },
+      {
+       "t": "Çözüm modeli azarlamak değil, ona kaynağı vermek ve çıktıyı kaynakla karşılaştırmaktır.",
+       "on": "fix"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Bir hukuk ekibi, sıcaklık 0 olduğu için botun dava numarası uydurmayacağını düşünüyor ve kontrolü kaldırmak istiyor. Ne dersin?",
+    "wrong": [
+     [
+      "Haklısınız, rastgelelik olmayınca uydurma da büyük ölçüde biter",
+      "Uydurma rastgelelikten değil, bilginin modelde olmamasından doğar."
+     ],
+     [
+      "Daha büyük model alırsak kontrole gerek kalmaz",
+      "Oran düşer, sıfırlanmaz. Hukukta tek sahte karar yeter."
+     ],
+     [
+      "Sıcaklığı biraz artırırsak model şüphesini belli eder",
+      "Sıcaklık şüphe bildirmez, yalnızca seçimi dağıtır."
+     ]
+    ],
+    "answer": "Sıfır sıcaklık uydurmayı tutarlı yapar, kontrol kalmalı",
+    "explain": "En olası token yanlışsa, sıfır sıcaklık aynı yanlışı her seferinde söyler. Dava numarası koda doğrulatılabilen bir bilgidir, doğrulat."
+   }
+  },
+  {
+   "id": "llm-attention",
+   "title": "Dikkat ve bağlam penceresi",
+   "slides": [
+    {
+     "title": "Her token diğerlerine bakar",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "q",
+         "t": "Sorgu",
+         "s": "\"o\" neyi arıyor?"
+        },
+        {
+         "id": "k",
+         "t": "Anahtarlar",
+         "s": "önceki tokenlar"
+        },
+        {
+         "id": "w",
+         "t": "Ağırlık",
+         "s": "kime ne kadar?"
+        },
+        {
+         "id": "v",
+         "t": "Karışım",
+         "s": "yeni anlam"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "\"Ayşe faturayı ödedi, sonra onu iptal etti\" cümlesinde \"onu\" neyi gösteriyor? Model bunu dikkatle çözer.",
+       "on": "q"
+      },
+      {
+       "t": "Her token bir soru sorar, öncekilerin anahtarlarına bakar.",
+       "on": "k"
+      },
+      {
+       "t": "\"Fatura\" yüksek, \"Ayşe\" düşük ağırlık alır.",
+       "on": "w"
+      },
+      {
+       "t": "Token'ın anlamı bu ağırlıklarla karışır. Katman katman tekrarlanınca cümle anlaşılmış olur.",
+       "on": "v"
+      }
+     ]
+    },
+    {
+     "title": "Uzun bağlamın bedeli",
+     "visual": {
+      "kind": "bars",
+      "unit": "göreli ilk yanıt süresi",
+      "bars": [
+       {
+        "id": "a",
+        "t": "2 bin token",
+        "v": 1.0
+       },
+       {
+        "id": "b",
+        "t": "20 bin token",
+        "v": 4.0
+       },
+       {
+        "id": "c",
+        "t": "100 bin token",
+        "v": 15.0
+       },
+       {
+        "id": "d",
+        "t": "100 bin, önbellekli",
+        "v": 3.0
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Bu oranlar fikir vermek içindir, gerçek değeri kendi modelinde ölç."
+      },
+      {
+       "t": "Model yanıta başlamadan önce bütün girdiyi okur. Girdi büyüdükçe ilk token gecikir, para da artar.",
+       "on": "c"
+      },
+      {
+       "t": "Girdinin başı değişmiyorsa sağlayıcı hesabı saklar. İstem önbelleği budur, hem hızlandırır hem ucuzlatır.",
+       "on": "d"
+      },
+      {
+       "t": "Kural basit: değişmeyeni başa, değişeni sona koy. En başa bugünün saatini yazarsan önbellek her istekte bozulur."
+      }
+     ]
+    },
+    {
+     "title": "Sığması, görülmesi demek değil",
+     "visual": {
+      "kind": "curve",
+      "x": "Bilginin bağlamdaki yeri",
+      "y": "Bulma başarısı",
+      "lines": [
+       {
+        "id": "u",
+        "t": "Uzun bağlam",
+        "points": [
+         [
+          0.0,
+          92.0
+         ],
+         [
+          15.0,
+          80.0
+         ],
+         [
+          35.0,
+          62.0
+         ],
+         [
+          50.0,
+          55.0
+         ],
+         [
+          65.0,
+          60.0
+         ],
+         [
+          85.0,
+          78.0
+         ],
+         [
+          100.0,
+          93.0
+         ]
+        ]
+       },
+       {
+        "id": "s",
+        "t": "Kısa ve ayıklanmış",
+        "points": [
+         [
+          0.0,
+          94.0
+         ],
+         [
+          50.0,
+          92.0
+         ],
+         [
+          100.0,
+          95.0
+         ]
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Birçok modelde başta ve sondaki bilgi daha iyi bulunur, ortadaki kaçabilir.",
+       "on": "u"
+      },
+      {
+       "t": "Az ama ilgili metin, çok ve dağınık metni sık sık yener.",
+       "on": "s"
+      },
+      {
+       "t": "Yeni modellerde bu çukur sığlaştı ama yok sayma. Kendi belgelerinle ölç, sonra bağlamı büyüt."
+      }
+     ]
+    },
+    {
+     "title": "Yazarken ne saklanır",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "in",
+         "t": "Girdi",
+         "s": "10 bin token"
+        },
+        {
+         "id": "kv",
+         "t": "KV önbelleği",
+         "s": "GPU belleği"
+        },
+        {
+         "id": "out",
+         "t": "Çıktı",
+         "s": "token token"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Her token için hesaplanan anahtar ve değerler bellekte tutulur. Buna KV önbelleği denir.",
+       "on": "kv"
+      },
+      {
+       "t": "Uzun konuşmalar GPU belleğini bununla doldurur. Kendi sunucunda eşzamanlı kullanıcı sayısını çoğu kez bu sınırlar.",
+       "on": "kv"
+      },
+      {
+       "t": "Çıktı tokenı genelde girdiden pahalıdır, çünkü her biri modelden ayrı bir geçiş ister.",
+       "on": "out"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "İstemin 12.000 token'ı sabit kurallar, 300 token'ı kullanıcı sorusu. En üstte \"Şu an: 14:03:22\" yazıyor ve önbellek isabeti %0. Saat bilgisi gerekli. Ne yaparsın?",
+    "wrong": [
+     [
+      "Kuralları kısaltıp 6.000 token'a indirir, saate dokunmam",
+      "Ucuzlar ama önbellek yine hiç çalışmaz. Kazancın büyüğü masada kalır."
+     ],
+     [
+      "Saati dakikaya yuvarlarım",
+      "Her dakika önbellek yine bozulur. Az trafikte isabet sıfıra yakın kalır."
+     ],
+     [
+      "Önbellek süresini bir saate çıkarırım",
+      "Başlangıç her istekte farklı olduğu sürece saklananın eşi hiç gelmez."
+     ]
+    ],
+    "answer": "Saati, kullanıcı sorusunun yanına, en sona taşırım",
+    "explain": "Önbellek baştan itibaren birebir aynı kısmı tanır. İlk satır değişince arkasındaki 12.000 token da yeni sayılır. Değişeni sona almak davranışı değiştirmeden maliyeti düşürür."
+   }
+  },
+  {
+   "id": "llm-choose",
+   "title": "Model seçmek",
+   "slides": [
+    {
+     "title": "Dört eksen",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Eksen",
+       "Soru",
+       "Nasıl ölçersin"
+      ],
+      "rows": [
+       {
+        "id": "q",
+        "cells": [
+         "Nitelik",
+         "İşi doğru yapıyor mu?",
+         "Kendi 50 örneğin"
+        ]
+       },
+       {
+        "id": "l",
+        "cells": [
+         "Gecikme",
+         "Kullanıcı bekler mi?",
+         "İlk token, p95"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "Maliyet",
+         "İş başına kaç kuruş?",
+         "Başarılı iş başına"
+        ]
+       },
+       {
+        "id": "r",
+        "cells": [
+         "Kural",
+         "Veri nereye gidiyor?",
+         "Bölge, saklama, sözleşme"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Genel sıralamalar başlangıç noktasıdır. Karar, senin elli örneğinde verilir.",
+       "on": "q"
+      },
+      {
+       "t": "Ortalama yanıltır. Yüz kullanıcıdan en yavaş beşinin beklediği süreye, yani p95'e bak.",
+       "on": "l"
+      },
+      {
+       "t": "Token fiyatına değil, başarılı iş başına maliyete bak. Ucuz model üç kez denerse pahalıdır.",
+       "on": "c"
+      },
+      {
+       "t": "Veri yurt dışına çıkamıyorsa liste bir anda kısalır. Bu soruyu en başta sor.",
+       "on": "r"
+      }
+     ]
+    },
+    {
+     "title": "Küçükten başla",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "s",
+         "t": "Küçük model",
+         "s": "işlerin çoğu"
+        },
+        {
+         "id": "g",
+         "t": "Kapı",
+         "s": "emin mi, geçerli mi?"
+        },
+        {
+         "id": "b",
+         "t": "Büyük model",
+         "s": "zor kalanlar"
+        },
+        {
+         "id": "h",
+         "t": "İnsan",
+         "s": "riskli olanlar"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Kolay işlerin çoğunu küçük model çözer. Herkese en büyüğünü vermek, her kargoyu kamyonla taşımaktır.",
+       "on": "s"
+      },
+      {
+       "t": "Kapı, kodla ölçülen bir şey olmalı: şema geçerli mi, kaynak var mı, tutar sınırın altında mı?",
+       "on": "g"
+      },
+      {
+       "t": "Yalnızca kapıdan geçemeyenler büyük modele gider.",
+       "on": "b"
+      },
+      {
+       "t": "Geri alınamayan kararlar insana gider. Model ne kadar iyi olursa olsun.",
+       "on": "h"
+      }
+     ]
+    },
+    {
+     "title": "Düşünen modeller",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "on",
+        "t": "Düşünme açık",
+        "items": [
+         "çok adımlı hesap",
+         "kod hatası bulma",
+         "çelişen kurallar"
+        ]
+       },
+       {
+        "id": "off",
+        "t": "Düşünme kapalı",
+        "items": [
+         "sınıflandırma",
+         "alan çıkarma",
+         "kısa yeniden yazım"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Bazı modeller cevaptan önce uzun uzun düşünür. Zor işte nitelik belirgin artar.",
+       "on": "on"
+      },
+      {
+       "t": "Basit işte aynı düşünme yalnızca gecikme ve faturadır. Düşünme tokenları da ücretlidir.",
+       "on": "off"
+      },
+      {
+       "t": "Aynı uygulamada ikisi birlikte yaşar. Kararı ekran değil, iş belirler."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Günde 200.000 yorum \"olumlu/olumsuz/nötr\" diye ayrılıyor. En büyük modelle doğruluk %95, küçük modelle %93. Büyük model 20 kat pahalı, yanlış etiketin zararı küçük. Seçimin?",
+    "wrong": [
+     [
+      "Büyük model, çünkü doğruluk her zaman önce gelir",
+      "2 puan için 20 kat ödersin. Yanlışın zararı küçük olduğu söylenmiş."
+     ],
+     [
+      "Küçük model, hiçbir ek adım olmadan",
+      "Kabul edilebilir ama ucuza alınabilecek puanı masada bırakır."
+     ],
+     [
+      "İkisini de çalıştırıp oylatırım",
+      "Büyük modelin parasını yine ödersin, iki cevap ayrışınca da karar yine havada."
+     ]
+    ],
+    "answer": "Küçük model, emin olmadığı yorumlar büyüğe",
+    "explain": "Çoğunluğu ucuza, zoru pahalıya göndermek iki ucun arasındaki en iyi noktadır. Eminliği modelin sözünden değil, olasılık değerinden ya da iki farklı istemin uyuşmasından ölç."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Aynı 50 destek talebini iki modele sınıflandırt. Doğruluk, p95 gecikme ve doğru sonuç başına maliyeti tek tabloda karşılaştır.",
+  "done": [
+   "50 örneğin doğru etiketini sen yazdın",
+   "Tabloda başarılı iş başına maliyet var",
+   "Hangi modeli neden seçtiğini iki cümleyle yazdın"
+  ],
+  "fault": "Sistem isteminin başına geçerli saati ekle. Önbellek isabetini ve ilk token süresini öncesiyle karşılaştır."
+ },
+ "exam": [
+  {
+   "q": "Sohbet uzadıkça yanıtlar hem yavaşlıyor hem pahalılanıyor. Kullanıcılar eski ayrıntılara nadiren dönüyor. Ne yaparsın?",
+   "wrong": [
+    [
+     "Bağlam penceresi daha büyük bir modele geçer, hepsini gönderirim",
+     "Sığdırır ama her turda bütün geçmişi yeniden okutur. Sorun büyür."
+    ],
+    [
+     "Yalnızca son iki mesajı gönderirim",
+     "Ucuzdur ama kullanıcının adını ve kararını unutur."
+    ],
+    [
+     "Her 10 mesajda sohbeti sıfırlarım",
+     "Kullanıcı her seferinde baştan anlatır."
+    ]
+   ],
+   "answer": "Eski kısmı özetler, son mesajları olduğu gibi tutarım",
+   "explain": "Model durum tutmadığı için her tur geçmişin tamamını okur. Özet, kararları korurken yükü sabitler. Nadir ayrıntılar gerekirse aramayla geri getirilir."
+  },
+  {
+   "q": "Türkçe çağrı özetinde maliyet, aynı uzunluktaki İngilizce metnin 1,7 katı çıkıyor. Yönetici \"model Türkçe sevmiyor\" diyor. En olası neden?",
+   "wrong": [
+    [
+     "Model Türkçeyi önce İngilizceye çeviriyor",
+     "Böyle ayrı bir ücretli adım yok. Fatura, token sayısından doğar."
+    ],
+    [
+     "Türkçe yanıtlar için ek ücret alınıyor",
+     "Fiyat dile göre değil, token'a göredir."
+    ],
+    [
+     "Sıcaklık ayarı Türkçede daha yüksek olmalı",
+     "Sıcaklık token sayısını belirlemez."
+    ]
+   ],
+   "answer": "Türkçe metin daha çok token'a bölünüyor",
+   "explain": "Token sözlükleri çoğunlukla İngilizce ağırlıklı metinden kurulur, ekli sözcükler daha çok parçaya ayrılır. Bütçeyi sözcükle değil, modelin kendi token sayacıyla yap."
+  },
+  {
+   "q": "80 sayfalık sözleşme bağlama sığıyor ama bot 40. sayfadaki cezai şartı atlıyor. Aynı soruyu yalnızca o sayfayla sorunca doğru yanıtlıyor. En iyi adım?",
+   "wrong": [
+    [
+     "Sözleşmeyi iki kez üst üste koyarım",
+     "Maliyet ikiye katlanır, dağınıklık artar."
+    ],
+    [
+     "Sıcaklığı sıfırlarım",
+     "Bilgi gözden kaçmış, seçim rastgeleliği değil."
+    ],
+    [
+     "İsteme \"bütün sayfaları çok dikkatli oku\" cümlesini yazarım",
+     "Küçük bir etkisi olabilir ama ölçülür bir çözüm değildir."
+    ]
+   ],
+   "answer": "Önce ilgili maddeleri bulur, yalnızca onları veririm",
+   "explain": "Aynı modelin kısa metinde başarması, sorunun bilgi değil bağlam olduğunu kanıtlar. İyi bir teşhis böyle yapılır: tek değişkeni değiştir, sonucu karşılaştır."
+  },
+  {
+   "q": "Ajan testlerinde \"yanıt birebir şu metin olmalı\" denetimi var. Sıcaklık 0 olduğu hâlde haftada birkaç kez kırılıyor. Ne yaparsın?",
+   "wrong": [
+    [
+     "Sabit bir `seed` verir, denetimi olduğu gibi bırakırım",
+     "Seed tekrarlanabilirliği artırır ama çoğu sağlayıcı garanti vermez."
+    ],
+    [
+     "Kırılan testi üç kez çalıştırır, biri geçerse kabul ederim",
+     "Gerçek bozulmaları da gizlersin."
+    ],
+    [
+     "Testi siler, elle kontrol ederim",
+     "Bozulmayı ilk fark eden kullanıcı olur."
+    ]
+   ],
+   "answer": "Metni değil, içindeki kararı ve alanları denetlerim",
+   "explain": "Dil modeli testinde harf değil anlam sabittir: doğru araç çağrıldı mı, tutar doğru mu, yasak bilgi yok mu? Kararlı olanı denetle."
+  },
+  {
+   "q": "Banka, müşteri verisinin ülke dışına çıkmasını yasaklıyor. Ekip üç aydır yurt dışındaki en iyi modelle prototip yapıyor. Bir sonraki adımın?",
+   "wrong": [
+    [
+     "Prototipi bitirip hukuk onayını çalışan ürünle birlikte istemek",
+     "Yasak baştan belli. Üç ay daha çöpe gidebilir."
+    ],
+    [
+     "Adları silip aynı modele devam etmek",
+     "Maskeleme tek başına yasağı kaldırmayabilir. Kararı hukuk verir, mühendis değil."
+    ],
+    [
+     "Sözleşmeye \"veri saklanmaz\" maddesi eklemek",
+     "Saklamamak, çıkmamak değildir."
+    ]
+   ],
+   "answer": "Ülke içinde çalışabilen modelleri aynı test kümesinde ölçmek",
+   "explain": "Yasal kısıt bir nitelik ekseni değil, elemedir. Elde test kümesi varsa kayıp azdır: adayları aynı sorularla ölçer, farkı rakamla gösterirsin."
+  }
+ ],
+ "sources": [
+  {
+   "title": "Attention Is All You Need",
+   "url": "https://arxiv.org/abs/1706.03762"
+  },
+  {
+   "title": "Lost in the Middle: uzun bağlam deneyi",
+   "url": "https://arxiv.org/abs/2307.03172"
+  },
+  {
+   "title": "Hugging Face LLM kursu",
+   "url": "https://huggingface.co/learn/llm-course/chapter1/1"
+  }
+ ]
+}

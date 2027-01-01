@@ -1,0 +1,508 @@
+{
+ "title": "Canlıda işletmek",
+ "goal": "Yavaşlayan, pahalılanan ya da yanlış yanıt veren bir yapay zekâ hizmetini gece yarısı bile düzenle toparlarsın.",
+ "lessons": [
+  {
+   "id": "op-speed",
+   "title": "Hız ve maliyet",
+   "slides": [
+    {
+     "title": "Süre nereye gidiyor",
+     "visual": {
+      "kind": "bars",
+      "unit": "milisaniye",
+      "bars": [
+       {
+        "id": "a",
+        "t": "Arama",
+        "v": 180.0
+       },
+       {
+        "id": "b",
+        "t": "Yeniden sıralama",
+        "v": 320.0
+       },
+       {
+        "id": "c",
+        "t": "İlk token'a kadar",
+        "v": 900.0
+       },
+       {
+        "id": "d",
+        "t": "Yanıtın geri kalanı",
+        "v": 4200.0
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Ölçmeden hızlandırma. Önce süreyi parçalarına ayır."
+      },
+      {
+       "t": "İlk token süresi, girdinin uzunluğuyla büyür. Kullanıcının hissettiği bekleme budur.",
+       "on": "c"
+      },
+      {
+       "t": "Geri kalanı, yazılan token sayısıyla büyür. En büyük dilim çoğu kez budur.",
+       "on": "d"
+      },
+      {
+       "t": "Öyleyse yanıtı kısaltmak ve akışla göstermek, aramayı hızlandırmaktan çok daha fazla kazandırır."
+      }
+     ]
+    },
+    {
+     "title": "Maliyeti düşürme sırası",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "a",
+        "t": "Gereksizi çıkar",
+        "s": "kısa bağlam, kısa yanıt"
+       },
+       {
+        "id": "b",
+        "t": "İstem önbelleği",
+        "s": "sabit kısım başta"
+       },
+       {
+        "id": "c",
+        "t": "Yönlendirme",
+        "s": "kolay iş küçük modele"
+       },
+       {
+        "id": "d",
+        "t": "Toplu işlem",
+        "s": "acele olmayan gece"
+       },
+       {
+        "id": "e",
+        "t": "Damıtma",
+        "s": "en son"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "En ucuz token, hiç gönderilmeyendir.",
+       "on": "a"
+      },
+      {
+       "t": "Sabit başlangıç önbellekten çok ucuza okunur. Kod değişikliği küçüktür.",
+       "on": "b"
+      },
+      {
+       "t": "Yönlendirme kazandırır ama iki modeli de ölçmen gerekir.",
+       "on": "c"
+      },
+      {
+       "t": "Model eğitmek listenin sonundadır, çünkü bakımı senindir.",
+       "on": "e"
+      }
+     ]
+    },
+    {
+     "title": "Anlamsal önbellek tuzağı",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "ok",
+        "t": "Güvenli",
+        "items": [
+         "herkese aynı yanıt",
+         "\"İade süresi kaç gün?\""
+        ]
+       },
+       {
+        "id": "bad",
+        "t": "Tehlikeli",
+        "items": [
+         "kişiye özel yanıt",
+         "\"Siparişim nerede?\"",
+         "biri ötekinin yanıtını görür"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Benzer soruya hazır yanıt vermek, sık sorulanlarda hem hız hem para kazandırır.",
+       "on": "ok"
+      },
+      {
+       "t": "Ama \"siparişim nerede\" sorusu herkeste aynıdır, yanıtı değildir. Anahtara kullanıcıyı katmazsan veri sızdırırsın.",
+       "on": "bad"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Yanıtlar ortalama 6 saniye. Bunun 4,5 saniyesi, 700 token'lık yanıtın yazılması. Kullanıcı çoğu kez ilk iki cümleyi okuyor. Kalite düşmemeli. İlk değişiklik?",
+    "wrong": [
+     [
+      "Vektör aramasını hızlandırmak için dizini belleğe taşımak",
+      "Arama sürenin küçük dilimi. En iyi durumda 0,2 saniye kazanırsın."
+     ],
+     [
+      "Modeli küçüğüyle değiştirip kaliteyi sonra ölçmek",
+      "Hızlanır ama kalite şartını ölçmeden riske atarsın."
+     ],
+     [
+      "Sunucu sayısını ikiye katlayıp yükü dağıtmak",
+      "Süre kuyrukta değil, yazmada geçiyor."
+     ]
+    ],
+    "answer": "Yanıtı akışla gösterip 200 token'lık özetle başlatmak",
+    "explain": "En büyük dilim yazmadır, kullanıcı da çoğunu okumuyor. Kısa özet ve \"ayrıntı\" düğmesi süreyi de maliyeti de düşürür."
+   }
+  },
+  {
+   "id": "op-incident",
+   "title": "İzleme ve olay yönetimi",
+   "slides": [
+    {
+     "title": "Bir isteğin izi",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "r",
+         "t": "İstek",
+         "s": "kimlik"
+        },
+        {
+         "id": "s",
+         "t": "Arama",
+         "s": "8 parça"
+        },
+        {
+         "id": "m1",
+         "t": "Model",
+         "s": "3.100 token"
+        },
+        {
+         "id": "t",
+         "t": "Araç",
+         "s": "hata 1"
+        },
+        {
+         "id": "m2",
+         "t": "Model",
+         "s": "3.400 token"
+        },
+        {
+         "id": "y",
+         "t": "Yanıt"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Her isteğin tek bir kimliği olur ve bütün adımlara taşınır.",
+       "on": "r"
+      },
+      {
+       "t": "Yanıt tuhafsa bu çizgiye bakıp hangi adımda saptığını görürsün.",
+       "on": "t"
+      },
+      {
+       "t": "Her model adımında model sürümü, istem sürümü, token ve süre yazılı olsun.",
+       "on": "m2"
+      },
+      {
+       "t": "OpenTelemetry bu kayıt için ortak bir dil verir. .NET'te kullandığın izlemenin aynısıdır."
+      }
+     ]
+    },
+    {
+     "title": "Yapay zekâ olayı farklıdır",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Belirti",
+       "İlk bakılan"
+      ],
+      "rows": [
+       {
+        "id": "a",
+        "cells": [
+         "Yavaşladı",
+         "Sağlayıcı durumu, girdi uzunluğu, yeniden deneme"
+        ]
+       },
+       {
+        "id": "b",
+        "cells": [
+         "Pahalandı",
+         "Yanıt uzunluğu, ajan tur sayısı, önbellek isabeti"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "Saçmalıyor",
+         "Son değişiklik: istem, model, dizin, veri"
+        ]
+       },
+       {
+        "id": "d",
+        "cells": [
+         "Hep reddediyor",
+         "Güvenlik kuralı, model sürümü"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "HTTP 200 dönen ama yanlış yanıt veren sistem, klasik izlemede yemyeşil görünür.",
+       "on": "c"
+      },
+      {
+       "t": "Maliyet de bir alarmdır. Saatlik harcama normalin üç katıysa biri bir döngüye girmiştir.",
+       "on": "b"
+      },
+      {
+       "t": "Sağlayıcı yavaşladığında yeniden denemeler yükü katlar, arızayı sen büyütürsün.",
+       "on": "a"
+      }
+     ]
+    },
+    {
+     "title": "Olay sırası",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "d",
+         "t": "Fark et"
+        },
+        {
+         "id": "s",
+         "t": "Zararı durdur",
+         "s": "geri al, kapat"
+        },
+        {
+         "id": "c",
+         "t": "Haber ver"
+        },
+        {
+         "id": "f",
+         "t": "Kök neden"
+        },
+        {
+         "id": "p",
+         "t": "Teste ekle"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Önce durdur. Özellik düğmesi, eski istem sürümü ya da insana yönlendirme.",
+       "on": "s"
+      },
+      {
+       "t": "Ne olduğunu, kimi etkilediğini ve sonraki haberin saatini yaz. Bilmediğini de söyle.",
+       "on": "c"
+      },
+      {
+       "t": "Kök nedeni acele etmeden ara. Kişiyi değil, sistemi sorgula.",
+       "on": "f"
+      },
+      {
+       "t": "Olay bir testle kapanır. Aynı hata ikinci kez olursa asıl sorun süreçtedir.",
+       "on": "p"
+      }
+     ]
+    },
+    {
+     "title": "Yedekli çalışma",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "a",
+         "t": "Ana model"
+        },
+        {
+         "id": "x",
+         "t": "Devre kesici"
+        },
+        {
+         "id": "b",
+         "t": "Yedek model",
+         "s": "kendi istemiyle"
+        },
+        {
+         "id": "h",
+         "t": "Basit yanıt",
+         "s": "insana aktar"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Hatalar artınca devre açılır, istekler bir süre ana modele gitmez.",
+       "on": "x"
+      },
+      {
+       "t": "Yedek modelin istemi ayrıca denenmiş olmalı. Aynı istem başka modelde farklı davranır.",
+       "on": "b"
+      },
+      {
+       "t": "İkisi de yoksa dürüst bir mesaj ve insana aktarma, uydurma yanıttan iyidir.",
+       "on": "h"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Gece 02:10. Model maliyeti saatte 40 dolardan 600 dolara çıktı, kullanıcı sayısı aynı. 23:00'te yeni bir ajan aracı yayınlandı. İlk 5 dakikada ne yaparsın?",
+    "wrong": [
+     [
+      "İzleri okuyup kök nedeni bulur, sonra düzeltme yayınlarım",
+      "Her 10 dakika 100 dolar. Neden kaçmıyor, izler sabah da orada."
+     ],
+     [
+      "Sağlayıcıya yazıp faturanın düzeltilmesini isterim",
+      "Kendi trafiğin büyük olasılıkla. Akan musluk açık kalır."
+     ],
+     [
+      "Bütün yapay zekâ özelliğini sabaha kadar kapatırım",
+      "Harcamayı durdurur ama şüpheli tek parça varken herkesi cezalandırır."
+     ]
+    ],
+    "answer": "Yeni aracı düğmesinden kapatır, sonra izleri okurum",
+    "explain": "Zamanlama güçlü bir ipucu, geri alma ucuz. Önce en dar kapatmayı yap, harcama düşüyor mu bak. Düşmezse genişlet. Sonra araç yanıtının neden döngü doğurduğunu izden çıkar."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Kendi hizmetine iz kaydı, günlük harcama sınırı ve yedek model ekle. Sonra bir olay tatbikatı yap.",
+  "done": [
+   "Bir isteğin bütün adımları tek ekranda görünüyor",
+   "Harcama sınırı aşılınca haber geliyor",
+   "Ana model kapatılınca yedek 10 saniyede devreye giriyor"
+  ],
+  "fault": "Ana modelin adresini boz. Yeniden denemeler kaça çıkıyor, devre kesici kaçıncı saniyede açılıyor?"
+ },
+ "exam": [
+  {
+   "q": "p50 1,2 saniye, p95 14 saniye. Ortalama 2,5 saniye olduğu için pano yeşil. Şikâyetler büyük müşterilerden geliyor. Ne yaparsın?",
+   "wrong": [
+    [
+     "Ortalama hedefin altında, önceliği başka işe veririm ve gelecek ay bakarım",
+     "20 istekten biri 14 saniye. En çok ödeyen müşteri o dilimde olabilir."
+    ],
+    [
+     "Zaman sınırını 5 saniyeye çekerim, p95 düzelir",
+     "Grafik düzelir, müşteri yanıt yerine hata görür."
+    ],
+    [
+     "Bütün istekleri daha hızlı, küçük modele alırım",
+     "Zaten hızlı olan %95'in kalitesini de düşürürsün."
+    ]
+   ],
+   "answer": "Yavaş %5'in izlerini müşteri ve girdi boyuna göre ayırırım",
+   "explain": "Ortalama, kuyruğu gizler. Büyük müşterinin belgeleri uzun, geçmişi kabarıktır. Nedeni görünce düzeltme de hedefli olur: bağlam kısaltma ya da önceden özetleme."
+  },
+  {
+   "q": "Sağlayıcı 40 dakikadır %30 hata veriyor. Sistemin her hatada 5 kez deniyor ve kuyruk 90 bin isteğe ulaştı. Sağlayıcı düzeldiğinde ne olmasından korkarsın?",
+   "wrong": [
+    [
+     "Hiçbir şeyden, kuyruk kendiliğinden boşalır",
+     "90 bin istek aynı anda kalkar. Sağlayıcı ikinci kez düşebilir."
+    ],
+    [
+     "Verilerin bozulmasından, kuyruğu silerim",
+     "Kuyruk veriyi bozmaz. Silmek, müşteri işini kaybetmektir."
+    ],
+    [
+     "Maliyetin artmasından, sağlayıcıyı değiştiririm",
+     "40 dakikalık arıza için ölçülmemiş bir modele geçmek daha risklidir."
+    ]
+   ],
+   "answer": "Biriken isteklerin bir anda gidip sınırı yeniden aşmasından",
+   "explain": "Hızı sınırlayarak boşalt, süresi geçmiş istekleri ele, canlı kullanıcıyı öne al. Devre kesici baştan olsaydı kuyruk bu boya gelmezdi."
+  },
+  {
+   "q": "Bir müşteri \"dün akşam verilen yanıt yanlıştı, neden?\" diye soruyor. Kayıtlarda yalnızca yanıt metni var. Bir daha olmaması için ne saklarsın?",
+   "wrong": [
+    [
+     "Yanıtın yanında kullanıcının beğeni puanı ve yazdığı yorum",
+     "Yanlış olduğunu söyler, nedenini söylemez."
+    ],
+    [
+     "Modelin kendi açıklaması",
+     "Model sonradan ikna edici bir neden uydurabilir. Kanıt değildir."
+    ],
+    [
+     "Sunucunun işlemci ve bellek değerleri",
+     "Yavaşlığı açıklar, yanlış yanıtı açıklamaz."
+    ]
+   ],
+   "answer": "Model ve istem sürümü, gelen parçalar, araç sonuçları",
+   "explain": "Yanıtı yeniden üretebilmek için girdinin tamamını kurabilmen gerekir. Parçanın kimliği ve dizin sürümü yeter, metnin kendisini çoğaltma."
+  },
+  {
+   "q": "Anlamsal önbellek maliyeti %35 düşürdü. Bugün bir kullanıcı başka birinin fatura tutarını gördü. Şimdi ne yaparsın?",
+   "wrong": [
+    [
+     "Benzerlik eşiğini 0,90'dan 0,97'ye çıkarırım",
+     "İki kişinin \"faturam ne kadar\" sorusu zaten birebir aynı. Eşik kurtarmaz."
+    ],
+    [
+     "Önbellek süresini bir saatten bir dakikaya indiririm",
+     "Sızıntı seyrekleşir, sürer."
+    ],
+    [
+     "Kullanıcıya özür yazar, sistemi hafta sonu düzeltirim, önce planlarım",
+     "Her dakika yeni sızıntı olabilir."
+    ]
+   ],
+   "answer": "Önbelleği kapatır, kimlerin etkilendiğini kayıttan çıkarırım",
+   "explain": "Bu bir veri ihlalidir: durdur, etkilenenleri bul, gizlilik sorumlusuna haber ver. Sonra önbelleği yalnızca herkese açık sorularda, kullanıcı ve kiracı anahtarıyla aç."
+  },
+  {
+   "q": "Ekip istemleri panelden elle değiştiriyor. Dün biri bir satır sildi, sabah iadeler yanlış hesaplandı, kimin neyi değiştirdiği bilinmiyor. Hızlı çalışmaktan vazgeçmek istemiyorlar. Ne kurarsın?",
+   "wrong": [
+    [
+     "Panel erişimini yalnızca sana veren bir kural",
+     "Darboğaz olursun. Sen de satır silebilirsin."
+    ],
+    [
+     "Değişiklikten önce ekip kanalına haber verme alışkanlığı",
+     "İlk yoğun günde unutulur, geri alma yine yok."
+    ],
+    [
+     "İstemleri koda gömüp haftalık yayına bağlamak",
+     "Düzen gelir, hız gider. Ekip kaçış yolu arar."
+    ]
+   ],
+   "answer": "Sürüm kaydı, otomatik test ve tek tuşla geri alma",
+   "explain": "İstem, davranışı değiştiren koddur. Panel kalsın ama her kayıt bir sürüm olsun, 2 dakikalık test geçmeden canlıya çıkmasın."
+  }
+ ],
+ "sources": [
+  {
+   "title": "OpenTelemetry GenAI kuralları",
+   "url": "https://opentelemetry.io/docs/specs/semconv/gen-ai/"
+  },
+  {
+   "title": "Google SRE: olay yönetimi",
+   "url": "https://sre.google/sre-book/managing-incidents/"
+  },
+  {
+   "title": "Anthropic: istem önbelleği",
+   "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+  }
+ ]
+}

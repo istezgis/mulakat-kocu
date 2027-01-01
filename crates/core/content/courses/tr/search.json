@@ -1,0 +1,491 @@
+{
+ "title": "Gömme ve arama",
+ "goal": "\"Arama neden bulamadı?\" sorusunu katman katman inceler, doğru düzeltmeyi seçersin.",
+ "lessons": [
+  {
+   "id": "se-embed",
+   "title": "Anlamı sayıya çevirmek",
+   "slides": [
+    {
+     "title": "Metinden vektöre",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "t",
+         "t": "Metin",
+         "s": "\"param iade olmadı\""
+        },
+        {
+         "id": "e",
+         "t": "Gömme modeli"
+        },
+        {
+         "id": "v",
+         "t": "Vektör",
+         "s": "yüzlerce sayı"
+        },
+        {
+         "id": "n",
+         "t": "En yakınlar",
+         "s": "\"geri ödeme gecikti\""
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Gömme modeli metni bir sayı dizisine çevirir. Anlamca yakın metinler, uzayda da yakına düşer.",
+       "on": "e"
+      },
+      {
+       "t": "Bu dizi haritadaki koordinat gibidir, yalnızca iki değil yüzlerce boyutu vardır.",
+       "on": "v"
+      },
+      {
+       "t": "Ortak tek sözcük yokken bile \"param iade olmadı\" ile \"geri ödeme gecikti\" buluşur.",
+       "on": "n"
+      },
+      {
+       "t": "Soru ve belge aynı modelle gömülmeli. Modeli değiştirirsen bütün belgeleri yeniden gömersin."
+      }
+     ]
+    },
+    {
+     "title": "Anlam nerede yanılır",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Soru",
+       "Vektör araması",
+       "Sözcük araması"
+      ],
+      "rows": [
+       {
+        "id": "a",
+        "cells": [
+         "\"Param gelmedi\"",
+         "Bulur",
+         "Kaçırır"
+        ]
+       },
+       {
+        "id": "b",
+        "cells": [
+         "\"Hata kodu E-4471\"",
+         "Karıştırır",
+         "Bulur"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "\"İade edilemeyen ürünler\"",
+         "\"İade edilen\" de gelir",
+         "Sözcüğe bağlı"
+        ]
+       },
+       {
+        "id": "d",
+        "cells": [
+         "\"2026 fiyat listesi\"",
+         "2024 de gelir",
+         "2026'yı seçer"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Farklı sözlerle aynı anlam, vektörün güçlü yanıdır.",
+       "on": "a"
+      },
+      {
+       "t": "Ürün kodu, ad, numara gibi tam eşleşme isteyenlerde eski usul sözcük araması kazanır.",
+       "on": "b"
+      },
+      {
+       "t": "Olumsuzluk gömmede zayıf kalır. \"Edilen\" ile \"edilemeyen\" birbirine çok yakın düşer.",
+       "on": "c"
+      },
+      {
+       "t": "Tarih, dil, müşteri gibi kesin koşulları aramaya bırakma. Filtre olarak ver.",
+       "on": "d"
+      }
+     ]
+    },
+    {
+     "title": "Milyonda hızlı aramak",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "exact",
+        "t": "Tam tarama",
+        "items": [
+         "hepsine bakar",
+         "kaçırmaz",
+         "100 bin kayda kadar çoğu işte yeter"
+        ]
+       },
+       {
+        "id": "hnsw",
+        "t": "HNSW",
+        "items": [
+         "yakın komşu çizgesinde gezer",
+         "hızlı",
+         "belleği sever, biraz kaçırır"
+        ]
+       },
+       {
+        "id": "ivf",
+        "t": "IVF",
+        "items": [
+         "kümelere böler",
+         "az bellek",
+         "veri kayınca yeniden kurulur"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Önce sor: gerçekten milyonlarca kaydım var mı? Yoksa tam tarama basit ve hatasızdır.",
+       "on": "exact"
+      },
+      {
+       "t": "HNSW, hız için küçük bir kaçırma payını kabul eder. Ayarı `ef_search` ile yaparsın: büyüdükçe daha iyi, daha yavaş.",
+       "on": "hnsw"
+      },
+      {
+       "t": "IVF, kitaplığın yalnızca ilgili raflarına bakar. Yanlış rafa bakarsa kitabı bulamaz.",
+       "on": "ivf"
+      },
+      {
+       "t": "Postgres kullanıyorsan `pgvector` çoğu projeye yeter. Yeni bir veritabanı, yeni bir nöbet demektir."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "60.000 belge Postgres'te duruyor. Ekip, arama için ayrı bir vektör veritabanı öneriyor. Yetki bilgisi de Postgres'te, ekip iki kişi. Ne seçersin?",
+    "wrong": [
+     [
+      "Ayrı vektör veritabanı, çünkü arama işi ancak onda hızlı olur ve büyürken taşınmaz",
+      "60.000 kayıt Postgres için küçüktür. Ayrı sistem yetkiyi de eşitlemeni ister."
+     ],
+     [
+      "Ayrı vektör veritabanı, yetkiyi sonuç geldikten sonra elerim",
+      "Sonradan eleyince ilk 10 sonucun 9'u gidebilir. Kullanıcı boş sayfa görür."
+     ],
+     [
+      "Vektörleri bellekte tutan, kendi yazdığımız küçük bir servis",
+      "Yeniden başlatma, yedek ve eşitleme senin işin olur. İki kişi için gereksiz yük."
+     ]
+    ],
+    "answer": "Postgres'te `pgvector`, çünkü yetki filtresi aynı sorguda uygulanır",
+    "explain": "Yetki ile aramanın aynı yerde olması, hem sızıntıyı hem eşitleme derdini önler. Ölçek gerçekten büyüyünce taşırsın, o gün elinde sayılar olur."
+   }
+  },
+  {
+   "id": "se-hybrid",
+   "title": "Parçalama, karma arama, yeniden sıralama",
+   "slides": [
+    {
+     "title": "Belgeyi bölmek",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "small",
+        "t": "Çok küçük",
+        "items": [
+         "tam isabet",
+         "ama \"bu madde\" neyi anlatıyor belli değil"
+        ]
+       },
+       {
+        "id": "good",
+        "t": "Başlığa göre",
+        "items": [
+         "bir konu bir parça",
+         "başlık zinciri başına yazılı"
+        ]
+       },
+       {
+        "id": "big",
+        "t": "Çok büyük",
+        "items": [
+         "bağlam tam",
+         "ama beş konunun ortalaması, hiçbirine benzemez"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Parça tek cümle olursa kime ait olduğu kaybolur. \"Süre 14 gündür\" neyin süresi?",
+       "on": "small"
+      },
+      {
+       "t": "Belgenin kendi yapısını kullan: başlık, madde, tablo. Başlık zincirini parçanın başına yaz.",
+       "on": "good"
+      },
+      {
+       "t": "Dev parçanın vektörü her şeye biraz, hiçbir şeye tam benzemez.",
+       "on": "big"
+      },
+      {
+       "t": "Küçük parçada arayıp modele içinde bulunduğu bölümü vermek, ikisinin iyi yanını alır."
+      }
+     ]
+    },
+    {
+     "title": "İki aramayı birleştir",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "q",
+         "t": "Soru"
+        },
+        {
+         "id": "v",
+         "t": "Vektör",
+         "s": "ilk 50"
+        }
+       ],
+       [
+        {
+         "id": "q2",
+         "t": "Aynı soru"
+        },
+        {
+         "id": "b",
+         "t": "Sözcük (BM25)",
+         "s": "ilk 50"
+        }
+       ],
+       [
+        {
+         "id": "r",
+         "t": "Birleştir",
+         "s": "sıra puanıyla"
+        },
+        {
+         "id": "x",
+         "t": "Yeniden sırala",
+         "s": "ilk 8"
+        },
+        {
+         "id": "m",
+         "t": "Model"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Bir kol anlama bakar.",
+       "on": "v"
+      },
+      {
+       "t": "Öteki kol sözcüğe bakar. Kodları ve adları bu kol kurtarır.",
+       "on": "b"
+      },
+      {
+       "t": "Puanlar farklı ölçekte olduğu için toplanmaz. Sıra numaraları birleştirilir, buna RRF denir.",
+       "on": "r"
+      },
+      {
+       "t": "Yeniden sıralayıcı soru ile parçayı birlikte okur. Yavaştır ama isabetlidir, o yüzden yalnızca ilk elliye bakar.",
+       "on": "x"
+      }
+     ]
+    },
+    {
+     "title": "Aramayı ayrı ölç",
+     "visual": {
+      "kind": "bars",
+      "unit": "ilk 10'da doğru belge, %",
+      "bars": [
+       {
+        "id": "a",
+        "t": "Yalnız vektör",
+        "v": 71.0
+       },
+       {
+        "id": "b",
+        "t": "Karma",
+        "v": 84.0
+       },
+       {
+        "id": "c",
+        "t": "Karma ve sıralama",
+        "v": 91.0
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Sayılar örnektir, seninki farklı çıkar. Önemli olan modelden önce aramayı ölçmek."
+      },
+      {
+       "t": "50 soru ve her biri için doğru belgeyi yaz. İlk 10 sonuçta doğru belge kaç kez var? Buna recall denir.",
+       "on": "a"
+      },
+      {
+       "t": "Doğru belge gelmiyorsa hiçbir istem onu yazdıramaz.",
+       "on": "b"
+      },
+      {
+       "t": "Her eklenen katmanın kazancını ayrı gör. Kazandırmayanı çıkar, çünkü gecikmesi kalır.",
+       "on": "c"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Teknik destek araması \"F07 arızası\" yazılınca F01 ve F70 belgelerini getiriyor. Belge dizinde var. Gömme modeli yeni değişti, yeniden gömme iki gün sürüyor. Ne eklersin?",
+    "wrong": [
+     [
+      "Daha büyük bir gömme modeliyle bütün belgeleri yeniden gömerim",
+      "Kodlar büyük modelde de birbirine yakın düşer. İki gün gider, sorun kalır."
+     ],
+     [
+      "İlk 10 yerine ilk 100 sonucu modele verir, seçimi ona bırakırım",
+      "Doğru belge belki gelir ama maliyet ve dağınıklık artar. Kod aramasının ucuz yolu var."
+     ],
+     [
+      "Parçaları küçültürüm ki arıza kodu vektörde baskın hâle gelsin",
+      "Bağlam kaybolur, kod yine yalnızca birkaç token'dır."
+     ]
+    ],
+    "answer": "Yanına sözcük araması ekleyip iki sonucu sıra puanıyla birleştiririm",
+    "explain": "Kod, tam eşleşme işidir. BM25 bunu yıllardır çözüyor. Hata türünü (anlam mı, tam söz mü) ayırt etmek, model değiştirmekten hızlıdır."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Kendi 200 notunu ya da açık bir belge kümesini Postgres'e koy. Vektör, sözcük ve karma aramayı 30 soruda karşılaştır.",
+  "done": [
+   "30 sorunun doğru belgesini sen işaretledin",
+   "Üç yöntemin recall@10 değeri tek tabloda",
+   "Kaybedilen 5 sorunun nedenini tek tek yazdın"
+  ],
+  "fault": "Belgelerin yarısını başka bir gömme modeliyle göm ve aynı tabloda bırak. Recall'daki düşüşü nedenine kadar izle."
+ },
+ "exam": [
+  {
+   "q": "Kiracıya göre filtreli HNSW aramasında küçük kiracılar 10 yerine 1-2 sonuç alıyor. Belgeleri dizinde duruyor. En olası neden?",
+   "wrong": [
+    [
+     "Küçük kiracıların belgeleri gömme modeline göre kalitesiz",
+     "Kalite kiracı boyuna bağlı değil. Belirti tam olarak filtreyle ilgili."
+    ],
+    [
+     "HNSW küçük veri kümelerinde çalışmaz, en az bir milyon kayıt ister",
+     "Çalışır. Az kayıtta yalnızca gereksizdir."
+    ],
+    [
+     "Sonuç sayısı, kiracının sözleşmesindeki sorgu hakkına göre kısılıyor",
+     "Öyle bir kural tanımlanmamışsa arama motoru bunu kendisi yapmaz."
+    ]
+   ],
+   "answer": "Filtre, en yakın adaylar seçildikten sonra uygulanıyor, çoğu eleniyor",
+   "explain": "Çizge en yakın 40 adayı bulur, sonra filtre başka kiracılara ait 38'ini atar. Yinelemeli tarama, daha büyük `ef_search` ya da kiracıya göre bölümleme çözer."
+  },
+  {
+   "q": "Arama kalitesi bir gecede düştü. Kod değişmedi. Önceki gün gömme servisinin sürümü \"latest\" etiketiyle yenilenmiş. İlk ne yaparsın?",
+   "wrong": [
+    [
+     "Bütün dizini silip \"latest\" ile baştan kurar, aynı etiketi korurum",
+     "Bir sonraki sessiz güncellemede aynı gece yeniden yaşanır."
+    ],
+    [
+     "Benzerlik eşiğini düşürürüm ki sonuç sayısı eski hâline dönsün",
+     "Sayı döner, isabet dönmez. İki farklı uzayın mesafesi anlamsızdır."
+    ],
+    [
+     "Yeniden sıralayıcı ekler, kötü sonuçları ona eletirim",
+     "Doğru belge ilk elliye girmediyse sıralayıcı onu göremez."
+    ]
+   ],
+   "answer": "Eski sürüme sabitler, yeni gömülenleri yeniden gömerim",
+   "explain": "İki modelin vektörleri aynı haritada değildir. Gömme modelinin adı ve sürümü veriyle birlikte saklanmalı, \"latest\" ile üretime çıkılmamalı."
+  },
+  {
+   "q": "Yeniden sıralayıcı isabeti %84'ten %91'e çıkardı, ama p95 gecikmeye 900 ms ekledi. Sınırın 1,5 saniye, şu an 2,1 saniyedesin. Ne denersin?",
+   "wrong": [
+    [
+     "Sıralayıcıyı çıkarırım, hız her zaman isabetten önce gelir",
+     "7 puanı denemeden bırakırsın. Arada bir nokta olabilir."
+    ],
+    [
+     "Gecikme sınırını 2,5 saniyeye çekmesi için ürün ekibini ikna ederim",
+     "Önce kendi elindeki ayarı dene. Sınır çoğu kez kullanıcı davranışından gelir."
+    ],
+    [
+     "Daha hızlı görünmesi için bekleme animasyonu eklerim",
+     "Algıyı iyileştirir, sınırı karşılamaz."
+    ]
+   ],
+   "answer": "Sıralanan aday sayısını 50'den 20'ye indirip ölçerim",
+   "explain": "Sıralayıcının süresi aday sayısıyla neredeyse doğru orantılıdır. Kazancın çoğu ilk 20 adaydan gelir, sonrası azalan getiridir. Bunu eğriyle göster."
+  },
+  {
+   "q": "Sözleşmelerde \"fesih süresi kaç gün?\" sorusu yanlış belgeden yanıtlanıyor. Parçalar 200 karakter ve başlıksız. Tek değişiklik hakkın var.",
+   "wrong": [
+    [
+     "Parça boyunu 4.000 karaktere çıkarır, her soruya daha çok metin veririm",
+     "Birkaç madde tek vektörde erir, isabet düşer."
+    ],
+    [
+     "İlk 3 yerine ilk 30 parçayı modele verir, doğru olanı ona buldururum",
+     "30 farklı sözleşmenin süresi yan yana gelir, hangisinin hangi sözleşme olduğu yine belirsizdir."
+    ],
+    [
+     "Modele \"yalnızca ilgili sözleşmeden yanıtla\" talimatı veririm",
+     "Parçada sözleşmenin adı yok. Model bunu bilemez."
+    ]
+   ],
+   "answer": "Parçaları maddeye göre böler, her birinin başına sözleşme adını yazarım",
+   "explain": "\"Süre 30 gündür\" cümlesi kimliğini yitirmiş. Başlığı ve belge adını parçaya yazmak hem aramayı hem modelin ayırt etmesini düzeltir."
+  },
+  {
+   "q": "Kullanıcıların %40'ı takip sorusu soruyor: \"Peki ya yurt dışında?\" Bu sorularda arama alakasız sonuç veriyor. Çözümün?",
+   "wrong": [
+    [
+     "Bütün sohbet geçmişini olduğu gibi arama sorgusu yaparım",
+     "Eski konular sorguyu bulandırır, vektör ortalamaya kayar."
+    ],
+    [
+     "Takip sorularında aramayı kapatıp modelin bilgisine bırakırım",
+     "Kaynaksız yanıt verir, uydurma tam burada başlar."
+    ],
+    [
+     "Kullanıcıya \"lütfen tam cümle kurun\" uyarısı gösteririm",
+     "İnsanlar böyle konuşmaz. Yükü kullanıcıya atarsın."
+    ]
+   ],
+   "answer": "Soruyu, geçmişle birlikte tek başına anlaşılır hâle yazdırırım",
+   "explain": "Küçük ve hızlı bir model \"Yurt dışı gönderilerde iade süresi kaç gün?\" diye yeniden yazar. Yazılan sorguyu kaydet, arıza ararken ilk ona bakarsın."
+  }
+ ],
+ "sources": [
+  {
+   "title": "pgvector",
+   "url": "https://github.com/pgvector/pgvector"
+  },
+  {
+   "title": "Anthropic: bağlamlı arama",
+   "url": "https://www.anthropic.com/news/contextual-retrieval"
+  },
+  {
+   "title": "HNSW makalesi",
+   "url": "https://arxiv.org/abs/1603.09320"
+  }
+ ]
+}

@@ -26,6 +26,8 @@ Mülakatta "neden bunu seçtiniz?" sorusunun cevapları. Her birinde bedelini de
 | **Konuşma bilgisayarda yazıya çevrilir**, buluta gitmez | Ses kişisel veridir; internetsiz çalışır, ücreti yok | 547 MB dosya iner, derleme CMake ister |
 | **Görüntü değerlendirilmez** | Yüzden duygu ya da özgüven okumak güvenilir değil, ayrımcılık riski taşır | Kendini izleyip kararı kullanıcı verir |
 | **Kayıt bellekte durur**, istenirse yazılır | Unutulan video diskte kalmaz | Uygulama kapanınca saklanmayan kayıt gider |
+| **Eğitimler hazır gelir**, anlık yazılmaz | Her ders denetlenmiş, internetsiz ve ücretsiz açılır | Alan değişince içerik yeni sürümle güncellenir, şimdilik yalnızca Türkçe |
+| **Derste ekranda tek cümle durur** | Göz şemada kalır, okumak yormaz | Bütün anlatım bir bakışta görünmez |
 | **Kapalı lisans** | Satışı düşünülüyor | Dışarıdan katkı gelmez |
 
 ## Bir cümlelik proje tanımı

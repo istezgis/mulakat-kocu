@@ -1,0 +1,531 @@
+{
+ "title": "İnce ayar",
+ "goal": "İnce ayarın gerekip gerekmediğini sayılarla savunur, gerekiyorsa küçük ve ölçülü bir deney kurarsın.",
+ "lessons": [
+  {
+   "id": "ft-when",
+   "title": "Ne zaman, neden",
+   "slides": [
+    {
+     "title": "Önce ucuz olanlar",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "p",
+         "t": "İyi istem"
+        },
+        {
+         "id": "e",
+         "t": "Örnekler"
+        },
+        {
+         "id": "r",
+         "t": "RAG ve araç"
+        },
+        {
+         "id": "m",
+         "t": "Başka model"
+        },
+        {
+         "id": "f",
+         "t": "İnce ayar"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Sıra maliyet sırasıdır. İstemi düzeltmek bir öğleden sonra, ince ayar haftalar alır.",
+       "on": "p"
+      },
+      {
+       "t": "Eksik olan bilgi ise ince ayar değil RAG gerekir.",
+       "on": "r"
+      },
+      {
+       "t": "Başka bir modeli denemek bir satırlık değişikliktir.",
+       "on": "m"
+      },
+      {
+       "t": "Buraya elinde ölçüm varken gel. Yoksa kazancı göremezsin.",
+       "on": "f"
+      }
+     ]
+    },
+    {
+     "title": "İşe yaradığı yerler",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "yes",
+        "t": "Uygun",
+        "items": [
+         "hep aynı biçimde çıktı",
+         "şirkete özgü etiketler",
+         "büyük modelin işini küçüğe öğretmek"
+        ]
+       },
+       {
+        "id": "no",
+        "t": "Uygun değil",
+        "items": [
+         "değişen bilgi",
+         "az sayıda örnek",
+         "henüz tanımı oturmamış iş"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "En sık kazanç, pahalı modelin iyi yaptığı dar bir işi küçük modele öğretmektir.",
+       "on": "yes"
+      },
+      {
+       "t": "Fiyat listesi öğretilmez. Liste değişince model eskiyi söylemeyi sürdürür.",
+       "on": "no"
+      }
+     ]
+    },
+    {
+     "title": "Toplam maliyet",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Kalem",
+       "Kolay unutulan"
+      ],
+      "rows": [
+       {
+        "id": "d",
+        "cells": [
+         "Veri",
+         "Temiz 500-2.000 örneği kim yazacak"
+        ]
+       },
+       {
+        "id": "t",
+        "cells": [
+         "Eğitim",
+         "Genelde en ucuz kalem"
+        ]
+       },
+       {
+        "id": "s",
+        "cells": [
+         "Sunum",
+         "Kendi GPU'n gece de çalışır"
+        ]
+       },
+       {
+        "id": "u",
+        "cells": [
+         "Bakım",
+         "Ana model yenilenince baştan"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Asıl maliyet örnekleri hazırlayan uzmanın zamanıdır.",
+       "on": "d"
+      },
+      {
+       "t": "Trafik azsa API daha ucuzdur. Boş duran GPU da para yazar.",
+       "on": "s"
+      },
+      {
+       "t": "Altı ay sonra yeni genel model, senin ince ayarlını geçebilir. Yeniden karşılaştırmayı takvime koy.",
+       "on": "u"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Sigorta şirketi hasar metinlerini 40 iç koda ayırıyor. İyi istemle büyük model %88, günde 300.000 kayıt var ve maliyet çok yüksek. 20.000 doğru etiketli kayıt duruyor. Ne önerirsin?",
+    "wrong": [
+     [
+      "Büyük modelin istemine 40 kodun tamamından örnek eklemek",
+      "Doğruluğu artırabilir ama zaten yüksek olan maliyeti büyütür."
+     ],
+     [
+      "Kod listesini RAG ile aratıp büyük modele vermek",
+      "40 kod isteme zaten sığar. Darboğaz bilgi değil, maliyet."
+     ],
+     [
+      "Büyük modeli ince ayarlamak",
+      "Doğruluk artabilir, fatura aynı kalır ya da artar."
+     ]
+    ],
+    "answer": "Küçük bir modeli bu kayıtlarla eğitip aynı testte ölçmek",
+    "explain": "Dar iş, sabit etiketler, bol veri, yüksek hacim. İnce ayarın ders kitabı örneği. Klasik bir metin sınıflandırıcıyı da yanına koy, belki o bile yeter."
+   }
+  },
+  {
+   "id": "ft-how",
+   "title": "LoRA, veri ve deney",
+   "slides": [
+    {
+     "title": "Bütün model yerine küçük ek",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "b",
+         "t": "Ana model",
+         "s": "donmuş"
+        },
+        {
+         "id": "l",
+         "t": "LoRA eki",
+         "s": "%1'den az parametre"
+        },
+        {
+         "id": "o",
+         "t": "Çıktı"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Tam ince ayar bütün ağırlıkları değiştirir, büyük bellek ister.",
+       "on": "b"
+      },
+      {
+       "t": "LoRA ana modeli dondurur, yanına küçük matrisler ekleyip yalnızca onları eğitir.",
+       "on": "l"
+      },
+      {
+       "t": "Kitabı yeniden yazmak yerine kenarına not düşmek gibi. Ek birkaç yüz megabayttır ve takılıp çıkarılabilir."
+      },
+      {
+       "t": "QLoRA'da ana model 4 bit tutulur, böylece tek ekran kartında eğitim mümkün olur."
+      }
+     ]
+    },
+    {
+     "title": "Veri niteliği belirler",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Kural",
+       "Neden"
+      ],
+      "rows": [
+       {
+        "id": "c",
+        "cells": [
+         "Gerçek girdiye benzesin",
+         "Model gördüğü dağılımı öğrenir"
+        ]
+       },
+       {
+        "id": "k",
+        "cells": [
+         "Çelişki olmasın",
+         "Aynı soruya iki biçim, kararsız model"
+        ]
+       },
+       {
+        "id": "n",
+        "cells": [
+         "Zor ve \"yapamam\" örneği olsun",
+         "Yoksa her şeye yanıt verir"
+        ]
+       },
+       {
+        "id": "s",
+        "cells": [
+         "Test önceden ayrılsın",
+         "Sonra ayrılan, sızmış olabilir"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Yazım hatalı gerçek mesajı düzeltip koyarsan, canlıda yazım hatasında bocalar.",
+       "on": "c"
+      },
+      {
+       "t": "500 tutarlı örnek, 5.000 dağınık örnekten iyidir.",
+       "on": "k"
+      },
+      {
+       "t": "Aynı müşterinin kayıtları hem eğitimde hem testte olmasın.",
+       "on": "s"
+      }
+     ]
+    },
+    {
+     "title": "Ne zaman durmalı",
+     "visual": {
+      "kind": "curve",
+      "x": "Eğitim ilerledikçe",
+      "y": "Hata",
+      "lines": [
+       {
+        "id": "a",
+        "t": "Eğitim verisi",
+        "points": [
+         [
+          0.0,
+          90.0
+         ],
+         [
+          25.0,
+          55.0
+         ],
+         [
+          50.0,
+          35.0
+         ],
+         [
+          75.0,
+          20.0
+         ],
+         [
+          100.0,
+          10.0
+         ]
+        ]
+       },
+       {
+        "id": "b",
+        "t": "Ayrılmış veri",
+        "points": [
+         [
+          0.0,
+          92.0
+         ],
+         [
+          25.0,
+          60.0
+         ],
+         [
+          50.0,
+          45.0
+         ],
+         [
+          75.0,
+          52.0
+         ],
+         [
+          100.0,
+          65.0
+         ]
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Eğitim hatası hep düşer, bu iyi haber sayılmaz.",
+       "on": "a"
+      },
+      {
+       "t": "Ayrılmış verideki hata bir yerde dönüp yükselir. Model artık öğrenmiyor, ezberliyor.",
+       "on": "b"
+      },
+      {
+       "t": "Dönüş noktasındaki sürümü sakla. Ayrıca genel yeteneğe de bak: dar işi öğrenirken eskiyi unutmuş olabilir."
+      }
+     ]
+    },
+    {
+     "title": "Tercihi öğretmek",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "sft",
+        "t": "Örnekle eğitim (SFT)",
+        "items": [
+         "\"böyle yanıtla\"",
+         "girdi ve ideal çıktı"
+        ]
+       },
+       {
+        "id": "dpo",
+        "t": "Tercihle eğitim (DPO)",
+        "items": [
+         "\"A, B'den iyi\"",
+         "çift yanıt",
+         "üslup, güvenlik"
+        ]
+       },
+       {
+        "id": "rft",
+        "t": "Pekiştirmeli",
+        "items": [
+         "kodla puanlanabilen iş",
+         "matematik, kod",
+         "deneyim ister"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Başlangıç noktası budur. Çoğu iş burada biter.",
+       "on": "sft"
+      },
+      {
+       "t": "İdeal yanıtı yazmak zor ama ikisinden iyisini seçmek kolaysa tercih verisi topla.",
+       "on": "dpo"
+      },
+      {
+       "t": "Sonucu otomatik puanlayabiliyorsan model deneyerek öğrenir. Puandaki açığı da bulur, o yüzden dikkat ister.",
+       "on": "rft"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "İnce ayarlı modelin testte %96, canlıda %78. Kayıtlar müşteri bazında tekrar ediyor ve test kümesi rastgele ayrılmış. En olası neden?",
+    "wrong": [
+     [
+      "LoRA derecesi düşük kalmış, model yeterince öğrenememiş",
+      "Öğrenememiş model testte de düşük olurdu."
+     ],
+     [
+      "Canlı sunucudaki sıcaklık ayarı testtekinden farklı",
+      "Birkaç puan oynatabilir, 18 puanı açıklamaz."
+     ],
+     [
+      "Test kümesi fazla küçük olduğu için puan şişmiş",
+      "Küçük küme oynama yapar, hep yukarı şişirmez."
+     ]
+    ],
+    "answer": "Aynı müşterinin benzer kayıtları iki kümeye de düşmüş",
+    "explain": "Model, test sorusunun ikizini eğitimde görmüş. Müşteriye ya da tarihe göre ayır. Gerçek puan %78'e yakın çıkacak ve asıl çalışma o zaman başlayacak."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Açık, küçük bir modeli 500 örnekle LoRA kullanarak bir sınıflandırma işine uyarla. Aynı testte iyi istemli büyük modelle karşılaştır.",
+  "done": [
+   "Doğruluk, gecikme ve bin istek maliyeti tek tabloda",
+   "Test kümesi müşteriye ya da tarihe göre ayrıldı",
+   "İnce ayarın değmediği durumu da yazdın"
+  ],
+  "fault": "Eğitim verisindeki etiketlerin %15'ini rastgele boz. Eğri nasıl değişiyor, nereden anlardın?"
+ },
+ "exam": [
+  {
+   "q": "Hukuk ekibi, modelin yeni kanunları \"bilmesi\" için ince ayar istiyor. Kanunlar her ay değişiyor, yanıtta madde gösterilecek. Bütçe tek bir işe yetiyor. Seçimin?",
+   "wrong": [
+    [
+     "Her ay yenilenen ince ayar hattı",
+     "Sürekli eğitim, sürekli ölçüm ister. Madde numarasını yine uydurabilir."
+    ],
+    [
+     "Hukuk metinleriyle önceden eğitilmiş bir model",
+     "Dile yatkındır ama geçen ayki değişikliği bilmez."
+    ],
+    [
+     "Kanunların tamamını bağlama sığdıran bir model",
+     "Her soruda bütün külliyatı okutmak pahalı ve dağınıktır."
+    ]
+   ],
+   "answer": "Kanun metinleri üzerinde kaynak gösteren RAG",
+   "explain": "İnce ayar davranış, RAG bilgi verir. Değişen ve kaynak isteyen şey bilgidir."
+  },
+  {
+   "q": "İnce ayardan sonra model kendi işinde %94, ama artık \"bunu bilmiyorum\" demiyor ve her belgeye bir kod uyduruyor. Veride ne eksikti?",
+   "wrong": [
+    [
+     "Daha çok eğitim turu",
+     "Ezberi artırır, olmayan davranışı öğretmez."
+    ],
+    [
+     "Daha büyük bir ana model",
+     "O da yalnızca gösterdiğin kalıbı öğrenir."
+    ],
+    [
+     "Her koddan eşit sayıda örnek, böylece denge kurulur",
+     "Dengeye yardım eder ama \"hiçbiri\" seçeneği hâlâ yok."
+    ]
+   ],
+   "answer": "Hiçbir koda uymayan, \"diğer\" etiketli örnekler",
+   "explain": "Model verinin söylemediğini öğrenemez. Canlıda belgelerin %8'i hiçbir koda uymuyorsa, eğitimde de öyle olmalı."
+  },
+  {
+   "q": "Aylık API faturası 3.000 dolar. Ekip, açık modeli kendi sunucusunda çalıştırırsa tasarruf edeceğini söylüyor. İki GPU'lu sunucu ayda 2.500 dolar, ekip üç kişi. Ne dersin?",
+   "wrong": [
+    [
+     "Geçelim, ayda 500 dolar yılda 6.000 dolar eder",
+     "Bir mühendisin ayda birkaç günü bu farkı yutar."
+    ],
+    [
+     "Geçelim, kendi modelimiz her zaman daha hızlı olur ve veri bizde kalır",
+     "İki GPU'da yük artınca kuyruk oluşur. Hız garanti değil."
+    ],
+    [
+     "Tek GPU'ya inersek tasarruf büyür, öyle geçelim",
+     "Yedeksiz kalırsın. İlk arızada hizmet durur."
+    ]
+   ],
+   "answer": "Nöbet ve bakım emeği 500 doları aşar, API'de kalalım",
+   "explain": "Toplam maliyete insanı kat. Kendi sunucun, gizlilik şartı ya da çok yüksek ve sürekli hacim varken anlam kazanır. Kararı hacim üçe katlanınca yeniden aç."
+  },
+  {
+   "q": "Büyük modelin 50.000 yanıtıyla küçük modeli eğiteceksin. İncelemede yanıtların %6'sında hata buldun. Ne yaparsın?",
+   "wrong": [
+    [
+     "Olduğu gibi kullanırım, %6 hata veri çokluğunda kaybolur",
+     "Hatalar rastgele değilse kalıp olarak öğrenilir."
+    ],
+    [
+     "50.000 yanıtın tamamını uzmana okuturum",
+     "Aylar sürer, damıtmanın ucuzluğu kalmaz."
+    ],
+    [
+     "Küçük model kendi hatasını düzeltsin diye eğitimi uzatırım",
+     "Yanlış örneği daha iyi ezberler."
+    ]
+   ],
+   "answer": "Kodla ve hakemle eleyip kalanı örnekle denetlerim",
+   "explain": "Damıtmada öğrenci, öğretmenin hatasını da alır. Önce otomatik ele, sonra 200 örnek okuyup kalan hata oranını yaz. Sağlayıcının koşulları çıktıyla eğitime izin veriyor mu, onu da oku."
+  },
+  {
+   "q": "Ana modelin yeni sürümü çıktı. Yeni sürüm, sadece iyi bir istemle, senin ince ayarlı modelinle aynı puanı alıyor ve biraz daha pahalı. Hacim düşük. Ne yaparsın?",
+   "wrong": [
+    [
+     "Yeni sürümü de ince ayarlar, öne geçerim",
+     "Düşük hacimde bakım yükünü yeniden alırsın. Puan zaten yeterli."
+    ],
+    [
+     "İnce ayarlıda kalırım, o kadar emek verdik",
+     "Geçmiş emek, gelecek kararın gerekçesi değildir."
+    ],
+    [
+     "İkisini birlikte çalıştırır, yanıtları karşılaştırırım, sonra seçerim",
+     "İki sistemin bakımını, tek sistemin değeri için ödersin."
+    ]
+   ],
+   "answer": "Yeni sürüme geçer, ince ayarlı modeli emekliye ayırırım",
+   "explain": "Düşük hacimde küçük fiyat farkı, bakım emeğinden ucuzdur. Veri kümen ve testin çöpe gitmez, asıl varlığın onlardır."
+  }
+ ],
+ "sources": [
+  {
+   "title": "LoRA makalesi",
+   "url": "https://arxiv.org/abs/2106.09685"
+  },
+  {
+   "title": "QLoRA makalesi",
+   "url": "https://arxiv.org/abs/2305.14314"
+  },
+  {
+   "title": "Hugging Face PEFT",
+   "url": "https://huggingface.co/docs/peft/index"
+  }
+ ]
+}

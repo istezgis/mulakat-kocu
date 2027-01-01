@@ -1,0 +1,396 @@
+{
+ "title": "Sahada baskı altında",
+ "goal": "Kızgın müşteri, belirsiz arıza ve çelişen istekler karşısında soğukkanlı karar verirsin.",
+ "lessons": [
+  {
+   "id": "fi-debug",
+   "title": "Müşterinin önünde hata ayıklamak",
+   "slides": [
+    {
+     "title": "Önce daralt",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "s",
+         "t": "Belirti"
+        },
+        {
+         "id": "w",
+         "t": "Ne değişti?"
+        },
+        {
+         "id": "h",
+         "t": "İkiye böl"
+        },
+        {
+         "id": "t",
+         "t": "Ucuz deney"
+        },
+        {
+         "id": "r",
+         "t": "Neden"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Dün çalışıyorduysa ilk soru budur. Kod, veri, ayar, sertifika, kullanıcı.",
+       "on": "w"
+      },
+      {
+       "t": "Sorun bu yarıda mı öteki yarıda mı? Her soruyla alanı yarıya indir.",
+       "on": "h"
+      },
+      {
+       "t": "En ucuz deney önce. On saniyelik komut, iki saatlik tartışmayı bitirir.",
+       "on": "t"
+      },
+      {
+       "t": "Aklından geçeni sesli söyle. Sessizlik, müşteriye panik gibi görünür."
+      }
+     ]
+    },
+    {
+     "title": "Kanıt ile tahmin",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "k",
+        "t": "Biliyoruz",
+        "items": [
+         "09.14'ten beri",
+         "yalnızca Ankara",
+         "401 hatası"
+        ]
+       },
+       {
+        "id": "t",
+        "t": "Sanıyoruz",
+        "items": [
+         "sertifika yenilendi"
+        ]
+       },
+       {
+        "id": "b",
+        "t": "Bilmiyoruz",
+        "items": [
+         "kaç işlem etkilendi"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Üç sütunlu bir not aç ve ekranda paylaş.",
+       "on": "k"
+      },
+      {
+       "t": "Tahmini tahmin diye yaz. Kanıtlanınca ilk sütuna taşırsın.",
+       "on": "t"
+      },
+      {
+       "t": "Bilmediğini yazmak zayıflık değil, sıradaki iştir.",
+       "on": "b"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Müşteri ofisindesin. Arama yalnızca bir kullanıcıda boş dönüyor, diğer 40 kişide çalışıyor. Müdür yanında bekliyor. İlk ne yaparsın?",
+    "wrong": [
+     [
+      "Dizini baştan kurarım, birkaç saat sürer",
+      "40 kişide çalışan dizin bozuk değil."
+     ],
+     [
+      "Tarayıcı önbelleğini temizletip bilgisayarı yeniden başlatırım",
+      "Bazen işe yarar ama nedeni öğretmez. Yetki farkı daha olası."
+     ],
+     [
+      "Model sağlayıcısının durum sayfasına bakarım",
+      "Sağlayıcı sorunu tek kişiyi seçmez."
+     ]
+    ],
+    "answer": "Aynı soruyu onun yetki gruplarıyla sınarım",
+    "explain": "Tek kişide olan hata, o kişide farklı olandan gelir: grup, lisans, kiracı, yerel ayar. Çalışan bir kullanıcıyla farkı yan yana koy."
+   }
+  },
+  {
+   "id": "fi-people",
+   "title": "Konuşmak ve karar",
+   "slides": [
+    {
+     "title": "Kötü haberi vermek",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "o",
+         "t": "Ne oldu"
+        },
+        {
+         "id": "e",
+         "t": "Kimi etkiledi"
+        },
+        {
+         "id": "n",
+         "t": "Şimdi ne yapıyoruz"
+        },
+        {
+         "id": "w",
+         "t": "Sonraki haber saati"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Süsleme, savunma yok.",
+       "on": "o"
+      },
+      {
+       "t": "Etkiyi onun diliyle söyle: kaç müşteri, kaç lira.",
+       "on": "e"
+      },
+      {
+       "t": "Yeni bilgi olmasa bile o saatte ara. Sözünü tutmak, çözüm kadar sakinleştirir.",
+       "on": "w"
+      }
+     ]
+    },
+    {
+     "title": "Hayır demenin yolları",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "İstek",
+       "Yanıt"
+      ],
+      "rows": [
+       {
+        "id": "a",
+        "cells": [
+         "\"Yarına yetiştirin\"",
+         "\"Yarın şu kısmı, cuma tamamı. Hangisi önce?\""
+        ]
+       },
+       {
+        "id": "b",
+        "cells": [
+         "\"%100 doğru olsun\"",
+         "\"Şu işlemler onaylı gider, hata buradan çıkamaz\""
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "\"Verinin hepsini alın\"",
+         "\"Bu iş için üç alan yetiyor\""
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Hayır yerine seçenek sun.",
+       "on": "a"
+      },
+      {
+       "t": "Söz veremeyeceğin sayının yerine, hatayı yakalayan düzeni göster.",
+       "on": "b"
+      },
+      {
+       "t": "Az veri istemek hem hızlandırır hem sorumluluğunu azaltır.",
+       "on": "c"
+      }
+     ]
+    },
+    {
+     "title": "Sahadan ürüne",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "f",
+         "t": "Üç müşteride aynı istek"
+        },
+        {
+         "id": "w",
+         "t": "Kısa yazı",
+         "s": "kanıt, sıklık, geçici çözüm"
+        },
+        {
+         "id": "p",
+         "t": "Ürün ekibi"
+        },
+        {
+         "id": "r",
+         "t": "Genel özellik"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Bir kez duyduğun istek, üç kez duyduğun kalıptır.",
+       "on": "f"
+      },
+      {
+       "t": "\"Müşteri istiyor\" yetmez. Kaç müşteri, ne kadar zaman, şimdi nasıl idare ediyorlar.",
+       "on": "w"
+      },
+      {
+       "t": "Sahadaki mühendisin asıl ürünü, başka müşterilerin de işini gören bu özelliktir.",
+       "on": "r"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Toplantıda müşterinin teknik lideri \"bu mimari yanlış, biz olsak böyle yapmazdık\" dedi. Kısmen haklı. Genel müdür de odada. Ne dersin?",
+    "wrong": [
+     [
+      "Her kararı tek tek savunurum",
+      "Oda iki mühendisin kavgasını izler. Haklı olduğu yerde de direnirsin."
+     ],
+     [
+      "Haklısınız, baştan tasarlayalım derim",
+      "Kısmen haklı. Altı haftalık işi bir cümleyle atarsın."
+     ],
+     [
+      "Konuyu toplantıdan sonra konuşalım diye geçiştiririm, ortam gerilmesin",
+      "Bazen doğru, ama yanıtsız kalınca genel müdürün aklında \"yanlış\" kalır."
+     ]
+    ],
+    "answer": "Haklı olduğu noktayı kabul eder, kalanını kısıtla açıklarım",
+    "explain": "\"Kuyruk konusunda haklısınız, ikinci aşamada ekliyoruz. Tek veritabanını sizin ekip üç kişi olduğu için seçtik.\" Onu karşına değil, tasarımın içine al."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Bir arkadaşınla rol yap: o kızgın müşteri, sen mühendis. Canlı bir arızayı 15 dakikada yönet, kaydet, dinle.",
+  "done": [
+   "İlk iki dakikada etki ve sonraki haber saati söylendi",
+   "Tahmin ile bilgi ayrı ayrı yazıldı",
+   "Kayıtta savunma cümlesi yok"
+  ],
+  "fault": "Arkadaşın sana yanlış bir ipucu versin (\"dün bir şey değişmedi\"). Ne zaman doğruladın?"
+ },
+ "exam": [
+  {
+   "q": "Müşteri \"hiçbir şey değiştirmedik\" diyor. Sistem dün 18.40'ta durdu. Kayıtta 18.38'den itibaren sertifika hatası var. Nasıl konuşursun?",
+   "wrong": [
+    [
+     "Hatanın onlarda olduğunu e-postayla bildiririm",
+     "Haklı olabilirsin, yardım isteyeceğin kişiyi savunmaya itersin."
+    ],
+    [
+     "Sertifika denetimini kapatıp sistemi açarım",
+     "Çalışır ve kapıyı herkese açar."
+    ],
+    [
+     "Dediklerine güvenip kendi kodumu baştan incelerim, bulunca haber veririm",
+     "Kanıt saatiyle birlikte önünde."
+    ]
+   ],
+   "answer": "Kaydı gösterip 18.38'de ne yenilendiğini birlikte ararım",
+   "explain": "İnsanlar çoğu kez değişikliği bilmez, başka ekip yapmıştır. \"Sizin ekip\" yerine \"şu saatte\" diye konuş. Zaman çizelgesi kimseyi suçlamaz."
+  },
+  {
+   "q": "Aynı gün iki müşteri arıyor. A: gösterimi yarın, yazı tipi bozuk. B: 300 çalışan sisteme giremiyor. A daha büyük sözleşme. Sıran?",
+   "wrong": [
+    [
+     "A, çünkü sözleşmesi daha büyük",
+     "300 kişinin işi durmuş. Yazı tipi yarına kadar bekler."
+    ],
+    [
+     "İkisini aynı anda yürütürüm",
+     "İkisi de yavaşlar, B'de her dakika 300 dakikadır."
+    ],
+    [
+     "B'yi çözer, A'yı bitince ararım, bölünmeden çalışırım",
+     "A üç saat sessizlik duyar. Tek mesaj yeterdi."
+    ]
+   ],
+   "answer": "B'yi çözer, A'ya hemen saat veririm",
+   "explain": "Etki ve aciliyet, sözleşme boyundan önce gelir. Ama bekleyen herkes neyi, ne zamana kadar beklediğini bilmeli."
+  },
+  {
+   "q": "Müşteri, rakibinin verisinden öğrendiğin bir sayıyı soruyor: \"Onlar ne kadar tasarruf etti?\" Yanıt satışı kolaylaştıracak. Ne dersin?",
+   "wrong": [
+    [
+     "Şirket adını vermeden sayıyı söylerim",
+     "Sektörde iki rakip varsa adını vermiş olursun."
+    ],
+    [
+     "Söylerim, kamuya açık sayılır",
+     "Değilse sözleşmeyi bozarsın."
+    ],
+    [
+     "Yaklaşık bir aralık uydururum",
+     "Hem güveni hem gerçeği harcarsın."
+    ]
+   ],
+   "answer": "Paylaşamam, yayımlanmış örnekleri gösterebilirim",
+   "explain": "\"Sizin verinizi de onlara anlatmam\" cümlesi, o sayıdan daha çok satar."
+  },
+  {
+   "q": "Gece canlıya çıkış. Saat 23.00, son testte sonuçların %10'u tutmuyor. Nedeni belirsiz. Müşterinin duyurusu 08.00'de. Ne önerirsin?",
+   "wrong": [
+    [
+     "Çıkarız, sabaha kadar düzeltirim, müşteriye söylemeye gerek yok",
+     "Yorgun, nedeni bilinmeyen hata, canlı sistem. Üç risk bir arada."
+    ],
+    [
+     "Çıkarız, %10'u notla duyururuz",
+     "Hangi %10 olduğunu bilmiyorsun. Ödeme de olabilir."
+    ],
+    [
+     "Sabah 08.00'de durumu anlatırım",
+     "Duyuruyu değiştirme şansını elinden alırsın."
+    ]
+   ],
+   "answer": "Çıkışı durdurur, duyuru için seçenekleri hemen ararım",
+   "explain": "Durdurma kararını önceden yazılmış bir ölçüye bağla ki gece tartışılmasın. Müşteriyi 23.10'da ara: küçük bir grupla açmak ya da duyuruyu ertelemek onun seçimi."
+  },
+  {
+   "q": "Dört aydır aynı müşteridesin, her gün küçük istekler geliyor. Ana proje ilerlemiyor ama herkes senden memnun. Yöneticin sonucu soruyor. Ne yaparsın?",
+   "wrong": [
+    [
+     "Küçük istekleri bırakırım, kimse aramasın, ana projeye kapanırım",
+     "İlişki kopar. Bazıları gerçekten değerliydi."
+    ],
+    [
+     "Aynen sürdürürüm, memnuniyet önemli",
+     "Yenileme günü memnuniyet değil sonuç sorulur."
+    ],
+    [
+     "Yöneticimden ikinci bir mühendis isterim",
+     "Sorun kişi sayısı değil, önceliğin olmaması."
+    ]
+   ],
+   "answer": "İstekleri listeler, ana hedefle birlikte sıralatırım",
+   "explain": "Haftalık 15 dakikalık öncelik toplantısı: \"Bu hafta bunlar geldi, ana işi iki gün geciktirir, hangisi?\" Kararı müşteri verince yük ortaklaşır."
+  }
+ ],
+ "sources": [
+  {
+   "title": "Google SRE: suçlamasız inceleme",
+   "url": "https://sre.google/sre-book/postmortem-culture/"
+  },
+  {
+   "title": "Julia Evans: hata ayıklama yazıları",
+   "url": "https://jvns.ca/"
+  },
+  {
+   "title": "PagerDuty: olay iletişimi",
+   "url": "https://response.pagerduty.com/"
+  }
+ ]
+}

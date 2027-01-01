@@ -1,0 +1,576 @@
+{
+ "title": "Python ve API temeli",
+ "goal": "C# bilginle Python'da hataya dayanıklı bir yapay zekâ isteği yazarsın.",
+ "lessons": [
+  {
+   "id": "py-first-call",
+   "title": "İlk istek: C#'tan Python'a",
+   "slides": [
+    {
+     "title": "Bir isteğin yolu",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "app",
+         "t": "Uygulaman",
+         "s": "Python"
+        },
+        {
+         "id": "sdk",
+         "t": "SDK",
+         "s": "tipli istemci"
+        },
+        {
+         "id": "api",
+         "t": "Model API'si",
+         "s": "HTTP ve JSON"
+        },
+        {
+         "id": "out",
+         "t": "Yanıt",
+         "s": "metin ve kullanım"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Yapay zekâ özelliği, özünde bir HTTP isteğidir. C#'ta `HttpClient` ile yaptığın işin aynısı.",
+       "on": "app"
+      },
+      {
+       "t": "SDK, isteği tipli bir nesneye çevirir, geçici hataları birkaç kez yeniden dener. Kimlik anahtarını ortam değişkeninden okur.",
+       "on": "sdk"
+      },
+      {
+       "t": "Model sunucusu durum tutmaz. Önceki mesajları sen göndermezsen, konuşmayı hatırlamaz.",
+       "on": "api"
+      },
+      {
+       "t": "Yanıtta metnin yanında kaç token harcandığı da gelir. Maliyeti ilk günden buradan ölç.",
+       "on": "out"
+      }
+     ]
+    },
+    {
+     "title": "Aynı iş, iki dil",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "C#",
+       "Python",
+       "Fark"
+      ],
+      "rows": [
+       {
+        "id": "a",
+        "cells": [
+         "`record Order(int Id)`",
+         "`class Order(BaseModel)`",
+         "Pydantic çalışırken de doğrular"
+        ]
+       },
+       {
+        "id": "b",
+        "cells": [
+         "`await client.GetAsync()`",
+         "`await client.get()`",
+         "İş parçacığı havuzu yok, tek döngü var"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "`using var x = …`",
+         "`with … as x:`",
+         "İkisi de kaynağı kapatır"
+        ]
+       },
+       {
+        "id": "d",
+        "cells": [
+         "`List<string>?`",
+         "`list[str] \\| None`",
+         "Tip ipucudur, derleyici durdurmaz"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Python'da tipler yalnızca ipucudur. Dışarıdan gelen veriyi Pydantic ile doğrularsın, yanlış tip o anda hata verir.",
+       "on": "a"
+      },
+      {
+       "t": "`async` tanıdık gelir ama arkası farklıdır: tek iş parçacığında dönen bir olay döngüsü vardır.",
+       "on": "b"
+      },
+      {
+       "t": "Bu yüzden `async` fonksiyonun içinde `time.sleep` çağırırsan, bütün istekler birlikte durur.",
+       "on": "b"
+      },
+      {
+       "t": "Tip denetimini derleyici yapmaz. `mypy` ya da `pyright` aracını derleme hattına sen eklersin.",
+       "on": "d"
+      }
+     ]
+    },
+    {
+     "title": "Okunur bir istek",
+     "visual": {
+      "kind": "code",
+      "code": "client = AsyncClient(timeout=30)\n\nclass Ticket(BaseModel):\n    category: Literal[\"fatura\", \"teknik\", \"diğer\"]\n    urgent: bool\n\nasync def classify(text: str) -> Ticket:\n    reply = await client.generate(\n        system=\"Destek talebini sınıflandır.\",\n        user=text,\n        schema=Ticket,\n    )\n    return Ticket.model_validate_json(reply.text)",
+      "marks": {
+       "client": [
+        1,
+        1
+       ],
+       "valid": [
+        3,
+        5
+       ],
+       "call": [
+        7,
+        12
+       ],
+       "parse": [
+        13,
+        13
+       ]
+      }
+     },
+     "say": [
+      {
+       "t": "Bu örnek belli bir firmanın SDK'sı değil, hepsinde bulunan iskelettir."
+      },
+      {
+       "t": "İstemci bir kez kurulur ve paylaşılır. Her istekte yenisini açarsan bağlantı kurma süresini yeniden ödersin.",
+       "on": "client"
+      },
+      {
+       "t": "Kategori serbest metin değil, üç değerden biridir. Kodun geri kalanı bu söze güvenir.",
+       "on": "valid"
+      },
+      {
+       "t": "Zaman sınırı istemcide, görev tanımı `system` alanında, kullanıcının yazısı ayrı alandadır.",
+       "on": "call"
+      },
+      {
+       "t": "Son satır kapıdaki güvenliktir. Model biçimi bozarsa hata burada çıkar, veritabanında değil.",
+       "on": "parse"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "FastAPI servisinde bir istek model yanıtını beklerken diğer bütün istekler de donuyor. Kod `async def` içinde eşzamanlı (senkron) SDK istemcisini çağırıyor. Sunucu sayısını artıramazsın. İlk ne yaparsın?",
+    "wrong": [
+     [
+      "Zaman sınırını kısaltırım, donma süresi azalır",
+      "Donma kısalır ama sürer. Üstelik uzun yanıtlar yarıda kesilir."
+     ],
+     [
+      "Her isteğe ayrı bir istemci nesnesi kurar, çakışmayı önlerim",
+      "Çağrı hâlâ olay döngüsünü kilitler. Ek olarak bağlantı kurma süresi ödersin."
+     ],
+     [
+      "Yanıtları önbelleğe alır, modele daha az giderim",
+      "Yalnızca tekrar eden sorular hızlanır. Yeni bir soru herkesi yine dondurur."
+     ]
+    ],
+    "answer": "Eşzamansız istemciye geçip çağrıyı `await` ederim",
+    "explain": "Olay döngüsü tek iş parçacığıdır. Eşzamanlı çağrı onu kilitler, `await` ise beklerken sırayı başkasına verir. C#'ta `.Result` ile iş parçacığı tüketmenin daha sert hâlidir."
+   }
+  },
+  {
+   "id": "py-resilience",
+   "title": "Hata, sınır ve yeniden deneme",
+   "slides": [
+    {
+     "title": "Hataları ikiye ayır",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "retry",
+        "t": "Yeniden dene",
+        "items": [
+         "429 hız sınırı",
+         "500, 503, 529 sunucu sorunu",
+         "bağlantı koptu"
+        ]
+       },
+       {
+        "id": "stop",
+        "t": "Deneme, düzelt",
+        "items": [
+         "400 bozuk istek",
+         "401 anahtar hatalı",
+         "413 istek çok büyük"
+        ]
+       },
+       {
+        "id": "check",
+        "t": "Başarılı ama bozuk",
+        "items": [
+         "yanıt sınırda kesildi",
+         "model reddetti",
+         "JSON geçersiz"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Geçici hata bekleyince geçer. Aynı isteği biraz sonra yeniden gönderirsin.",
+       "on": "retry"
+      },
+      {
+       "t": "Kalıcı hata beklemekle geçmez. Aynı bozuk isteği beş kez göndermek yalnızca zaman yakar.",
+       "on": "stop"
+      },
+      {
+       "t": "En sinsisi üçüncüsüdür. HTTP 200 gelir ama yanıt yarımdır. Durma nedenini her seferinde kontrol et.",
+       "on": "check"
+      }
+     ]
+    },
+    {
+     "title": "Herkes aynı anda denerse",
+     "visual": {
+      "kind": "curve",
+      "x": "Zaman",
+      "y": "İstek sayısı",
+      "lines": [
+       {
+        "id": "fixed",
+        "t": "Sabit bekleme",
+        "points": [
+         [
+          0.0,
+          20.0
+         ],
+         [
+          10.0,
+          95.0
+         ],
+         [
+          20.0,
+          15.0
+         ],
+         [
+          30.0,
+          95.0
+         ],
+         [
+          40.0,
+          15.0
+         ],
+         [
+          50.0,
+          95.0
+         ],
+         [
+          60.0,
+          15.0
+         ],
+         [
+          70.0,
+          95.0
+         ],
+         [
+          80.0,
+          15.0
+         ],
+         [
+          100.0,
+          95.0
+         ]
+        ]
+       },
+       {
+        "id": "jitter",
+        "t": "Artan ve rastgele bekleme",
+        "points": [
+         [
+          0.0,
+          20.0
+         ],
+         [
+          10.0,
+          90.0
+         ],
+         [
+          20.0,
+          65.0
+         ],
+         [
+          35.0,
+          48.0
+         ],
+         [
+          50.0,
+          36.0
+         ],
+         [
+          70.0,
+          28.0
+         ],
+         [
+          100.0,
+          20.0
+         ]
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Bütün istemciler tam iki saniye beklerse, iki saniye sonra hepsi birlikte geri gelir. Sunucu yine düşer.",
+       "on": "fixed"
+      },
+      {
+       "t": "Beklemeyi her denemede ikiye katla ve üstüne rastgele bir pay ekle. Dalga yayılır, sunucu nefes alır.",
+       "on": "jitter"
+      },
+      {
+       "t": "Sunucu `Retry-After` başlığı gönderdiyse tahmin etme, onun dediği kadar bekle."
+      }
+     ]
+    },
+    {
+     "title": "Yeniden denemenin bedeli",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "req",
+         "t": "İstek",
+         "s": "e-posta gönder"
+        },
+        {
+         "id": "done",
+         "t": "İş yapıldı"
+        },
+        {
+         "id": "lost",
+         "t": "Yanıt kayboldu"
+        },
+        {
+         "id": "again",
+         "t": "Yeniden deneme",
+         "s": "ikinci e-posta?"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Modelin çağırdığı araç bir e-posta gönderiyor diyelim.",
+       "on": "req"
+      },
+      {
+       "t": "İş yapıldı ama yanıt yolda kayboldu. İstemci bunu hata sanır.",
+       "on": "lost"
+      },
+      {
+       "t": "Yeniden deneyince müşteri iki e-posta alır. Yan etkisi olan her işe tek kullanımlık bir anahtar ver.",
+       "on": "again"
+      },
+      {
+       "t": "Buna idempotency anahtarı denir. Sunucu aynı anahtarı ikinci kez görünce işi yapmaz, eski sonucu döner."
+      }
+     ]
+    },
+    {
+     "title": "Üç sınır koy",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "t",
+        "t": "Zaman sınırı",
+        "s": "istek başına ve toplam"
+       },
+       {
+        "id": "n",
+        "t": "Deneme sayısı",
+        "s": "en çok 3"
+       },
+       {
+        "id": "c",
+        "t": "Eşzamanlılık",
+        "s": "aynı anda en çok N istek"
+       },
+       {
+        "id": "b",
+        "t": "Bütçe",
+        "s": "kullanıcı başına günlük token"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Tek denemenin süresi yetmez, kullanıcının toplam kaç saniye bekleyeceğini de sınırla.",
+       "on": "t"
+      },
+      {
+       "t": "Katmanlar çarpılır. SDK üç, senin kodun üç kez denerse tek tıklama dokuz istek olur.",
+       "on": "n"
+      },
+      {
+       "t": "`asyncio.Semaphore`, C#'taki `SemaphoreSlim` gibidir. Hız sınırına çarpmadan önce kendini yavaşlatırsın.",
+       "on": "c"
+      },
+      {
+       "t": "Bütçe sınırı, bir döngü hatasının gece boyunca para yakmasını önler.",
+       "on": "b"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Gece çalışan iş 10.000 belgeyi özetliyor ve 429 almaya başlıyor. SDK 3 kez, senin kodun da 5 kez yeniden deniyor. Sabaha kadar bitmesi gerekiyor. Neyi değiştirirsin?",
+    "wrong": [
+     [
+      "Deneme sayısını 10'a çıkarırım ki hiçbir belge atlanmasın",
+      "Her belge onlarca isteğe dönüşür. Sınırı aşan zaten bu yük."
+     ],
+     [
+      "429 alan belgeleri atlar, sabah elle çalıştırırım",
+      "İş bitmemiş olur. Ertesi gece aynı sorun aynı yerde çıkar."
+     ],
+     [
+      "Bütün belgeleri tek bir dev istekte birleştiririm",
+      "Bağlam sınırına takılır. Bir hata bütün işi baştan başlatır."
+     ]
+    ],
+    "answer": "Denemeyi tek katmana indirir, eşzamanlılığı sınırlarım",
+    "explain": "429 \"çok hızlısın\" demektir; çözüm daha çok denemek değil yavaşlamaktır. İki katman çarpıldığı için bir belge 15 isteğe çıkabiliyordu. Acelesi olmayan işte toplu (batch) API de çoğu sağlayıcıda daha ucuzdur."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Python'da bir komut satırı aracı yaz: klasördeki 20 metni üç kategoriye ayırsın, sonucu Pydantic ile doğrulayıp CSV'ye yazsın, harcanan tokenı göstersin.",
+  "done": [
+   "Aynı anda en çok 5 istek gidiyor",
+   "Yarıda kesip yeniden başlatınca biten dosyalar yeniden gönderilmiyor",
+   "Bozuk yanıt gelen dosya, diğerlerini durdurmadan hata listesine düşüyor"
+  ],
+  "fault": "Zaman sınırını 1 saniyeye indir. Kaç istek gittiğini say ve her birinin hangi katmandan geldiğini bul."
+ },
+ "exam": [
+  {
+   "q": "Destek botu bazen cümlenin ortasında susuyor. HTTP kodu 200, hata kaydı yok. Ekip \"model bozuldu\" diyor. İlk neye bakarsın?",
+   "wrong": [
+    [
+     "Sunucunun bellek ve işlemci grafiğine",
+     "Yanıt 200 ile tamamlanmış. Kaynak sorunu olsa bağlantı hatası görürdün."
+    ],
+    [
+     "Modelin sürüm notlarına",
+     "Bu ancak diğer nedenler elenince sırası gelen, daha uzun bir iştir."
+    ],
+    [
+     "Kullanıcının tarayıcı kayıtlarına",
+     "Arayüz ancak geleni gösterir. Önce sunucunun ne aldığına bak."
+    ]
+   ],
+   "answer": "Yanıttaki durma nedeni alanına",
+   "explain": "Çıktı token sınırına çarpan yanıt başarılı sayılır ama yarımdır. Durma nedeni bunu tek bakışta söyler; çözüm sınırı artırmak ya da yanıtı kısaltmaktır."
+  },
+  {
+   "q": "Ajanın `create_invoice` aracı zaman aşımına uğradı, kod yeniden denedi ve müşteriye iki fatura gitti. Fatura servisi başka ekibin ve yavaşlığı kısa sürede düzelmeyecek. Ne istersin?",
+   "wrong": [
+    [
+     "Zaman sınırını iki dakikaya çıkarmayı",
+     "Çift fatura seyrekleşir ama ağ koptuğunda yine olur."
+    ],
+    [
+     "Yeniden denemeyi bütünüyle kapatmayı",
+     "Bu kez de kaybolan isteklerde fatura hiç kesilmez ve kimse fark etmez."
+    ],
+    [
+     "Faturayı kesmeden önce modele \"emin misin\" diye sormalarını",
+     "Sorun modelin kararı değil. İş yapıldı, yanıtı kayboldu."
+    ]
+   ],
+   "answer": "Her faturada idempotency anahtarı kabul etmelerini",
+   "explain": "Zaman aşımı \"yapılmadı\" değil \"bilmiyorum\" demektir. Yan etkili işte güvenle yeniden denemenin yolu, aynı isteği tanıyan bir anahtardır."
+  },
+  {
+   "q": "Pydantic modelinde `priority: int` var, model bazen \"yüksek\" döndürüyor ve istek 500 veriyor. Yanıtların %3'ü böyle. En sağlam düzeltme hangisi?",
+   "wrong": [
+    [
+     "Alanı `str` yapar, gelen her değeri olduğu gibi kabul ederim",
+     "Hata kaybolmaz, içeri taşınır. Sıralama yapan kod \"yüksek\" ile ne yapacağını bilmez."
+    ],
+    [
+     "Hatayı yakalar, önceliği sessizce 1 yazarım",
+     "Acil talepler fark edilmeden sona düşer."
+    ],
+    [
+     "İsteme \"yalnızca sayı yaz\" cümlesini eklerim",
+     "Oran düşer ama sıfırlanmaz. Kod hâlâ bir söze dayanır."
+    ]
+   ],
+   "answer": "Alanı sabit değer listesine çevirir, şemayı isteğe eklerim",
+   "explain": "Model için doğal olan değer kümesini şemada tanımla ve sağlayıcının yapılandırılmış çıktı özelliğiyle zorla. Doğrulama yine kalır, ama artık istisnayı yakalar."
+  },
+  {
+   "q": "Yeni gelen ekip arkadaşın her istekte `AsyncClient()` açıyor. Yük altında yanıt süresi 300 ms artmış, bazen bağlantı hatası çıkıyor. .NET'teki hangi hatanın aynısı?",
+   "wrong": [
+    [
+     "`DbContext`'i singleton kaydetmek",
+     "O tersidir: paylaşılmaması gereken nesneyi paylaşmaktır."
+    ],
+    [
+     "`async void` kullanmak",
+     "O, hatayı ve bitişi kaybettirir. Bağlantı tüketmez."
+    ],
+    [
+     "`ConfigureAwait(false)` yazmamak",
+     "O, bağlama dönmekle ilgilidir, bağlantı havuzuyla değil."
+    ]
+   ],
+   "answer": "Her çağrıda `new HttpClient()` açmak",
+   "explain": "İki dünyada da bağlantı havuzu istemci nesnesinde yaşar. Nesneyi her istekte kurarsan TLS el sıkışmasını yeniden öder, yük altında portları tüketirsin."
+  },
+  {
+   "q": "50.000 ürün açıklaması çevrilecek, sonuç yarın öğlene kadar yeterli. Bütçe kısıtlı. Nasıl gönderirsin?",
+   "wrong": [
+    [
+     "200 eşzamanlı istekle, bir saatte bitecek biçimde",
+     "Tam fiyat ödersin ve canlı trafiğin hız sınırını yersin."
+    ],
+    [
+     "Tek istekte 50.000 açıklamayla",
+     "Bağlama ve çıktı sınırına sığmaz. Tek hata her şeyi siler."
+    ],
+    [
+     "Sırayla, birer birer",
+     "İstek başına 3 saniye bile 40 saati geçer, öğlene yetişmez."
+    ]
+   ],
+   "answer": "Sağlayıcının toplu (batch) API'siyle",
+   "explain": "Toplu API gecikmeye razı olana daha düşük fiyat ve ayrı kota verir. Süre kısıtı gevşekse ilk bakılacak yer burasıdır."
+  }
+ ],
+ "sources": [
+  {
+   "title": "Python: asyncio geliştirme rehberi",
+   "url": "https://docs.python.org/3/library/asyncio-dev.html"
+  },
+  {
+   "title": "Pydantic belgeleri",
+   "url": "https://docs.pydantic.dev/latest/"
+  },
+  {
+   "title": "AWS: zaman aşımı, yeniden deneme ve jitter",
+   "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"
+  }
+ ]
+}

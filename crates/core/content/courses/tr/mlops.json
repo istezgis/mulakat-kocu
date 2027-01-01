@@ -1,0 +1,672 @@
+{
+ "title": "MLOps",
+ "goal": "Modeli defterden çıkarıp izlenen, geri alınabilen bir hizmete dönüştürürsün.",
+ "lessons": [
+  {
+   "id": "op-ship",
+   "title": "Defterden hizmete",
+   "slides": [
+    {
+     "title": "Yeniden üretilebilirlik",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "d",
+         "t": "Veri sürümü"
+        },
+        {
+         "id": "c",
+         "t": "Kod sürümü"
+        },
+        {
+         "id": "p",
+         "t": "Ayarlar"
+        },
+        {
+         "id": "m",
+         "t": "Model"
+        },
+        {
+         "id": "k",
+         "t": "Kayıt defteri",
+         "s": "aday, canlı"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "\"Benim bilgisayarımda %91'di\" cümlesi burada biter."
+      },
+      {
+       "t": "Hangi veri, hangi kod, hangi ayar. Üçü de kayıtlıysa modeli yeniden üretebilirsin.",
+       "on": "d"
+      },
+      {
+       "t": "Model kayıt defterinde sürüm numarasıyla durur. Canlıdaki hangisi, bir öncekisi hangisi bellidir.",
+       "on": "k"
+      }
+     ]
+    },
+    {
+     "title": "Toplu mu, anlık mı",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "b",
+        "t": "Toplu",
+        "items": [
+         "gece hesapla, tabloya yaz",
+         "basit ve ucuz",
+         "sonuç biraz bayat"
+        ]
+       },
+       {
+        "id": "o",
+        "t": "Anlık",
+        "items": [
+         "istek gelince hesapla",
+         "taze",
+         "gecikme ve nöbet ister"
+        ]
+       },
+       {
+        "id": "s",
+        "t": "Akış",
+        "items": [
+         "olay geldikçe",
+         "en taze, en zor"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Yarın aranacak müşteriler için gece hesabı yeter.",
+       "on": "b"
+      },
+      {
+       "t": "Kart işlemini onaylarken 50 milisaniyen vardır.",
+       "on": "o"
+      },
+      {
+       "t": "Taze olmanın gerçekten para kazandırdığını göstermeden buraya gelme.",
+       "on": "s"
+      }
+     ]
+    },
+    {
+     "title": "İki dünyanın farkı",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Yer",
+       "\"Son 7 gün harcama\" nasıl hesaplanıyor"
+      ],
+      "rows": [
+       {
+        "id": "t",
+        "cells": [
+         "Eğitim",
+         "SQL, gece yarısına kadar, TL"
+        ]
+       },
+       {
+        "id": "s",
+        "cells": [
+         "Canlı",
+         "C# servisi, son 168 saat, kuruş"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Eğitimde gün gün hesaplanmış.",
+       "on": "t"
+      },
+      {
+       "t": "Canlıda başka biri, başka dilde, başka birimle yazmış. Hata vermez, yalnızca yanlış tahmin üretir.",
+       "on": "s"
+      },
+      {
+       "t": "Çare, özelliği tek yerde tanımlamak. Canlıda kullanılan değerleri kaydedip eğitimle karşılaştırmak da bu farkı yakalar."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Yeni model çevrimdışı %6 daha iyi. Canlıda eskisinden kötü. Kod hata vermiyor. Özellikler canlıda yeniden yazılmış. İlk hangi kanıta bakarsın?",
+    "wrong": [
+     [
+      "Modelin ayarlarına, yeni bir arama başlatırım ve en iyisini seçerim",
+      "Model çevrimdışı iyi. Sorun büyük olasılıkla girdide."
+     ],
+     [
+      "Sunucunun işlemci ve bellek grafiğine",
+      "Yavaşlığı gösterir, yanlış tahmini göstermez."
+     ],
+     [
+      "Kullanıcı şikâyetlerinin sayısına",
+      "Kötü olduğunu zaten biliyorsun, nedenini arıyorsun."
+     ]
+    ],
+    "answer": "Aynı müşteriler için iki taraftaki özellik değerlerine",
+    "explain": "100 müşteri seç, iki değeri yan yana koy. Bir sütun yüz kat farklıysa kuruş sorununu beş dakikada bulursun. Karşılaştırmayı kalıcı teste çevir."
+   }
+  },
+  {
+   "id": "op-watch",
+   "title": "İzleme ve yeniden eğitim",
+   "slides": [
+    {
+     "title": "Dünya değişir",
+     "visual": {
+      "kind": "curve",
+      "x": "Ay",
+      "y": "Başarı, %",
+      "lines": [
+       {
+        "id": "a",
+        "t": "Model",
+        "points": [
+         [
+          0.0,
+          90.0
+         ],
+         [
+          20.0,
+          89.0
+         ],
+         [
+          40.0,
+          86.0
+         ],
+         [
+          60.0,
+          80.0
+         ],
+         [
+          80.0,
+          71.0
+         ],
+         [
+          100.0,
+          62.0
+         ]
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Kod aynı, model aynı, başarı düşüyor. Çünkü müşteriler, fiyatlar ve rakipler değişti.",
+       "on": "a"
+      },
+      {
+       "t": "Girdinin değişmesine veri kayması, girdi ile sonucun ilişkisinin değişmesine kavram kayması denir."
+      },
+      {
+       "t": "İlkinde yeni müşteri tipi gelmiştir. İkincisinde aynı müşteri artık başka davranır."
+      }
+     ]
+    },
+    {
+     "title": "Etiket gecikirse",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Ne izlenir",
+       "Ne zaman belli olur"
+      ],
+      "rows": [
+       {
+        "id": "i",
+        "cells": [
+         "Girdi dağılımı, boş oranı",
+         "Dakikalar"
+        ]
+       },
+       {
+        "id": "o",
+        "cells": [
+         "Tahmin dağılımı",
+         "Dakikalar"
+        ]
+       },
+       {
+        "id": "b",
+        "cells": [
+         "İş ölçüsü",
+         "Günler"
+        ]
+       },
+       {
+        "id": "l",
+        "cells": [
+         "Gerçek başarı",
+         "Kredi için aylar"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Kredinin ödenip ödenmediğini 12 ay sonra öğrenirsin. O zamana kadar kör kalamazsın.",
+       "on": "l"
+      },
+      {
+       "t": "Girdideki değişim ilk habercidir.",
+       "on": "i"
+      },
+      {
+       "t": "Dün %3'e \"riskli\" diyen model bugün %14'e diyorsa bir şey oldu.",
+       "on": "o"
+      },
+      {
+       "t": "Her kayma alarmı yeniden eğitim demek değildir. Önce bozuk bir veri hattı mı diye bak."
+      }
+     ]
+    },
+    {
+     "title": "Güvenli değişim",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "t",
+         "t": "Yeniden eğit"
+        },
+        {
+         "id": "c",
+         "t": "Canlıyla karşılaştır"
+        },
+        {
+         "id": "s",
+         "t": "Gölgede çalıştır"
+        },
+        {
+         "id": "p",
+         "t": "%5 trafik"
+        },
+        {
+         "id": "f",
+         "t": "Tamamı"
+        }
+       ]
+      ],
+      "back": "Kötüyse önceki sürüm"
+     },
+     "say": [
+      {
+       "t": "Yeniden eğitim otomatik olabilir.",
+       "on": "t"
+      },
+      {
+       "t": "Yayına alma kararı ise bir kapıdan geçer: aynı test kümesinde canlıdakini geçti mi?",
+       "on": "c"
+      },
+      {
+       "t": "Gölgede gerçek istekleri yanıtlar, sonucu kimse kullanmaz.",
+       "on": "s"
+      },
+      {
+       "t": "Önceki sürüm her an dönmeye hazır bekler.",
+       "on": "f"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Sabah alarm: kredi modeli dün %4 ret verirken bugün %31 ret veriyor. Model değişmedi. Gelir sütunu dün gece %70 boş gelmiş. İlk ne yaparsın?",
+    "wrong": [
+     [
+      "Modeli bugünün verisiyle yeniden eğitirim, yeni duruma uyum sağlar",
+      "Bozuk veriyi öğretirsin. Hat düzelince model bozuk kalır."
+     ],
+     [
+      "Ret eşiğini düşürür, oranı %4'e getiririm",
+      "Sayı düzelir, kimlerin reddedildiği rastgele olur."
+     ],
+     [
+      "Kayma doğaldır, bir hafta izlerim",
+      "Bugün yüzlerce kişi haksız reddedilir."
+     ]
+    ],
+    "answer": "Kararları beklemeye alıp gelir hattını onartırım",
+    "explain": "Model girdiye sadık kaldı, girdi bozuk. Önce zararı durdur, etkilenen başvuruları bul ve yeniden değerlendir. Boş oranına sınır koyan denetim bunu kapıda yakalardı."
+   }
+  },
+  {
+   "id": "op-pipe",
+   "title": "Boru hattı ve otomatik yayın",
+   "slides": [
+    {
+     "title": "Elle yapılan her adım",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "data",
+         "t": "Veri denetimi",
+         "s": "şema, aralık"
+        },
+        {
+         "id": "feat",
+         "t": "Özellik",
+         "s": "tek tanım"
+        },
+        {
+         "id": "train",
+         "t": "Eğit"
+        },
+        {
+         "id": "gate",
+         "t": "Kapı",
+         "s": "eskiden iyi mi"
+        },
+        {
+         "id": "reg",
+         "t": "Kayıt",
+         "s": "sürüm, köken"
+        },
+        {
+         "id": "ship",
+         "t": "Yayın",
+         "s": "gölge, %5"
+        }
+       ]
+      ],
+      "back": "Kayma alarmı yeni eğitimi başlatır"
+     },
+     "say": [
+      {
+       "t": "Bozuk veriyle eğitim de başarıyla biter. O yüzden denetim en başta durur.",
+       "on": "data"
+      },
+      {
+       "t": "Aynı özelliği eğitimde Python'la, canlıda Java'yla yazarsan iki farklı sayı çıkar.",
+       "on": "feat"
+      },
+      {
+       "t": "Yeni model, canlıdakinden ve basit tabandan iyi değilse yayınlanmaz.",
+       "on": "gate"
+      },
+      {
+       "t": "Kayıtta modelin hangi veri ve hangi kodla üretildiği yazar. Geri dönüş tek satır olur.",
+       "on": "reg"
+      }
+     ]
+    },
+    {
+     "title": "Kaymayı ne zaman ciddiye alırsın",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Gördüğün",
+       "Anlamı",
+       "Yapılacak"
+      ],
+      "rows": [
+       {
+        "id": "a",
+        "cells": [
+         "PSI 0,1'in altı",
+         "Dağılım benzer",
+         "Bir şey yapma"
+        ]
+       },
+       {
+        "id": "b",
+        "cells": [
+         "PSI 0,1 ile 0,25",
+         "Kayma başlamış",
+         "İncele, etiketi bekle"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "PSI 0,25'in üstü",
+         "Büyük kayma",
+         "Nedenini bul, sonra eğit"
+        ]
+       },
+       {
+        "id": "d",
+        "cells": [
+         "Özellik aynı, hata artıyor",
+         "İlişki değişmiş",
+         "Yeni veriyle yeniden kur"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "PSI iki dağılımın farkını tek sayıya indirir. Bu eşikler yaygın bir alışkanlıktır, yasa değildir.",
+       "on": "a"
+      },
+      {
+       "t": "Hemen eğitme. Bozuk veri hattı da aynı alarmı verir.",
+       "on": "c"
+      },
+      {
+       "t": "En tehlikelisi budur. Girdiler normal görünür, dünya değişmiştir. Ancak etiketle yakalanır.",
+       "on": "d"
+      }
+     ]
+    },
+    {
+     "title": "Neyi sınarsın",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "unit",
+        "t": "Özellik kodu",
+        "s": "tek satırda elle hesapla karşılaştır"
+       },
+       {
+        "id": "data",
+        "t": "Veri sözleşmesi",
+        "s": "boş, aralık, tür"
+       },
+       {
+        "id": "model",
+        "t": "Model davranışı",
+        "s": "fiyat artınca talep artmasın"
+       },
+       {
+        "id": "e2e",
+        "t": "Uçtan uca",
+        "s": "küçük veriyle bütün hat"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Hesabı elle bilinen üç satırla sına.",
+       "on": "unit"
+      },
+      {
+       "t": "Kaynak ekip sütunu değiştirince hat burada dursun.",
+       "on": "data"
+      },
+      {
+       "t": "Yönü belli olan ilişkileri sına. Ortalama puan bunları göstermez.",
+       "on": "model"
+      },
+      {
+       "t": "Yüz satırlık veriyle beş dakikada çalışan bir hat, hatayı geceden önce bulur.",
+       "on": "e2e"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Her hata artışında otomatik yeniden eğitim kurdunuz. Salı gecesi kaynak tabloda fiyatlar kuruş olarak geldi. Model yeniden eğitildi, kapıdan geçti ve yayınlandı. Kapı neden durdurmadı?",
+    "wrong": [
+     [
+      "Kapının eşiği fazla düşüktü",
+      "Eşik ne olursa olsun, bozuk veri bozuk veriyle sınanınca tutarlı görünür."
+     ],
+     [
+      "Model yeterince karmaşık değildi, kuruşu anlayamadı",
+      "Anlaması gerekmiyor. Veri hiç gelmemeliydi."
+     ],
+     [
+      "Yeniden eğitim çok sık yapılıyordu",
+      "Ayda bir de olsa aynı gece denk gelse aynı sonuç çıkar."
+     ]
+    ],
+    "answer": "Sınama verisi de aynı bozuk tablodan geliyordu",
+    "explain": "Kapıdan önce veri denetimi gerekir: ortalama fiyat bir günde 100 kat artamaz. Sınama kümesinin bir parçasını da dondurulmuş, elle doğrulanmış veriden tut."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Bir modeli API olarak yayınla. Kayıt defteri, girdi denetimi, kayma raporu ve geri alma adımı olsun.",
+  "done": [
+   "Tek komutla önceki sürüme dönüyorsun",
+   "Bozuk girdi modele ulaşmadan reddediliyor",
+   "Haftalık rapor, girdi ve tahmin dağılımını gösteriyor"
+  ],
+  "fault": "Canlıda bir özelliğin birimini değiştir (TL yerine kuruş). Kaç dakikada, hangi göstergeden fark ediyorsun?"
+ },
+ "exam": [
+  {
+   "q": "Her gece otomatik yeniden eğitilen öneri modeli dün bozuk veriyle eğitildi ve sabah boş öneriler gösterdi. Ekip otomasyonu kapatmak istiyor. Ne dersin?",
+   "wrong": [
+    [
+     "Kapatalım, elle eğitmek daha güvenli",
+     "İnsan da bozuk veriyi görmeyebilir. Üstelik haftalarca unutulur."
+    ],
+    [
+     "Kalsın, böyle geceler nadir olur",
+     "Nadir ama bütün kullanıcılar etkilenir. Kapı ucuz."
+    ],
+    [
+     "Kalsın, ama haftada bire indirelim",
+     "Riski seyreltir, bozuk modeli yine yayınlar."
+    ]
+   ],
+   "answer": "Otomasyon kalsın, yayından önce başarı kapısı koyalım",
+   "explain": "Eğitmek ile yayınlamak ayrı kararlardır. Veri denetimi, canlıyla karşılaştırma ve boş sonuç testi geçilmezse dünkü model kalır."
+  },
+  {
+   "q": "Anlık model 40 ms'de yanıtlamalı. Ölçtün: özellikleri 6 tablodan toplamak 210 ms, tahmin 8 ms. Ne yaparsın?",
+   "wrong": [
+    [
+     "Modeli daha küçüğüyle değiştiririm",
+     "8 ms'nin hepsini kazansan 210 kalır."
+    ],
+    [
+     "Tahmini GPU'ya taşırım",
+     "Aynı: darboğaz tahmin değil."
+    ],
+    [
+     "Sınırın 250 ms yapılmasını isterim",
+     "Kart onayında süre pazarlık konusu değil."
+    ]
+   ],
+   "answer": "Özellikleri önceden hesaplayıp hızlı depoda tutarım",
+   "explain": "En büyük dilime git. Redis gibi bir depoda hazır duran özellikler tek okumayla gelir. Hangisi ne kadar bayat olabilir, tek tek belirle."
+  },
+  {
+   "q": "Model bir yıldır canlıda, izleme yok. Yönetim \"hâlâ iyi mi?\" diye soruyor. Sonuçlar 30 günde belli oluyor. En hızlı dürüst yanıt?",
+   "wrong": [
+    [
+     "Eğitimdeki başarı raporunu göstermek",
+     "Bir yıl önceki dünyanın karnesi."
+    ],
+    [
+     "Modeli yeni veriyle eğitip yeni puanı sunmak, en güncel bilgi olarak",
+     "Canlıdakinin hâlini söylemez."
+    ],
+    [
+     "Kullanıcı şikâyeti olmadığına göre iyi demek",
+     "Sessizlik, kimsenin bakmadığı anlamına da gelir."
+    ]
+   ],
+   "answer": "30 günden eski tahminleri gerçekleşenle eşleştirmek",
+   "explain": "Tahminler kaydedildiyse bu bir öğleden sonralık iştir. Kaydedilmediyse bugün başla, 30 gün sonra yanıtın olur. Bunu da açıkça söyle."
+  },
+  {
+   "q": "Kayma alarmı haftada 40 kez çalıyor, ekip artık bakmıyor. 200 özellik ayrı ayrı izleniyor. Ne değiştirirsin?",
+   "wrong": [
+    [
+     "Alarmları her sabah okuyan bir nöbetçi koyarım, sırayla değişirler",
+     "40 boş alarmı okuyan da bir ay sonra bakmaz."
+    ],
+    [
+     "Bütün eşikleri iki katına çıkarırım",
+     "Önemli özellikteki gerçek kaymayı da susturursun."
+    ],
+    [
+     "Alarmları kapatır, ayda bir rapor alırım",
+     "Kredi örneğindeki gibi bir sabahı bir ay sonra görürsün."
+    ]
+   ],
+   "answer": "En etkili özelliklere ve tahmin dağılımına indiririm",
+   "explain": "Alarm, birinin bir şey yapması gerektiğinde çalar. Modele etkisi olmayan özelliğin kayması rapora yazılır, kimseyi uyandırmaz."
+  },
+  {
+   "q": "Veri bilimci modeli defterde teslim etti: 900 satır, elle sırayla çalışıyor, içinde veritabanı parolası. Ürün pazartesi istiyor, bugün perşembe. Ne yaparsın?",
+   "wrong": [
+    [
+     "Defteri olduğu gibi sunucuda zamanlarım",
+     "Parola açıkta, hücre sırası şansa kalır."
+    ],
+    [
+     "Baştan, temiz bir mikro hizmet olarak yazarım, testleriyle birlikte",
+     "Doğru hedef, pazartesiye yetişmez."
+    ],
+    [
+     "Pazartesi olmaz derim, iki ay isterim",
+     "Değerin çoğu toplu işle üç günde çıkar."
+    ]
+   ],
+   "answer": "Parolayı iptal eder, gece çalışan toplu iş olarak çıkarırım",
+   "explain": "En küçük güvenli adım: parola kasaya, defter tek bir betiğe, çıktı tabloya. Anlık hizmete gerek var mı, onu kullanım gösterdikten sonra konuş."
+  },
+  {
+   "q": "14 modelin var, her biri ayrı defterden elle yayınlanıyor. Ayda iki olay yaşıyorsunuz, hep farklı modelde. İki kişilik ekip, üç ay. Ne kurarsın?",
+   "wrong": [
+    [
+     "14 model için aynı anda geçiş planı, üç ayda hepsi biter",
+     "İki kişiyle üçüncü haftada yarım kalmış 14 geçişin olur."
+    ],
+    [
+     "Her modele ayrı nöbetçi",
+     "Olayı çabuk duyarsın, sayısını azaltmazsın."
+    ],
+    [
+     "Hazır bir platform satın alıp modelleri olduğu gibi taşımak",
+     "Elle yapılan adımlar yeni ekranda yine elle yapılır."
+    ]
+   ],
+   "answer": "Ortak şablon ve tek kayıt, en riskli üç modelden başlayarak",
+   "explain": "Şablon; veri denetimi, kapı, kayıt ve geri dönüşü bedavaya getirir. Üç model geçince şablonun eksiğini öğrenirsin, kalan on biri hızlanır."
+  }
+ ],
+ "sources": [
+  {
+   "title": "MLflow belgeleri",
+   "url": "https://mlflow.org/docs/latest/"
+  },
+  {
+   "title": "Google: ML'nin kuralları",
+   "url": "https://developers.google.com/machine-learning/guides/rules-of-ml"
+  },
+  {
+   "title": "Gizli teknik borç makalesi",
+   "url": "https://papers.nips.cc/paper_files/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html"
+  }
+ ]
+}

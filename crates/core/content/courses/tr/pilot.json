@@ -1,0 +1,482 @@
+{
+ "title": "Pilottan canlıya",
+ "goal": "Gösterimde parlayan işi, her gün kullanılan ve parası ödenen bir sisteme çevirirsin.",
+ "lessons": [
+  {
+   "id": "pi-run",
+   "title": "Pilotu kurmak",
+   "slides": [
+    {
+     "title": "Neden çoğu pilot ölür",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "d",
+         "t": "Gösterim",
+         "s": "seçilmiş 5 örnek"
+        },
+        {
+         "id": "p",
+         "t": "Pilot",
+         "s": "gerçek veri"
+        },
+        {
+         "id": "c",
+         "t": "Canlı",
+         "s": "herkes, her gün"
+        },
+        {
+         "id": "v",
+         "t": "Değer",
+         "s": "ölçülmüş"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Gösterim, en iyi beş örneği gösterir. Alkış buradan gelir.",
+       "on": "d"
+      },
+      {
+       "t": "Gerçek veride yazım hatası, eksik alan ve tuhaf istek vardır.",
+       "on": "p"
+      },
+      {
+       "t": "Canlıda yetki, izleme, destek ve eğitim gerekir. Pilotta ertelenen her şey burada çıkar.",
+       "on": "c"
+      },
+      {
+       "t": "Sahibi ve ölçüsü olmayan pilot, başarılı olsa bile unutulur.",
+       "on": "v"
+      }
+     ]
+    },
+    {
+     "title": "Haftalık ritim",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Hafta",
+       "İş",
+       "Çıktı"
+      ],
+      "rows": [
+       {
+        "id": "a",
+        "cells": [
+         "1",
+         "Bugünü ölç, 50 gerçek örnek",
+         "Başlangıç değeri"
+        ]
+       },
+       {
+        "id": "b",
+        "cells": [
+         "2",
+         "En ince uçtan uca yol",
+         "İlk gerçek kullanıcı"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "3-4",
+         "Her gün hata oku, düzelt",
+         "Test kümesi"
+        ]
+       },
+       {
+        "id": "d",
+        "cells": [
+         "5",
+         "Yük, yetki, geri alma",
+         "Canlı hazırlığı"
+        ]
+       },
+       {
+        "id": "e",
+        "cells": [
+         "6",
+         "Sonucu sun",
+         "Genişlet, düzelt ya da dur"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Başlangıcı ölçmeden kod yazma.",
+       "on": "a"
+      },
+      {
+       "t": "İkinci hafta çirkin ama gerçek bir şey çalışsın.",
+       "on": "b"
+      },
+      {
+       "t": "Kullanıcının karşısında her gün küçük bir düzelme, büyük bir sürümden daha çok güven verir.",
+       "on": "c"
+      },
+      {
+       "t": "Durma da geçerli bir sonuçtur. Ucuza öğrenmiş olursun.",
+       "on": "e"
+      }
+     ]
+    },
+    {
+     "title": "Özerklik merdiveni",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "s",
+        "t": "Gölge",
+        "s": "önerir, kimse görmez"
+       },
+       {
+        "id": "d",
+        "t": "Taslak",
+        "s": "insan düzeltip gönderir"
+       },
+       {
+        "id": "a",
+        "t": "Onaylı",
+        "s": "insan tek tuşla onaylar"
+       },
+       {
+        "id": "f",
+        "t": "Kendi yapar",
+        "s": "küçük tutarda, geri alınabilir"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Önce gölgede çalış, insanla karşılaştır.",
+       "on": "s"
+      },
+      {
+       "t": "Taslakta düzeltme oranını ölç.",
+       "on": "d"
+      },
+      {
+       "t": "Oran düşünce ve hata geri alınabiliyorsa bir basamak çık.",
+       "on": "f"
+      },
+      {
+       "t": "Basamağı takvim değil, ölçü belirler."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Pilot bitti: süre 9 dakikadan 5'e indi, temsilciler seviyor. Ama yanıtların %4'ünde yanlış iade tutarı var ve bunu temsilci düzeltiyor. Müdür \"otomatik gönderelim\" diyor. Önerin?",
+    "wrong": [
+     [
+      "Otomatik gönderelim, %96 insan hatasından iyi",
+      "Ölçülmedi. Yanlış tutar para ve itibar kaybıdır."
+     ],
+     [
+      "Hayır, %100 olana kadar taslakta kalalım",
+      "%100 gelmez. Değerin yarısı masada kalır."
+     ],
+     [
+      "Modeli büyütüp yeniden altı haftalık pilot yapalım",
+      "Kanıt var, risk tek bir yerde toplanmış. Onu ayırmak yeter."
+     ]
+    ],
+    "answer": "Tutarsız yanıtlar otomatik, tutar içerenler onayla",
+    "explain": "Riski ortalama değil türe göre böl. Tutarı da modele yazdırma, kural motoru hesaplasın, model yalnızca cümleyi kursun."
+   }
+  },
+  {
+   "id": "pi-live",
+   "title": "Canlıya ve devre",
+   "slides": [
+    {
+     "title": "Açılış planı",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "a",
+         "t": "10 kişi"
+        },
+        {
+         "id": "b",
+         "t": "Bir ekip"
+        },
+        {
+         "id": "c",
+         "t": "Bir şube"
+        },
+        {
+         "id": "d",
+         "t": "Herkes"
+        }
+       ]
+      ],
+      "back": "Ölçü bozulursa bir adım geri"
+     },
+     "say": [
+      {
+       "t": "Her adımda en çok yakınan kişiyi de içeri al. Sorunları o bulur.",
+       "on": "a"
+      },
+      {
+       "t": "Ekip içinden bir kişi, komşusuna yardım eden kişi olsun.",
+       "on": "b"
+      },
+      {
+       "t": "Herkese açıldığında şaşıracak bir şey kalmamış olmalı.",
+       "on": "d"
+      }
+     ]
+    },
+    {
+     "title": "Devretmek",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Belge",
+       "Kime",
+       "Boyu"
+      ],
+      "rows": [
+       {
+        "id": "r",
+        "cells": [
+         "İşletme kılavuzu",
+         "BT",
+         "Alarm gelince ne yapılır, 2 sayfa"
+        ]
+       },
+       {
+        "id": "e",
+        "cells": [
+         "Test kümesi",
+         "Ürün sahibi",
+         "Kim, ne zaman günceller"
+        ]
+       },
+       {
+        "id": "k",
+        "cells": [
+         "Karar kaydı",
+         "Sonraki mühendis",
+         "Neden böyle yaptık"
+        ]
+       },
+       {
+        "id": "u",
+        "cells": [
+         "Kullanım",
+         "Çalışan",
+         "Tek sayfa, ekran görüntüsüyle"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Gece üçte okunacakmış gibi yaz. Kısa cümle, hazır komut.",
+       "on": "r"
+      },
+      {
+       "t": "Test kümesinin sahibi yoksa sistem altı ayda çürür.",
+       "on": "e"
+      },
+      {
+       "t": "Denediğin ve vazgeçtiğin yolu da yaz. Bir sonraki kişi aynı ayı kaybetmesin.",
+       "on": "k"
+      }
+     ]
+    },
+    {
+     "title": "Değeri göstermek",
+     "visual": {
+      "kind": "bars",
+      "unit": "ayda, bin TL",
+      "bars": [
+       {
+        "id": "a",
+        "t": "Kazanılan süre",
+        "v": 420.0
+       },
+       {
+        "id": "b",
+        "t": "Azalan hata",
+        "v": 90.0
+       },
+       {
+        "id": "c",
+        "t": "Model maliyeti",
+        "v": 35.0
+       },
+       {
+        "id": "d",
+        "t": "Bakım",
+        "v": 60.0
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Kazanılan süreyi paraya çevir ama dürüst ol. Her kazanılan dakika işe dönüşmez.",
+       "on": "a"
+      },
+      {
+       "t": "Maliyeti sen söyle, başkası sormadan.",
+       "on": "c"
+      },
+      {
+       "t": "\"Ayda net 400 bin, varsayımlarımız şunlar\" cümlesi, genişleme kararını kolaylaştırır."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Üç aylık işin sonunda müşteride sistemi bilen tek kişi sensin. Yeni müşteriye geçmen gerekiyor, iki haftan var. Ne yaparsın?",
+    "wrong": [
+     [
+      "Ayrıntılı bir belge yazar, teslim ederim ve bir saatlik sunum yaparım",
+      "Okunmamış belge ilk olayda işe yaramaz. Denenmesi gerekir."
+     ],
+     [
+      "Numaramı bırakırım, gerekirse ararlar",
+      "İki müşterin olur ve hiçbirinden ayrılamazsın."
+     ],
+     [
+      "Ayrılmayı ertelerim, sistem çok kritik",
+      "Bağımlılık her hafta büyür."
+     ]
+    ],
+    "answer": "Alarmı ve ilk olayı onlar çözer, ben yanlarında izlerim",
+    "explain": "Devir, bilginin aktarılması değil, işin başkası tarafından yapılmasıdır. Küçük bir arızayı bilerek çıkar, onlar çözsün, kılavuzun eksiğini birlikte tamamlayın."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Daha önce yaptığın bir projeye tek sayfalık canlı hazırlık listesi, iki sayfalık işletme kılavuzu ve değer hesabı yaz.",
+  "done": [
+   "Kılavuzla, sistemi bilmeyen biri bir arızayı çözdü",
+   "Değer hesabında varsayımlar yazılı",
+   "Geri alma adımını gerçekten denedin"
+  ],
+  "fault": "Kılavuzdan bir adımı sil ve başka birine uygulat. Nerede takılıyor?"
+ },
+ "exam": [
+  {
+   "q": "Gösterim yarın. Canlı sistem ara sıra 15 saniye gecikiyor. Ekip, yanıtları önceden kaydedip canlıymış gibi göstermeyi öneriyor. Ne yaparsın?",
+   "wrong": [
+    [
+     "Kayıtla gösteririm, sonra düzeltiriz",
+     "Anlaşılırsa bütün sayıların sorgulanır."
+    ],
+    [
+     "Gösterimi iptal ederim, hazır değiliz",
+     "15 saniyelik gecikme iptal nedeni değil. Güven yine azalır."
+    ],
+    [
+     "Gecikmeyi gizlemek için ekranda animasyon oynatırım, soran olmaz",
+     "Soran olursa yine aynı yere gelirsin."
+    ]
+   ],
+   "answer": "Canlı gösterir, gecikmeyi söyler, kaydı yedek tutarım",
+   "explain": "\"Yoğun saatte 15 saniye, nedeni bu, şu tarihte 4 saniye\" cümlesi mühendise güven verir. Kayıt gerekiyorsa üstünde \"kayıt\" yazsın."
+  },
+  {
+   "q": "Pilot sayıları harika ama yalnızca gönüllü 8 temsilciyle ölçüldü. Müdür 200 kişiye açmak istiyor. Neyi kontrol edersin?",
+   "wrong": [
+    [
+     "Sunucunun 200 kişiyi kaldırıp kaldırmadığını, yeter",
+     "Gerekli ama değer sorusunu yanıtlamaz."
+    ],
+    [
+     "Hiçbir şeyi, 8 kişi yeterli kanıt",
+     "Gönüllüler meraklı ve hızlıdır. Ortalama temsilci farklıdır."
+    ],
+    [
+     "Aynı 8 kişiyle bir ay daha ölçerim",
+     "Aynı yanlılığı daha kesin ölçersin."
+    ]
+   ],
+   "answer": "İsteksiz bir ekipte aynı kazancın sürüp sürmediğini",
+   "explain": "İkinci adım bir ekip, en az yarısı kuşkucu. Orada da tutuyorsa 200 kişiye rahat açarsın, tutmuyorsa nedenini 20 kişide öğrenirsin."
+  },
+  {
+   "q": "Canlının ilk günü: sistem 40 müşteriye yanlış teslim tarihi yazdı. Öğlen fark ettin. Müşterin henüz bilmiyor. Ne yaparsın?",
+   "wrong": [
+    [
+     "Önce düzeltir, akşam çözülmüş olarak anlatırım",
+     "O 40 kişi müşterini öğleden sonra arar. Senden duymamış olur."
+    ],
+    [
+     "Küçük sayı, haftalık rapora yazarım",
+     "40 kızgın müşteri küçük değil."
+    ],
+    [
+     "Hatanın modelden kaynaklandığını açıklarım",
+     "Doğru olabilir, kimseye yardım etmez."
+    ]
+   ],
+   "answer": "Durdurur, hemen arar, 40 kişilik listeyi ve planı veririm",
+   "explain": "İlk arama üç cümle: ne oldu, kim etkilendi, şimdi ne yapıyoruz. Bir sonraki bilginin saatini ver ve o saatte ara. Güven hatasızlıktan değil bundan gelir."
+  },
+  {
+   "q": "Altı hafta bitti, ana ölçü kıpırdamadı. Ekip iki hafta daha istiyor ama ne değişeceğini söyleyemiyor. Müşteri ilişkisi iyi. Ne önerirsin?",
+   "wrong": [
+    [
+     "İki hafta daha, ilişki iyi, sorun olmaz",
+     "Yeni varsayım yoksa sonuç da yeni olmaz. Güveni harcarsın."
+    ],
+    [
+     "Ölçüyü değiştirip başarılı göstermeyi",
+     "Fark edildiği gün yalnız bu proje bitmez."
+    ],
+    [
+     "Kapsamı büyütüp altı aylık proje yapmayı, zamanla sonuç çıkacağı için",
+     "İşe yaramayanı büyütürsün."
+    ]
+   ],
+   "answer": "Durmayı ve öğrendiklerimizle başka bir işe geçmeyi",
+   "explain": "Baştan yazılmış durma ölçüsü bu konuşmayı kolaylaştırır. \"Veri bu işi taşımıyor, ama şu iş taşıyor\" diyen mühendis bir sonraki projeyi de alır."
+  },
+  {
+   "q": "Müşteri tek bir şirkete özel bir özellik istiyor, ay sonunda imza atacak. Ürün ekibin \"yol haritasını bozar\" diyor. Ne yaparsın?",
+   "wrong": [
+    [
+     "Ayrı bir dalda özel sürüm yaparım",
+     "İmza gelir, her güncellemede iki ürün bakarsın."
+    ],
+    [
+     "Ürün ekibini dinler, reddederim",
+     "İmzayı ve belki on müşterinin ortak ihtiyacını kaçırırsın."
+    ],
+    [
+     "Söz verir, sonra ürün ekibini ikna ederim, önce imza gelsin",
+     "İki tarafın güvenini aynı anda riske atarsın."
+    ]
+   ],
+   "answer": "Altındaki genel ihtiyacı bulur, ayarla çözerim",
+   "explain": "\"Her cuma PDF rapor\" isteğinin altında \"zamanlanmış dışa aktarma\" vardır. Sahada gördüğün, ürüne dönüşürse FDE'nin gerçek çarpanı budur."
+  }
+ ],
+ "sources": [
+  {
+   "title": "Google: yayın hazırlık listesi",
+   "url": "https://sre.google/sre-book/launch-checklist/"
+  },
+  {
+   "title": "Anthropic: müşteri destek ajanı rehberi",
+   "url": "https://platform.claude.com/docs/en/about-claude/use-case-guides/customer-support-chat"
+  },
+  {
+   "title": "Diátaxis: belge yazımı",
+   "url": "https://diataxis.fr/"
+  }
+ ]
+}

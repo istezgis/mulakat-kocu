@@ -1,0 +1,458 @@
+{
+ "title": "Ajan mimarileri",
+ "goal": "Bir iş için en basit yeterli ajan düzenini seçer, uzun süren işi güvenle yürütürsün.",
+ "lessons": [
+  {
+   "id": "aa-pattern",
+   "title": "Beş düzen",
+   "slides": [
+    {
+     "title": "Basitten karmaşığa",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Düzen",
+       "Nasıl",
+       "Örnek"
+      ],
+      "rows": [
+       {
+        "id": "c",
+        "cells": [
+         "Zincir",
+         "Adım adım, arada denetim",
+         "Taslak, denetim, çeviri"
+        ]
+       },
+       {
+        "id": "r",
+        "cells": [
+         "Yönlendirme",
+         "Önce türü bul",
+         "İade mi, teknik mi"
+        ]
+       },
+       {
+        "id": "p",
+        "cells": [
+         "Paralel",
+         "Böl ya da oyla",
+         "Kodu 3 açıdan incele"
+        ]
+       },
+       {
+        "id": "o",
+        "cells": [
+         "Yönetici-işçi",
+         "Alt işleri model belirler",
+         "Çok dosyalı değişiklik"
+        ]
+       },
+       {
+        "id": "e",
+        "cells": [
+         "Yap-eleştir",
+         "Bir üretir, biri puanlar",
+         "Çeviri iyileştirme"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Adımlar belliyse zincir kur. Her halkanın arasına kod denetimi girebilir.",
+       "on": "c"
+      },
+      {
+       "t": "Türler çok farklıysa her birine ayrı istem ver.",
+       "on": "r"
+      },
+      {
+       "t": "Alt işler önceden bilinmiyorsa planı modele bırak.",
+       "on": "o"
+      },
+      {
+       "t": "Eleştiren somut ölçütle bakmalı. \"Daha iyi yap\" döngüsü paradan başka bir şey üretmez.",
+       "on": "e"
+      },
+      {
+       "t": "Tam ajan bu listenin sonundadır. Çoğu ürün ilk üçüyle çözülür."
+      }
+     ]
+    },
+    {
+     "title": "Seçim ağacı",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "k",
+         "t": "Adımlar belli mi?"
+        },
+        {
+         "id": "z",
+         "t": "Evet",
+         "s": "zincir"
+        }
+       ],
+       [
+        {
+         "id": "k2",
+         "t": "Türler belli mi?"
+        },
+        {
+         "id": "y",
+         "t": "Evet",
+         "s": "yönlendirme"
+        }
+       ],
+       [
+        {
+         "id": "k3",
+         "t": "Sonuç denetlenebilir mi?"
+        },
+        {
+         "id": "a",
+         "t": "Evet",
+         "s": "ajan"
+        },
+        {
+         "id": "h",
+         "t": "Hayır",
+         "s": "insanla birlikte"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "İlk soru adımlar.",
+       "on": "k"
+      },
+      {
+       "t": "Son soru en önemlisi. Sonucu otomatik denetleyemiyorsan tam özerklik verme.",
+       "on": "k3"
+      },
+      {
+       "t": "O zaman model hazırlasın, insan karar versin.",
+       "on": "h"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Günde 2.000 sözleşmeden 12 alan çıkarılıp kurallarla denetleniyor, hatalılar insana gidiyor. Danışman \"çok ajanlı sistem\" öneriyor. Ne seçersin?",
+    "wrong": [
+     [
+      "Okuyan, denetleyen ve karar veren üç ajan, aralarında konuşarak",
+      "Denetim zaten kuralla yapılıyor. Konuşma token'ı ve belirsizlik eklersin."
+     ],
+     [
+      "Tek ajan, bütün araçlarla serbest",
+      "Yol belli. Serbestlik yalnızca değişkenlik getirir."
+     ],
+     [
+      "Yönetici ajan, sözleşme başına işçi açsın",
+      "Paralellik için kuyruk ve işçi yeter. Karar verecek bir şey yok."
+     ]
+    ],
+    "answer": "Zincir: çıkar, kodla denetle, kalanı insana ver",
+    "explain": "Mimari övgü değil gereksinim ister. Zincirin her halkası ayrı test edilir, süresi ve maliyeti öngörülür."
+   }
+  },
+  {
+   "id": "aa-durable",
+   "title": "Uzun iş ve çok ajan",
+   "slides": [
+    {
+     "title": "Dayanıklı yürütme",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "o",
+         "t": "Yürütücü",
+         "s": "adım günlüğü"
+        },
+        {
+         "id": "a1",
+         "t": "Ara"
+        },
+        {
+         "id": "a2",
+         "t": "Yaz"
+        },
+        {
+         "id": "h",
+         "t": "Onay bekle",
+         "s": "2 gün"
+        },
+        {
+         "id": "a3",
+         "t": "Gönder"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Yürütücü her adımın sonucunu günlüğe yazar. Süreç ölse de günlük kalır.",
+       "on": "o"
+      },
+      {
+       "t": "İnsan onayını iki gün bekleyebilir. Beklerken bellek tutmaz.",
+       "on": "h"
+      },
+      {
+       "t": "Yeniden başlarsa biten adımı günlükten okur, tekrar çalıştırmaz.",
+       "on": "a3"
+      },
+      {
+       "t": "Yürütücü kodunda rastgele sayı ya da saat okuma. Yeniden oynatınca aynı yolu izlemesi gerekir."
+      }
+     ]
+    },
+    {
+     "title": "Çok ajanda bağlam",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "s",
+        "t": "Ortak geçmiş",
+        "items": [
+         "herkes her şeyi görür",
+         "pahalı",
+         "dikkat dağılır"
+        ]
+       },
+       {
+        "id": "i",
+        "t": "Ayrık bağlam",
+        "items": [
+         "her işçi kendi işini görür",
+         "özet döndürür",
+         "ayrıntı kaybolabilir"
+        ]
+       },
+       {
+        "id": "f",
+        "t": "Dosya üzerinden",
+        "items": [
+         "sonucu dosyaya yaz",
+         "adresini paylaş"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Beş ajan ortak geçmişle çalışırsa aynı metne beş kez para ödersin.",
+       "on": "s"
+      },
+      {
+       "t": "İşçi temiz bağlamla başlar, yalnızca sonucu döndürür.",
+       "on": "i"
+      },
+      {
+       "t": "Uzun çıktıyı konuşmaya dökme. Dosyaya yaz, yolunu ver.",
+       "on": "f"
+      }
+     ]
+    },
+    {
+     "title": "Ortak standartlar",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Katman",
+       "Ne bağlar",
+       "Örnek"
+      ],
+      "rows": [
+       {
+        "id": "m",
+        "cells": [
+         "MCP",
+         "Ajanı araca",
+         "CRM, dosya, arama"
+        ]
+       },
+       {
+        "id": "a",
+        "cells": [
+         "A2A",
+         "Ajanı ajana",
+         "Başka şirketin ajanı"
+        ]
+       },
+       {
+        "id": "s",
+        "cells": [
+         "Beceri",
+         "Ajana yöntem",
+         "Nasıl rapor yazılır"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Araç için MCP.",
+       "on": "m"
+      },
+      {
+       "t": "Başka birinin ajanıyla konuşmak için A2A. Aynı programın içindeki iki ajan için gerekmez, işlev çağrısı yeter.",
+       "on": "a"
+      },
+      {
+       "t": "Beceri bir bilgi dosyasıdır. Gerektiğinde okunur, bağlamı boş yere doldurmaz.",
+       "on": "s"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Ajan, tedarikçiden teklif isteyip yanıt bekliyor, bazen 3 gün. Şu an süreç bellekte açık duruyor ve her yayında işler kayboluyor. Ekip dört kişi, .NET biliyor. Ne kurarsın?",
+    "wrong": [
+     [
+      "Yayınları üç günde bire indirmek",
+      "Çökme yine olur, ekip de yavaşlar."
+     ],
+     [
+      "Her dakika posta kutusuna bakan açık bir ajan",
+      "Üç gün boyunca token ve bellek harcar, yayında yine kaybolur."
+     ],
+     [
+      "İşi küçük parçalara bölüp zamanlanmış görevlerle bağlamak",
+      "Yapılabilir. Yürütücünün hazır verdiği durum yönetimini elle yazarsın."
+     ]
+    ],
+    "answer": "Dayanıklı iş akışı, yanıt gelince uyanan",
+    "explain": "Durable Functions ya da Temporal tam bunun için var. Beklemek bedava olur, yanıt olayı işi kaldığı yerden sürdürür, süre aşımı da bir adımdır."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Araştırma yapan ve onay bekleyen bir ajan kur. Onayı ertesi gün ver, arada sunucuyu kapat.",
+  "done": [
+   "Yeniden başlayınca biten adımlar tekrarlanmıyor",
+   "Aynı işi tek ajan ve çok ajanla ölçtün, maliyet farkı yazılı",
+   "Her adımın girdi ve çıktısı izlenebiliyor"
+  ],
+  "fault": "\"Gönder\" adımı tamamlandıktan hemen sonra, günlüğe yazılmadan süreci öldür. Kaç mesaj gitti?"
+ },
+ "exam": [
+  {
+   "q": "Yap-eleştir döngüsü metni 6 tur düzeltiyor. Ölçtün: 2. turdan sonra insan puanı artmıyor, bazen düşüyor. Ne yaparsın?",
+   "wrong": [
+    [
+     "Eleştiren modeli büyütür, 6 turu korurum",
+     "Ölçüt aynı kaldıkça sonuç da aynı. Maliyet artar."
+    ],
+    [
+     "Tur sayısını 10'a çıkarırım, sonunda iyileşir diye beklerim",
+     "Eğri tersini söylüyor."
+    ],
+    [
+     "Döngüyü kaldırır, ilk taslağı kullanırım",
+     "İlk iki turun kazancını atarsın."
+    ]
+   ],
+   "answer": "İki turda keser, ölçüt karşılanınca erken bitiririm",
+   "explain": "Azalan getiriyi ölçtün, kullan. Eleştirene \"iyi mi\" yerine üç maddelik denetim listesi ver: hepsi tamamsa dur."
+  },
+  {
+   "q": "Yönetici ajan 8 işçi açıyor, hepsi aynı üç siteyi okuyup benzer özet getiriyor. Maliyet 8 kat, bilgi aynı. Düzeltme?",
+   "wrong": [
+    [
+     "İşçi sayısını 3'e indirmek",
+     "Ucuzlar, üçü de aynı siteyi okur."
+    ],
+    [
+     "İşçilerin birbirinin geçmişini okumasını sağlamak ve tekrarı önlemek",
+     "Tekrar azalabilir ama bağlam ve maliyet katlanır."
+    ],
+    [
+     "Özetleri birleştiren dokuzuncu ajan eklemek",
+     "Aynı bilgiyi bir kez daha işlersin."
+    ]
+   ],
+   "answer": "Her işçiye ayrı soru, sınır ve çıktı biçimi vermek",
+   "explain": "İyi yönetici iyi görev tanımı yazar: amaç, bakılacak yer, bakılmayacak yer, beklenen çıktı, bütçe. İnsan ekibinde olduğu gibi."
+  },
+  {
+   "q": "Ödeme yapan adım çalıştı, günlüğe yazılmadan sunucu kapandı. Yeniden başlayınca yürütücü adımı tekrar çalıştırdı, iki ödeme gitti. Nasıl önlersin?",
+   "wrong": [
+    [
+     "Günlüğü ödemeden önce yazarım",
+     "Bu kez ödeme gitmediği hâlde \"yapıldı\" yazabilir."
+    ],
+    [
+     "Yeniden denemeyi ödeme adımında kapatırım",
+     "Yarıda kalan ödemenin durumu bilinmez kalır."
+    ],
+    [
+     "Daha güvenilir bir sunucuya geçerim",
+     "Seyrekleşir, bir gün yine olur."
+    ]
+   ],
+   "answer": "Ödemeye iş ve adım numarasından anahtar eklerim",
+   "explain": "Dayanıklı yürütme \"en az bir kez\" çalıştırır, \"tam bir kez\" değil. Dış dünyaya dokunan her adım tekrarı zararsız olacak biçimde yazılır."
+  },
+  {
+   "q": "Ajan 60 adımlık işin 45. adımında ilk kararı unutup ters yönde ilerliyor. Bağlam dolunca eskiler siliniyor. Ne eklersin?",
+   "wrong": [
+    [
+     "Bağlamı daha büyük bir model",
+     "Öteler. Dolu bağlamda dikkat de dağılır."
+    ],
+    [
+     "Eskiler yerine en yeniler silinsin",
+     "Ajan az önce ne yaptığını unutur."
+    ],
+    [
+     "İşi 45 adımda kesmek",
+     "Yarım kalır."
+    ]
+   ],
+   "answer": "Kararları ve planı ayrı dosyada tutup yeniden okuturum",
+   "explain": "Konuşma geçicidir, dosya kalıcıdır. Her on adımda plan dosyasını güncellet: hedef, alınan kararlar, kalanlar. Özetlerken de bu dosya korunur."
+  },
+  {
+   "q": "Müşteriye yazı gönderen ajan için hukuk \"her mesajı insan onaylasın\" diyor. Günde 900 mesaj var, üç kişi. Ne tasarlarsın?",
+   "wrong": [
+    [
+     "Hepsini onaya gönderir, iki kişi daha isterim ve süreyi kısaltırım",
+     "Okumadan basılan 900 onay, denetim değildir."
+    ],
+    [
+     "Hiçbirini göndermez, model güvenilir derim",
+     "Hukukun gerekçesini yok sayarsın."
+    ],
+    [
+     "Rastgele %10'unu onaya gönderirim",
+     "Ölçüm için iyi, en riskli mesajı kaçırabilir."
+    ]
+   ],
+   "answer": "Riske göre ayırır, yüksek riskliyi onaya gönderirim",
+   "explain": "Para, sağlık, şikâyet ve yeni şablon onaya gider. Kalandan rastgele örnek denetlenir. Sınırı hukukla birlikte, örnekler üzerinden çiz."
+  }
+ ],
+ "sources": [
+  {
+   "title": "Anthropic: çok ajanlı araştırma sistemi",
+   "url": "https://www.anthropic.com/engineering/multi-agent-research-system"
+  },
+  {
+   "title": "Temporal belgeleri",
+   "url": "https://docs.temporal.io/"
+  },
+  {
+   "title": "A2A protokolü",
+   "url": "https://a2a-protocol.org/latest/"
+  }
+ ]
+}

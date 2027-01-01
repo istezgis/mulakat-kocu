@@ -10,6 +10,7 @@ use std::time::Duration;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::companies::Company;
+use crate::courses::{ExamResult, Grade, Progress};
 use crate::error::Result;
 use crate::level::LevelChoice;
 use crate::model::{Case, CaseResult, Document, Job, Outcome, Question, Requirement, Topic};
@@ -166,6 +167,25 @@ impl Store {
                  id   INTEGER PRIMARY KEY AUTOINCREMENT,
                  at   INTEGER NOT NULL,
                  json TEXT    NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS course_marks (
+                 id TEXT PRIMARY KEY,
+                 at INTEGER NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS course_places (
+                 id   TEXT PRIMARY KEY,
+                 json TEXT NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS course_grades (
+                 exam    TEXT PRIMARY KEY,
+                 at      INTEGER NOT NULL,
+                 correct INTEGER NOT NULL,
+                 total   INTEGER NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS course_answers (
+                 question TEXT PRIMARY KEY,
+                 at       INTEGER NOT NULL,
+                 correct  INTEGER NOT NULL
              );",
         )?;
         Ok(Self { db })
@@ -197,6 +217,97 @@ impl Store {
             )?;
         }
         // commit çağrılmazsa transaction kendiliğinden geri alınır (C#'taki `using` + Rollback).
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Eğitimlerdeki bütün ilerleme.
+    pub fn course_progress(&self) -> Result<Progress> {
+        let count = |saved: i64| usize::try_from(saved).unwrap_or(0);
+        let marks = self
+            .db
+            .prepare("SELECT id FROM course_marks")?
+            .query_map([], |row| row.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        let grades = self
+            .db
+            .prepare("SELECT exam, at, correct, total FROM course_grades")?
+            .query_map([], |row| {
+                Ok((
+                    row.get(0)?,
+                    Grade { at: row.get(1)?, correct: count(row.get(2)?), total: count(row.get(3)?) },
+                ))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        let answers = self
+            .db
+            .prepare("SELECT question, at, correct FROM course_answers")?
+            .query_map([], |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))))?
+            .collect::<rusqlite::Result<_>>()?;
+        let places = self
+            .db
+            .prepare("SELECT id FROM course_places")?
+            .query_map([], |row| row.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(Progress { marks, grades, answers, places })
+    }
+
+    /// Biten ders, yapılan görev ya da geçilen sınav. `done: false` işareti kaldırır.
+    pub fn mark_course(&self, id: &str, done: bool, now: i64) -> Result<()> {
+        if done {
+            self.db
+                .execute("INSERT OR IGNORE INTO course_marks (id, at) VALUES (?1, ?2)", params![id, now])?;
+        } else {
+            self.db.execute("DELETE FROM course_marks WHERE id = ?1", [id])?;
+        }
+        Ok(())
+    }
+
+    /// Yarıda bırakılan ders ya da sınavın yeri. Biçimini arayüz belirler.
+    pub fn course_place(&self, id: &str) -> Result<Option<String>> {
+        Ok(self
+            .db
+            .query_row("SELECT json FROM course_places WHERE id = ?1", [id], |row| row.get(0))
+            .optional()?)
+    }
+
+    /// `None`: iş bitti, yer silinir.
+    pub fn save_course_place(&self, id: &str, json: Option<&str>) -> Result<()> {
+        match json {
+            Some(json) => self.db.execute(
+                "INSERT OR REPLACE INTO course_places (id, json) VALUES (?1, ?2)",
+                params![id, json],
+            )?,
+            None => self.db.execute("DELETE FROM course_places WHERE id = ?1", [id])?,
+        };
+        Ok(())
+    }
+
+    pub fn save_course_answer(&self, question: &str, correct: bool, now: i64) -> Result<()> {
+        self.db.execute(
+            "INSERT OR REPLACE INTO course_answers (question, at, correct) VALUES (?1, ?2, ?3)",
+            params![question, now, correct],
+        )?;
+        Ok(())
+    }
+
+    /// Sınavın sonucu ve tek tek yanıtları birlikte yazılır.
+    pub fn save_course_exam(&mut self, id: &str, result: &ExamResult, now: i64) -> Result<()> {
+        let tx = self.db.transaction()?;
+        tx.execute(
+            "INSERT OR REPLACE INTO course_grades (exam, at, correct, total) VALUES (?1, ?2, ?3, ?4)",
+            params![id, now, result.correct as i64, result.total as i64],
+        )?;
+        for item in &result.items {
+            tx.execute(
+                "INSERT OR REPLACE INTO course_answers (question, at, correct) VALUES (?1, ?2, ?3)",
+                params![item.id, now, item.correct],
+            )?;
+        }
+        tx.execute("DELETE FROM course_places WHERE id = ?1", [id])?;
+        if result.passed {
+            tx.execute("INSERT OR IGNORE INTO course_marks (id, at) VALUES (?1, ?2)", params![id, now])?;
+        }
         tx.commit()?;
         Ok(())
     }

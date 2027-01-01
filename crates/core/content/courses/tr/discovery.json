@@ -1,0 +1,452 @@
+{
+ "title": "Keşif: doğru sorunu bulmak",
+ "goal": "Müşterinin istediği çözümden asıl soruna iner, iki haftada değer gösterecek işi seçersin.",
+ "lessons": [
+  {
+   "id": "di-ask",
+   "title": "Sahada dinlemek",
+   "slides": [
+    {
+     "title": "İstek, sorun değildir",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "r",
+         "t": "İstek",
+         "s": "\"chatbot istiyoruz\""
+        },
+        {
+         "id": "w",
+         "t": "Neden?"
+        },
+        {
+         "id": "p",
+         "t": "Sorun",
+         "s": "talepler 3 gün bekliyor"
+        },
+        {
+         "id": "m",
+         "t": "Ölçü",
+         "s": "3 günden 4 saate"
+        },
+        {
+         "id": "s",
+         "t": "Çözüm",
+         "s": "belki chatbot değil"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Müşteri çoğu kez sorunu değil, aklındaki çözümü söyler.",
+       "on": "r"
+      },
+      {
+       "t": "\"Bugün bu işi nasıl yapıyorsunuz?\" sorusu, \"ne istersiniz?\" sorusundan çok daha fazlasını öğretir.",
+       "on": "p"
+      },
+      {
+       "t": "Ölçü yoksa projenin bittiğini de, başardığını da kimse söyleyemez.",
+       "on": "m"
+      }
+     ]
+    },
+    {
+     "title": "Yanında otur",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Sor",
+       "Sorma"
+      ],
+      "rows": [
+       {
+        "id": "a",
+        "cells": [
+         "\"En son ne zaman oldu, gösterir misiniz?\"",
+         "\"Bu sizin için sorun mu?\""
+        ]
+       },
+       {
+        "id": "b",
+        "cells": [
+         "\"Sonra ne yapıyorsunuz?\"",
+         "\"Şöyle bir özellik işinize yarar mı?\""
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "\"Bu yanlış giderse kim arar?\"",
+         "\"Hata kabul edilebilir mi?\""
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Geçmişte olanı sor. İnsan gelecekteki davranışını iyi tahmin edemez.",
+       "on": "a"
+      },
+      {
+       "t": "Gösterilen Excel, yapışkan not ve gizli kısayol, belgede yazmayan gerçek süreçtir.",
+       "on": "b"
+      },
+      {
+       "t": "Hatanın bedelini en iyi, telefonu açan kişi bilir.",
+       "on": "c"
+      }
+     ]
+    },
+    {
+     "title": "Kim kimdir",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "s",
+        "t": "Parayı veren",
+        "s": "bütçe, hedef"
+       },
+       {
+        "id": "c",
+        "t": "İç destekçi",
+        "s": "kapıları açar"
+       },
+       {
+        "id": "u",
+        "t": "Her gün kullanan",
+        "s": "gerçek süreç"
+       },
+       {
+        "id": "b",
+        "t": "Durdurabilen",
+        "s": "güvenlik, hukuk, BT"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Parayı veren sonucu ister.",
+       "on": "s"
+      },
+      {
+       "t": "Kullanan işinin zorlaşmamasını ister. İkisi aynı kişi değildir.",
+       "on": "u"
+      },
+      {
+       "t": "Durdurabilenle ilk hafta konuş. Son hafta konuşursan proje orada biter.",
+       "on": "b"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Banka müdürü \"RAG'li asistan\" istiyor, bütçe hazır. Şubede iki saat oturdun: çalışanlar yanıtı biliyor, asıl zaman aynı bilgiyi dört ekrana girmekte geçiyor. Ne yaparsın?",
+    "wrong": [
+     [
+      "İsteneni yaparım, bütçe ona ayrılmış",
+      "Kullanılmayan bir asistan teslim edersin. Yenileme görüşmesinde bu sorulur."
+     ],
+     [
+      "Müdüre yanıldığını söyler, RAG'i reddederim ve kapsamı değiştirmesini isterim",
+      "Haklı olsan da kapıyı kapatırsın. Kanıtı o da görsün."
+     ],
+     [
+      "İkisini birden yapmayı teklif ederim",
+      "Kapsam iki katına çıkar, hangisinin değer ürettiği belli olmaz."
+     ]
+    ],
+    "answer": "Gözlemi sayıyla gösterip dört ekran sorununu öneririm",
+    "explain": "\"İşlem başına 11 dakikanın 7'si tekrar giriş\" cümlesi müdürün hedefine bağlanır. Onun adına karar vermezsin, daha iyi bir seçenek koyarsın."
+   }
+  },
+  {
+   "id": "di-scope",
+   "title": "Kapsam ve ilk iş",
+   "slides": [
+    {
+     "title": "Hangi iş önce",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Aday iş",
+       "Değer",
+       "Veri hazır mı",
+       "Hatanın bedeli",
+       "Karar"
+      ],
+      "rows": [
+       {
+        "id": "a",
+        "cells": [
+         "E-posta taslağı",
+         "Yüksek",
+         "Evet",
+         "Düşük, insan okuyor",
+         "İlk iş"
+        ]
+       },
+       {
+        "id": "b",
+        "cells": [
+         "Otomatik kredi kararı",
+         "Çok yüksek",
+         "Kısmen",
+         "Çok yüksek",
+         "Sonra"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "Toplantı özeti",
+         "Düşük",
+         "Evet",
+         "Düşük",
+         "Gerek yok"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "İlk iş değerli, verisi hazır ve hatası ucuz olmalı. Güveni bu iş kazandırır.",
+       "on": "a"
+      },
+      {
+       "t": "En değerli iş çoğu kez en riskli olandır. Onu ikinciye bırak.",
+       "on": "b"
+      },
+      {
+       "t": "Kolay ama kimsenin umursamadığı iş seni oyalar.",
+       "on": "c"
+      }
+     ]
+    },
+    {
+     "title": "Kapsam cümlesi",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "in",
+        "t": "İçinde",
+        "items": [
+         "İngilizce ve Türkçe iade talepleri",
+         "taslak yanıt",
+         "20 temsilci",
+         "6 hafta"
+        ]
+       },
+       {
+        "id": "out",
+        "t": "Dışında",
+        "items": [
+         "otomatik gönderim",
+         "telefon",
+         "diğer ülkeler"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "İçeride ne var, kime, ne zamana kadar.",
+       "on": "in"
+      },
+      {
+       "t": "Dışarıda ne var. Tartışmaların çoğunu bu sütun önler.",
+       "on": "out"
+      },
+      {
+       "t": "Başarıyı da baştan yaz: \"Yanıt süresi 9 dakikadan 5'e inerse genişletiriz, 8'in altına inmezse dururuz.\""
+      }
+     ]
+    },
+    {
+     "title": "Kapsam büyürken",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "n",
+         "t": "Yeni istek"
+        },
+        {
+         "id": "v",
+         "t": "Değeri ne?"
+        },
+        {
+         "id": "t",
+         "t": "Neyin yerine?"
+        },
+        {
+         "id": "y",
+         "t": "Yazılı karar"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "\"Bir de şunu eklesek\" cümlesi her hafta gelir.",
+       "on": "n"
+      },
+      {
+       "t": "Hayır deme. \"Olur, bunun yerine hangisini bırakalım?\" de.",
+       "on": "t"
+      },
+      {
+       "t": "Kararı aynı gün iki satırla yaz. Üç hafta sonra herkes farklı hatırlar.",
+       "on": "y"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Altı haftalık pilotun 4. haftası. Genel müdür, rakibinde gördüğü sesli asistanın da pilotta olmasını istiyor. Ana ölçü hedefe yakın ama henüz tutmadı. Ne dersin?",
+    "wrong": [
+     [
+      "Tabii, ekibe hafta sonu çalıştırırım",
+      "İki yarım iş çıkar. Ana ölçü de tutmaz."
+     ],
+     [
+      "Sözleşmede yok, yapamayız",
+      "Doğru ama ilişkiyi evrak konuşmasına çevirir."
+     ],
+     [
+      "Ana işi bırakıp sese geçelim, genel müdür istiyor",
+      "Sonuca iki hafta kala kanıtı çöpe atarsın."
+     ]
+    ],
+    "answer": "Pilotu bitirelim, sesi sonraki aşamanın ilk maddesi yapalım",
+    "explain": "Ona istediği şeyi tarihle ver ve neyin riske gireceğini açıkça söyle: \"Şimdi eklersek iki hafta sonra elinizde sayı olmaz.\" Karar yine onun."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Gerçek bir iş yapan birinin yanında bir saat otur. Süreci çiz, süreleri yaz, bir sayfalık kapsam öner.",
+  "done": [
+   "Süreçte kimsenin belgelemediği en az iki adım buldun",
+   "Başarı ve durma ölçüsü sayıyla yazılı",
+   "Dışarıda kalanlar listesi var"
+  ],
+  "fault": "Aynı kişiye önce \"ne istersin\" diye sor, sonra izle. İki liste arasındaki farkı yaz."
+ },
+ "exam": [
+  {
+   "q": "Keşif toplantısında 14 kişi 30 istek söyledi. Herkes kendininkini acil görüyor. İki haftan var. Nasıl seçersin?",
+   "wrong": [
+    [
+     "En kıdemli kişinin isteğini alırım",
+     "Siyaseten güvenli. Verisi hazır değilse iki hafta sonra elin boş."
+    ],
+    [
+     "Her birimden bir istek alır, adil olurum, kimse dışarıda kalmaz",
+     "14 küçük iş, sıfır sonuç."
+    ],
+    [
+     "En kolay üçünü yapar, hızlı görünürüm",
+     "Kimsenin umursamadığı iş güven kazandırmaz."
+    ]
+   ],
+   "answer": "Değer, veri ve hata bedeline göre sıralayıp birlikte seçerim",
+   "explain": "Ölçütü odadakilere göster, sıralamayı onlar yapsın. Seçilmeyenler neden beklediğini bilirse direnmez."
+  },
+  {
+   "q": "Müşteri \"verimiz tertemiz\" dedi. İlk gün baktın: adres alanının %35'i boş, aynı müşteri üç farklı kodla kayıtlı. Teslim tarihi söz verilmiş. İlk adımın?",
+   "wrong": [
+    [
+     "Sessizce temizlerim, müşteriyi üzmek istemem",
+     "Haftalar gider, gecikmenin nedeni senin gibi görünür."
+    ],
+    [
+     "İşi durdurur, veriyi düzeltmelerini beklerim",
+     "Aylar sürebilir. Belki bir bölümüyle başlanabilir."
+    ],
+    [
+     "Olduğu gibi kullanır, sonuçlar kötü çıkınca anlatırım",
+     "Söylemek için en pahalı anı seçersin."
+    ]
+   ],
+   "answer": "Aynı gün örneklerle gösterip etkisini ve seçenekleri sunarım",
+   "explain": "Kötü haber erken verilince plan, geç verilince krizdir. \"Yalnızca kurumsal müşterilerle başlarsak veri %94 dolu\" gibi bir çıkış da götür."
+  },
+  {
+   "q": "Güvenlik ekibini projeye kimse çağırmamış. 5. haftada \"bulut modeli kullanılamaz\" dediler. Bir dahaki projede neyi farklı yaparsın?",
+   "wrong": [
+    [
+     "Güvenlik onayını genel müdürden alırım",
+     "Kısa yol gibi görünür, ekibi karşına alırsın ve haklı olabilirler."
+    ],
+    [
+     "Her projede yerel model kullanırım, sorun çıkmaz",
+     "Her müşterinin kuralı farklı. Gereksiz kısıt koyarsın."
+    ],
+    [
+     "Sözleşmeye \"güvenlik engeli bizim sorumluluğumuz değil\" yazarım",
+     "Haklı çıkarsın, proje yine ölür."
+    ]
+   ],
+   "answer": "Durdurabilecek kişileri ilk haftada tek tek görürüm",
+   "explain": "İlk hafta tek sayfalık veri akışı götür: veri nereden çıkıyor, nereye gidiyor, ne kadar kalıyor. Soru sormaları, son anda hayır demelerinden iyidir."
+  },
+  {
+   "q": "Başarı ölçüsü \"çalışan memnuniyeti artsın\" diye yazılmış. Yenileme kararı üç ay sonra. Ne yaparsın?",
+   "wrong": [
+    [
+     "Olduğu gibi kalsın, esnek olması işimize gelir, sonra yorumlarız",
+     "Karar günü herkes kendi izlenimini konuşur."
+    ],
+    [
+     "Üç ay sonunda kapsamlı bir anket yaparım",
+     "Başlangıç değeri yoksa artış da yoktur."
+    ],
+    [
+     "Memnuniyeti %90 hedefiyle yazarım",
+     "Sayı var ama nasıl ölçüldüğü ve bugünkü hâli belli değil."
+    ]
+   ],
+   "answer": "Yanıt süresi gibi bir sayı ve bugünkü değerini eklerim",
+   "explain": "Bugünkü değeri ölçmek en acil iştir. Proje başladıktan sonra \"öncesi\" bir daha ölçülemez."
+  },
+  {
+   "q": "Kullanıcılar gösterimde çok beğendi, ikinci hafta yalnızca 3 kişi kullanıyor. Yönetici eğitim toplantısı istiyor. Ne yaparsın?",
+   "wrong": [
+    [
+     "Eğitim toplantısını hemen düzenlerim",
+     "Nedeni bilmeden ilacı verirsin. Belki araç fazladan iki tık istiyor."
+    ],
+    [
+     "Kullanım zorunluluğu getirilmesini öneririm",
+     "Açıp kapatırlar, sayı artar, değer artmaz."
+    ],
+    [
+     "Yeni özellikler ekleyip ilgiyi canlandırırım, sonra duyuru yaparım",
+     "Kullanılmayan ürüne özellik eklemek sorunu büyütür."
+    ]
+   ],
+   "answer": "Kullanmayan üç kişinin yanında oturup işini izlerim",
+   "explain": "Çoğu kez neden küçüktür: araç ayrı sekmede, sonuç kopyalanamıyor, ilk yanıt 20 saniye. Bunu toplantıda kimse söylemez, yanında otururken görürsün."
+  }
+ ],
+ "sources": [
+  {
+   "title": "The Mom Test",
+   "url": "https://www.momtestbook.com/"
+  },
+  {
+   "title": "SVPG: keşif yazıları",
+   "url": "https://www.svpg.com/articles/"
+  },
+  {
+   "title": "The Pragmatic Engineer: FDE rolü",
+   "url": "https://newsletter.pragmaticengineer.com/p/forward-deployed-engineers"
+  }
+ ]
+}

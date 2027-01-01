@@ -14,7 +14,7 @@ React ve TypeScript. Ek bir arayüz kütüphanesi, yönlendirici ya da durum yö
 | `TopBar.tsx`, `BrandMark.tsx` | Üst satır: logo, menü, mentorun durumu |
 | `areas.ts`, `ui.tsx` | Konu alanları, ortak küçük parçalar |
 | `fonts/` | Onest yazı tipi ve lisansı |
-| `screens/` | İlk açılış, Bugün, Konular, İşler, Vakalar, Prova, Skor, Ayarlar |
+| `screens/` | İlk açılış, Bugün, Eğitimler ([11-egitimler.md](11-egitimler.md)), Konular, İşler, Vakalar, Prova, Skor, Ayarlar |
 | `today/`, `quiz/` | Bugün'ün alt bandı; soru, açıklama, özet |
 | `mentor/` | Bağlanma akışı ve penceresi |
 | `rehearsal/recorder.ts`, `reading.ts`, `camera.ts` | Mikrofon, soruyu okuyan ses, kamera; anlatımı [10-ses.md](10-ses.md) |

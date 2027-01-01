@@ -16,17 +16,18 @@ const RATES: Record<Pace, number> = { slow: 0.85, normal: 1, fast: 1.2 };
 export type Reading = { state: "waiting" | "reading" | "idle" | "silent"; read: () => void; stop: () => void };
 
 /** Okuma bitince çözülen söz veren okuyucu. */
-type Speaker = { speak: (text: string) => Promise<unknown>; stop: () => void };
+export type Speaker = { speak: (text: string) => Promise<unknown>; stop: () => Promise<void> };
 
 export const voiceOf = (settings: Settings, lang: Lang) => (lang === "tr" ? settings.voice_tr : settings.voice_en);
 
 /** Boş seçim, indirilmişse doğal ses demektir. */
 export const isNatural = (voice: string) => voice === "" || voice.startsWith("supertonic:");
 
-async function speakerFor(lang: Lang, voice: string, pace: Pace): Promise<Speaker | undefined> {
+/** Bu dilde okuyacak ses yoksa boş döner. */
+export async function speakerFor(lang: Lang, voice: string, pace: Pace): Promise<Speaker | undefined> {
   const native = await api.voices(lang).catch(() => []);
   if (native.length > 0) {
-    return { speak: (text) => api.speak(text, lang, voice, pace), stop: () => void api.hush().catch(() => {}) };
+    return { speak: (text) => api.speak(text, lang, voice, pace), stop: () => api.hush().catch(() => {}) };
   }
   const browser = await browserVoice(lang);
   if (!browser) return undefined;
@@ -41,7 +42,7 @@ async function speakerFor(lang: Lang, voice: string, pace: Pace): Promise<Speake
         window.speechSynthesis.cancel();
         window.speechSynthesis.speak(words);
       }),
-    stop: () => window.speechSynthesis.cancel(),
+    stop: async () => window.speechSynthesis.cancel(),
   };
 }
 
@@ -68,7 +69,7 @@ export function useReading(text: string, lang: Lang, voice: string, pace: Pace, 
 
   const stop = useCallback(() => {
     turn.current++;
-    speaker.current?.stop();
+    void speaker.current?.stop();
     setState((now) => (now === "reading" ? "idle" : now));
   }, []);
   const read = useCallback(() => {

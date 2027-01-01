@@ -1,0 +1,584 @@
+{
+ "title": "Model mimarileri",
+ "goal": "Bir modelin iç yapısından hızını, belleğini ve maliyetini okur, doğru modeli seçersin.",
+ "lessons": [
+  {
+   "id": "ma-trans",
+   "title": "Dönüştürücünün içi",
+   "slides": [
+    {
+     "title": "Bir bloğun parçaları",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "t",
+         "t": "Token vektörleri"
+        },
+        {
+         "id": "a",
+         "t": "Dikkat",
+         "s": "kim kime bakar"
+        },
+        {
+         "id": "f",
+         "t": "İleri ağ",
+         "s": "bilgiyi işler"
+        },
+        {
+         "id": "o",
+         "t": "Çıktı"
+        }
+       ]
+      ],
+      "back": "Bu blok onlarca kez"
+     },
+     "say": [
+      {
+       "t": "Dikkat, token'ların birbirinden bilgi aldığı yerdir.",
+       "on": "a"
+      },
+      {
+       "t": "İleri ağ her token'ı tek tek işler. Parametrelerin çoğu buradadır.",
+       "on": "f"
+      },
+      {
+       "t": "Blok onlarca kez tekrarlanır. Her katta anlam biraz daha zenginleşir.",
+       "on": "o"
+      },
+      {
+       "t": "Artık bağlantı, her bloğun girdisini çıktısına ekler. Böylece derin ağda eğim kaybolmaz."
+      }
+     ]
+    },
+    {
+     "title": "Sorgu, anahtar, değer",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Parça",
+       "Kütüphanedeki karşılığı"
+      ],
+      "rows": [
+       {
+        "id": "q",
+        "cells": [
+         "Sorgu",
+         "Aradığın konu"
+        ]
+       },
+       {
+        "id": "k",
+        "cells": [
+         "Anahtar",
+         "Kitabın sırtındaki etiket"
+        ]
+       },
+       {
+        "id": "v",
+        "cells": [
+         "Değer",
+         "Kitabın içi"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Her token \"ne arıyorum\" diye bir sorgu üretir.",
+       "on": "q"
+      },
+      {
+       "t": "Her token \"bende ne var\" diye bir anahtar taşır.",
+       "on": "k"
+      },
+      {
+       "t": "Sorgu ile anahtar uyuştukça o token'ın değeri daha çok alınır.",
+       "on": "v"
+      },
+      {
+       "t": "Çok başlı dikkat, aynı anda birkaç ayrı soruyla aramaktır. Biri dilbilgisine, biri zamire bakar."
+      }
+     ]
+    },
+    {
+     "title": "KV önbelleği",
+     "visual": {
+      "kind": "curve",
+      "x": "Bağlam uzunluğu",
+      "y": "Kullanıcı başına bellek",
+      "lines": [
+       {
+        "id": "a",
+        "t": "Her başa ayrı anahtar",
+        "points": [
+         [
+          0.0,
+          2.0
+         ],
+         [
+          50.0,
+          48.0
+         ],
+         [
+          100.0,
+          95.0
+         ]
+        ]
+       },
+       {
+        "id": "b",
+        "t": "Gruplanmış (GQA)",
+        "points": [
+         [
+          0.0,
+          1.0
+         ],
+         [
+          50.0,
+          12.0
+         ],
+         [
+          100.0,
+          24.0
+         ]
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Model yazarken eski token'ların anahtar ve değerlerini saklar. Bağlam uzadıkça bellek doğrusal büyür.",
+       "on": "a"
+      },
+      {
+       "t": "Gruplanmış dikkatte başlar anahtarları paylaşır. Bellek birkaç kat azalır, nitelik az düşer.",
+       "on": "b"
+      },
+      {
+       "t": "Uzun bağlamda aynı anda kaç kullanıcıya hizmet verebileceğini çoğu kez model ağırlığı değil bu bellek belirler."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Kendi sunucunda 8 milyar parametreli model tek kullanıcıda çok hızlı. 30 kullanıcı 30 bin token'lık belgelerle gelince bellek doluyor. Ağırlıklar sabit 16 GB. Neye bakarsın?",
+    "wrong": [
+     [
+      "Ağırlıkları 4 bite indirmeye, sorun orada ve en hızlı kazanç bu",
+      "12 GB kazandırır ve yardım eder, ama büyüyen parça ağırlık değil."
+     ],
+     [
+      "Sıcaklık ve en uzun yanıt ayarına",
+      "Sıcaklık bellek tutmaz. Asıl yük 30 bin token'lık girdi."
+     ],
+     [
+      "Daha hızlı işlemciye sahip bir karta",
+      "Hız değil bellek bitti."
+     ]
+    ],
+    "answer": "KV önbelleğinin boyuna ve eşzamanlı istek sınırına",
+    "explain": "Kullanıcı sayısı × bağlam × katman. Sayfalı önbellek kullanan bir sunucu (vLLM gibi), ortak başlangıcı paylaşma ve eşzamanlılık sınırı ilk adımlardır."
+   }
+  },
+  {
+   "id": "ma-family",
+   "title": "Model aileleri",
+   "slides": [
+    {
+     "title": "Uzmanlar karışımı",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "t",
+         "t": "Token"
+        },
+        {
+         "id": "r",
+         "t": "Yönlendirici"
+        },
+        {
+         "id": "e1",
+         "t": "Uzman 7"
+        },
+        {
+         "id": "e2",
+         "t": "Uzman 31"
+        }
+       ],
+       [
+        {
+         "id": "o",
+         "t": "Öteki uzmanlar",
+         "s": "bu token'da boşta"
+        },
+        {
+         "id": "s",
+         "t": "Birleştir"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Uzmanlar karışımında her token yalnızca birkaç uzmana gider.",
+       "on": "r"
+      },
+      {
+       "t": "Toplam parametre çok büyüktür ama her adımda küçük bölümü çalışır.",
+       "on": "e1"
+      },
+      {
+       "t": "Yine de bütün uzmanlar bellekte durmalıdır. Hesap ucuz, bellek pahalıdır.",
+       "on": "o"
+      },
+      {
+       "t": "\"400 milyar parametre, 17 milyar etkin\" cümlesini gördüğünde, belleği ilk sayıdan, hızı ikinciden tahmin et."
+      }
+     ]
+    },
+    {
+     "title": "Yazmadan önce düşünen modeller",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "n",
+        "t": "Hızlı yanıt",
+        "items": [
+         "kısa süre, az token",
+         "sınıflama, özet, sohbet"
+        ]
+       },
+       {
+        "id": "r",
+        "t": "Düşünen",
+        "items": [
+         "önce uzun iç çalışma",
+         "matematik, kod, plan",
+         "pahalı ve yavaş"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "İşlerin çoğu burada kalır.",
+       "on": "n"
+      },
+      {
+       "t": "Düşünme token'larına da para ödersin. Basit işte yalnızca bekletir.",
+       "on": "r"
+      },
+      {
+       "t": "Düşünme miktarı çoğu modelde ayardır. Aynı testte düşük ve yüksek düzeyi ölç, farkı gör."
+      }
+     ]
+    },
+    {
+     "title": "Görmek ve üretmek",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Tür",
+       "Nasıl çalışır",
+       "Kullanım"
+      ],
+      "rows": [
+       {
+        "id": "v",
+        "cells": [
+         "Görsel dil modeli",
+         "Resmi parçalara bölüp token yapar",
+         "Belge, ekran, fotoğraf okuma"
+        ]
+       },
+       {
+        "id": "d",
+        "cells": [
+         "Yayınım (difüzyon)",
+         "Gürültüden adım adım resim",
+         "Görsel ve video üretme"
+        ]
+       },
+       {
+        "id": "w",
+        "cells": [
+         "Ses modeli",
+         "Sesi küçük parçalara böler",
+         "Yazıya dökme, konuşma"
+        ]
+       },
+       {
+        "id": "s",
+        "cells": [
+         "Durum uzayı",
+         "Sabit boyda özet tutar",
+         "Çok uzun dizi, az bellek"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Büyük resim çok token demektir. Maliyeti çözünürlükle birlikte düşün.",
+       "on": "v"
+      },
+      {
+       "t": "Resim üreten model okumaz. Fatura okutmak için yanlış araçtır.",
+       "on": "d"
+      },
+      {
+       "t": "Bazı yeni modeller dikkatle durum uzayını karıştırır, uzun bağlamda belleği azaltır.",
+       "on": "s"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Çağrı merkezi için konuşmayı 300 ms içinde yönlendirecek bir sınıflayıcı seçiyorsun. Düşünen model %94, küçük hızlı model %91, süreler 4 saniye ve 180 ms. Seçimin?",
+    "wrong": [
+     [
+      "Düşünen model, doğruluk 3 puan yüksek",
+      "4 saniye sınırın 13 katı. Arayan kapatır."
+     ],
+     [
+      "Düşünen modelin düşünme süresini kısıp onu kullanırım",
+      "Ölçülebilir ama 300 ms'ye inmesi zor."
+     ],
+     [
+      "İkisini sırayla çağırırım",
+      "En yavaşın süresi kadar beklersin."
+     ]
+    ],
+    "answer": "Küçük model, emin olmadığını insana aktarırım",
+    "explain": "Sınır bir puan değil, kapıdır. Kapıyı geçenler arasında en doğrusunu seç, kalan hatayı süreçle yönet."
+   }
+  },
+  {
+   "id": "ma-serve",
+   "title": "Küçültmek ve sunmak",
+   "slides": [
+    {
+     "title": "Nicemleme",
+     "visual": {
+      "kind": "bars",
+      "unit": "70 milyar parametre, GB",
+      "bars": [
+       {
+        "id": "a",
+        "t": "16 bit",
+        "v": 140.0
+       },
+       {
+        "id": "b",
+        "t": "8 bit",
+        "v": 70.0
+       },
+       {
+        "id": "c",
+        "t": "4 bit",
+        "v": 35.0
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Parametre başına iki bayt. Yetmiş milyar parametre yüz kırk gigabayt.",
+       "on": "a"
+      },
+      {
+       "t": "Dört bitte otuz beşe iner ve tek iki kartlık bir sunucuya sığabilir.",
+       "on": "c"
+      },
+      {
+       "t": "Nitelik kaybı çoğu işte küçüktür ama seninkinde ölçmeden bilemezsin. Kod, matematik ve Türkçe daha duyarlı olabilir."
+      }
+     ]
+    },
+    {
+     "title": "Sunucu nasıl hızlanır",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "c",
+        "t": "Sürekli yığınlama",
+        "s": "biten çıkar, yeni girer"
+       },
+       {
+        "id": "p",
+        "t": "Ortak başlangıcı paylaş"
+       },
+       {
+        "id": "s",
+        "t": "Tahminle yaz",
+        "s": "küçük model önerir, büyük onaylar"
+       },
+       {
+        "id": "d",
+        "t": "Okuma ve yazmayı ayır"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Otobüsün dolmasını beklemek yerine, her durakta inip binen yolcu gibi.",
+       "on": "c"
+      },
+      {
+       "t": "Herkesin sistem istemi aynıysa bir kez hesaplanır.",
+       "on": "p"
+      },
+      {
+       "t": "Küçük model beş token önerir, büyük model hepsini tek adımda denetler. Sonuç aynı kalır, hız artar.",
+       "on": "s"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Açık modeli 4 bite indirince İngilizce testte kayıp 1 puan, kendi Türkçe hukuk testinde 9 puan. Bellek 8 biti de kaldırıyor ama eşzamanlı kullanıcı yarıya iniyor. Ne yaparsın?",
+    "wrong": [
+     [
+      "4 bitte kalırım, genel testte kayıp yalnızca 1 puan",
+      "Kullanıcıların genel testi değil hukuk sorusunu soruyor."
+     ],
+     [
+      "16 bite dönerim, en doğrusu o",
+      "8 bit belki aynı puanı verir. Ölçmeden iki kat bellek ödersin."
+     ],
+     [
+      "Hukuk sorularında modele İngilizce düşünmesini söylerim",
+      "Terimler çeviride kayar. Kaybın nedenini de gidermez."
+     ]
+    ],
+    "answer": "8 bite geçer, kullanıcı sınırını yeniden ölçerim",
+    "explain": "Genel puan senin işini ölçmez. 8 bit ara nokta. Kapasite yetmezse Türkçe kalibrasyon verisiyle yapılan 4 bit nicemlemeyi de dene."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Açık bir modeli iki nicemleme düzeyinde yerelde çalıştır. Bellek, hız ve kendi 40 soruluk Türkçe testini ölç.",
+  "done": [
+   "Gereken belleği önce elle hesapladın, sonra ölçtün",
+   "Bağlam iki katına çıkınca bellek farkını gördün",
+   "Seçimini tek cümleyle savundun"
+  ],
+  "fault": "Eşzamanlı istek sayısını bellek dolana kadar artır. İlk bozulan ne: süre mi, hata mı?"
+ },
+ "exam": [
+  {
+   "q": "Açık model kartında \"235B, 22B etkin\" yazıyor. Elinde iki adet 80 GB kart var. 4 bitte çalışır mı?",
+   "wrong": [
+    [
+     "Rahat çalışır, yalnızca 22 milyar parametre yüklenir",
+     "Etkin olan her token'da değişir. Hepsi bellekte durmalı."
+    ],
+    [
+     "Çalışmaz, 235 milyar için 470 GB gerekir",
+     "O, 16 bit hesabı. 4 bitte dörtte birine iner."
+    ],
+    [
+     "Kart sayısı önemsiz, yavaş da olsa çalışır",
+     "Bellek taşarsa diske düşer, kullanılamaz hâle gelir."
+    ]
+   ],
+   "answer": "Ağırlık 118 GB eder; sığar ama önbelleğe az yer kalır",
+   "explain": "235 × 0,5 bayt ≈ 118 GB. Kalan 42 GB, önbellek ve çalışma alanıdır. Kısa bağlam ve az kullanıcıyla olur, çok kullanıcıyla olmaz."
+  },
+  {
+   "q": "Taranmış faturalar için ekip önce OCR, sonra dil modeli kullanıyor. Tablolarda satırlar kayıyor. Ne denersin?",
+   "wrong": [
+    [
+     "OCR çıktısını daha büyük dil modeline veririm, satırları o düzeltir",
+     "Yer bilgisi OCR'da kaybolmuş, model geri getiremez."
+    ],
+    [
+     "Resmi difüzyon modeliyle netleştiririm",
+     "Üreten model rakamı \"güzelleştirirken\" değiştirebilir."
+    ],
+    [
+     "Her fatura biçimi için kural yazarım",
+     "200 tedarikçi, 200 kural."
+    ]
+   ],
+   "answer": "Sayfayı doğrudan görsel dil modeline okutup kıyaslarım",
+   "explain": "Görsel model satır ile sütunun yerini görür. Yine de toplamları kodla denetle, çözünürlüğü ve sayfa maliyetini ölç. Temiz dijital PDF'te metin ayıklamak hâlâ ucuzdur."
+  },
+  {
+   "q": "Ajanın her basit adımda bile yüksek düşünme düzeyini kullanıyor. Görev 90 saniye ve pahalı. İzde, adımların %80'i dosya okuma ve listeleme. Ne yaparsın?",
+   "wrong": [
+    [
+     "Düşünmeyi bütünüyle kapatırım",
+     "Plan ve hata çözme adımları kötüleşir."
+    ],
+    [
+     "Aynen bırakırım, kalite her şeydir",
+     "Dosya listelemede kalite artmaz, yalnızca bekletir."
+    ],
+    [
+     "Adımları paralel çalıştırıp süreyi düşürürüm, düşünme düzeyi aynı kalır",
+     "Süre kısalabilir, para aynı kalır. Bağımlı adımlar da var."
+    ]
+   ],
+   "answer": "Planda yüksek, düz adımlarda düşük düşünme veririm",
+   "explain": "Düşünmeyi zorluğa göre harca. Değişiklikten sonra tamamlanma oranını aynı testte ölç, yalnızca süreye bakma."
+  },
+  {
+   "q": "Kendi sunduğun modelde yoğun saatte ilk token 9 saniyeye çıkıyor. Kart kullanımı %40. İstekler, sabit 8'lik gruplar dolunca çalışıyor. Ne değiştirirsin?",
+   "wrong": [
+    [
+     "İkinci bir kart eklerim",
+     "İlki %40'ta. Bekleme düzenden geliyor, güçten değil."
+    ],
+    [
+     "Grubu 32'ye çıkarırım",
+     "Dolmasını beklemek daha da uzar."
+    ],
+    [
+     "En uzun yanıtı kısaltırım ve kullanıcıya uyarı gösteririm",
+     "Biraz yardım eder, grup beklemesi sürer."
+    ]
+   ],
+   "answer": "Sürekli yığınlama yapan bir sunucuya geçerim",
+   "explain": "Sabit grupta kısa yanıt, uzunun bitmesini bekler. Sürekli yığınlamada biten hemen çıkar. Aynı kartla hem bekleme düşer hem kullanım yükselir."
+  },
+  {
+   "q": "Yönetici, en çok parametresi olan modeli seçmek istiyor. Adaylar 70B ve 27B. Senin testinde 27B %89, 70B %90. 27B dörtte bir maliyetli. Nasıl anlatırsın?",
+   "wrong": [
+    [
+     "70B alalım, ileride gerekir",
+     "İleride model değiştirmek bir günlük iş. Bugünden ödemek gereksiz."
+    ],
+    [
+     "Parametre önemsiz, kimse artık bakmıyor derim",
+     "Bellek ve hız için önemli. Nitelik için tek ölçü değil."
+    ],
+    [
+     "Genel sıralama sitesindeki puanı gösteririm",
+     "O puan başka işlerin ortalaması."
+    ]
+   ],
+   "answer": "Kendi işimizde fark 1 puan, maliyet dört kat derim",
+   "explain": "Parametre sayısı motor hacmi gibidir, yolculuk süresini tek başına söylemez. Kendi testin ve kendi maliyetinle konuş, yeni model çıkınca aynı tabloyu güncelle."
+  }
+ ],
+ "sources": [
+  {
+   "title": "The Illustrated Transformer",
+   "url": "https://jalammar.github.io/illustrated-transformer/"
+  },
+  {
+   "title": "vLLM belgeleri",
+   "url": "https://docs.vllm.ai/en/latest/"
+  },
+  {
+   "title": "GQA makalesi",
+   "url": "https://arxiv.org/abs/2305.13245"
+  }
+ ]
+}

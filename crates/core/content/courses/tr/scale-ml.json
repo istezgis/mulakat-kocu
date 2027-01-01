@@ -1,0 +1,537 @@
+{
+ "title": "Büyük veri ve büyük eğitim",
+ "goal": "Veri tek bilgisayara sığmayınca doğru aracı seçer, eğitimi kartlara böler, ayarı parayı yakmadan yaparsın.",
+ "lessons": [
+  {
+   "id": "sc-data",
+   "title": "Veri sığmayınca",
+   "slides": [
+    {
+     "title": "Önce gerçekten sığmıyor mu",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "sql",
+        "t": "Veritabanında kal",
+        "s": "SQL ile topla, küçült"
+       },
+       {
+        "id": "one",
+        "t": "Tek makine",
+        "s": "Polars, DuckDB, parça parça"
+       },
+       {
+        "id": "many",
+        "t": "Çok makine",
+        "s": "Spark"
+       },
+       {
+        "id": "flow",
+        "t": "Sürekli akan veri",
+        "s": "akış işleme"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Veriyi taşımak çoğu kez işlemekten pahalıdır. Toplamayı verinin olduğu yerde yap.",
+       "on": "sql"
+      },
+      {
+       "t": "100 GB'lık tablo bugün tek makinede işlenebilir. Küme kurmadan önce bunu dene.",
+       "on": "one"
+      },
+      {
+       "t": "Birleştirmeler terabaytlara çıkınca ya da iş tek makinede geceye sığmayınca Spark'a geç.",
+       "on": "many"
+      },
+      {
+       "t": "Özellik saniyeler içinde tazelenecekse akış gerekir. Yoksa saatlik iş yeter.",
+       "on": "flow"
+      }
+     ]
+    },
+    {
+     "title": "Spark neden yavaşlar",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "read",
+         "t": "Oku",
+         "s": "400 parça"
+        },
+        {
+         "id": "map",
+         "t": "Dönüştür",
+         "s": "yerinde, ucuz"
+        },
+        {
+         "id": "shuf",
+         "t": "Karıştır",
+         "s": "ağdan geçer"
+        },
+        {
+         "id": "skew",
+         "t": "Dengesiz parça",
+         "s": "biri 50 kat büyük"
+        },
+        {
+         "id": "end",
+         "t": "Bekle",
+         "s": "en yavaşı"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Satır satır yapılan iş makineler arasında veri taşımaz.",
+       "on": "map"
+      },
+      {
+       "t": "Gruplama ve birleştirme veriyi ağdan geçirir. Sürenin çoğu burada gider.",
+       "on": "shuf"
+      },
+      {
+       "t": "Tek bir dev müşteri bütün bir parçayı doldurur. 399 makine bekler.",
+       "on": "skew"
+      },
+      {
+       "t": "Daha çok makine eklemek bunu çözmez. Dev anahtarı böl ya da küçük tabloyu her makineye dağıt.",
+       "on": "end"
+      }
+     ]
+    },
+    {
+     "title": "Doğru anın değeri",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Gün",
+       "Olay",
+       "Eğitime girebilir mi"
+      ],
+      "rows": [
+       {
+        "id": "a",
+        "cells": [
+         "1 Mart",
+         "Müşteri puanı 40",
+         "Evet"
+        ]
+       },
+       {
+        "id": "b",
+        "cells": [
+         "5 Mart",
+         "Karar günü",
+         "Tahmin burada yapılır"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "9 Mart",
+         "Puan 85 oldu",
+         "Hayır, gelecek"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Model 5 Mart'ta karar verdi. O gün yalnızca 40'ı biliyordu.",
+       "on": "b"
+      },
+      {
+       "t": "Son puanı birleştirirsen modele geleceği vermiş olursun. Çevrimdışı harika, canlıda kötü çıkar.",
+       "on": "c"
+      },
+      {
+       "t": "Özellik deposunun asıl işi budur: her satıra o anda bilinen değeri koymak ve canlıda aynısını vermek.",
+       "on": "a"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Gecelik Spark işi 5 saat sürüyor. 200 görevin 199'u 4 dakikada bitiyor, biri 4 saat sürüyor. Ekip makine sayısını iki katına çıkarmak istiyor. Ne dersin?",
+    "wrong": [
+     [
+      "Olur, süre yarıya iner",
+      "Yavaş görev tek makinede çalışıyor. Ötekiler daha çabuk boşa çıkar."
+     ],
+     [
+      "Bellek artıralım, herhâlde diske yazıyor",
+      "Payı olabilir, ama 199'a 1 dağılımı dengesizliği söylüyor."
+     ],
+     [
+      "İşi hafta sonuna alalım, hafta içi veri bir gün geriden gelsin",
+      "Sorun durur, üstüne veri eskir."
+     ]
+    ],
+    "answer": "Önce o görevin anahtarına bakalım, veri dengesiz",
+    "explain": "Boş ya da \"bilinmiyor\" anahtarı çoğu kez suçludur. Onu ayır, gerçekten büyük anahtarı parçala, küçük tabloyu dağıtarak birleştir."
+   }
+  },
+  {
+   "id": "sc-train",
+   "title": "Eğitimi bölmek ve ayarlamak",
+   "slides": [
+    {
+     "title": "Bellek hesabı",
+     "visual": {
+      "kind": "bars",
+      "unit": "7 milyar ağırlık için yaklaşık GB",
+      "bars": [
+       {
+        "id": "inf",
+        "t": "Yalnızca çalıştırmak, 16 bit",
+        "v": 14.0
+       },
+       {
+        "id": "lora",
+        "t": "LoRA ile ince ayar",
+        "v": 20.0
+       },
+       {
+        "id": "full",
+        "t": "Tam eğitim, Adam",
+        "v": 112.0
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Her ağırlık iki bayt. Yedi milyar ağırlık 14 GB eder, bağlam için de yer gerekir.",
+       "on": "inf"
+      },
+      {
+       "t": "Tam eğitimde ağırlık, gradyan ve iki iyileştirici değeri tutulur. 32 bitte ağırlık başına 16 bayt.",
+       "on": "full"
+      },
+      {
+       "t": "LoRA'da yalnızca küçük ek eğitilir. Yük çalıştırmaya yakındır, yığın boyutuna göre artar.",
+       "on": "lora"
+      },
+      {
+       "t": "Kart seçmeden önce bu çarpmayı yap. Çoğu \"bellek yetmedi\" hatası sürpriz değildir."
+      }
+     ]
+    },
+    {
+     "title": "Kartlara nasıl bölünür",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "data",
+        "t": "Veri bölünür",
+        "items": [
+         "her kartta modelin tamamı",
+         "her karta ayrı örnekler",
+         "ilk seçenek"
+        ]
+       },
+       {
+        "id": "model",
+        "t": "Model bölünür",
+        "items": [
+         "model tek karta sığmıyorsa",
+         "katman ya da tensör paylaşılır",
+         "ağ hızı belirler"
+        ]
+       },
+       {
+        "id": "acc",
+        "t": "Bölmeden önce",
+        "items": [
+         "karma hassasiyet",
+         "gradyan biriktirme",
+         "ara değerleri yeniden hesaplama"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Önce tek kartın sınırını zorla. Bu üçü çoğu kez yeter.",
+       "on": "acc"
+      },
+      {
+       "t": "Model sığıyor, süre uzunsa örnekleri paylaştır. Yığın büyüyünce öğrenme oranını da yeniden ayarla.",
+       "on": "data"
+      },
+      {
+       "t": "Model sığmıyorsa onu böl. Kartlar sürekli konuşur, yavaş ağ kazancı yer.",
+       "on": "model"
+      }
+     ]
+    },
+    {
+     "title": "Ayar ararken para yakmamak",
+     "visual": {
+      "kind": "curve",
+      "x": "Harcanan deneme",
+      "y": "Bulunan en iyi sonuç",
+      "lines": [
+       {
+        "id": "grid",
+        "t": "Izgara",
+        "points": [
+         [
+          0.0,
+          20.0
+         ],
+         [
+          20.0,
+          38.0
+         ],
+         [
+          40.0,
+          52.0
+         ],
+         [
+          60.0,
+          62.0
+         ],
+         [
+          80.0,
+          70.0
+         ],
+         [
+          100.0,
+          76.0
+         ]
+        ]
+       },
+       {
+        "id": "rand",
+        "t": "Rastgele",
+        "points": [
+         [
+          0.0,
+          20.0
+         ],
+         [
+          20.0,
+          55.0
+         ],
+         [
+          40.0,
+          68.0
+         ],
+         [
+          60.0,
+          75.0
+         ],
+         [
+          80.0,
+          79.0
+         ],
+         [
+          100.0,
+          82.0
+         ]
+        ]
+       },
+       {
+        "id": "smart",
+        "t": "Erken eleyen arama",
+        "points": [
+         [
+          0.0,
+          20.0
+         ],
+         [
+          20.0,
+          70.0
+         ],
+         [
+          40.0,
+          82.0
+         ],
+         [
+          60.0,
+          87.0
+         ],
+         [
+          80.0,
+          89.0
+         ],
+         [
+          100.0,
+          90.0
+         ]
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Izgara, önemsiz ayarın her değerini de dener.",
+       "on": "grid"
+      },
+      {
+       "t": "Rastgele arama aynı bütçeyle önemli ayarın daha çok değerini görür.",
+       "on": "rand"
+      },
+      {
+       "t": "En iyisi, kötü gideni erken durdurup parayı iyi gidene vermektir.",
+       "on": "smart"
+      },
+      {
+       "t": "Eğriler örnek amaçlıdır. Son sözü hiç dokunulmamış test kümesi söyler, ayar aramasında kazanan puan iyimserdir."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "4 kartla eğitim, tek karta göre yalnızca 1,3 kat hızlandı. Kart kullanımı %35. Model tek karta rahat sığıyor. Nereye bakarsın?",
+    "wrong": [
+     [
+      "Modeli katman katman bölmeye",
+      "Model zaten sığıyor. Bölmek haberleşmeyi artırır."
+     ],
+     [
+      "Daha güçlü dört karta",
+      "Bekleyen kart güçlenince daha çok bekler."
+     ],
+     [
+      "Öğrenme oranını dört katına çıkarmaya ve daha az tur atmaya",
+      "Adım sayısını etkileyebilir, kartın boş durmasını etkilemez."
+     ]
+    ],
+    "answer": "Veri yükleme hattına, kartlar örnek bekliyor",
+    "explain": "Düşük kart kullanımı, işin başka yerde tıkandığını söyler: disk, resim açma, tek işçili yükleyici. Sahte veriyle bir tur at. Hızlanıyorsa suçlu yükleyicidir."
+   }
+  }
+ ],
+ "lab": {
+  "task": "10 milyon satırlık açık bir tabloyu pandas, DuckDB ve Spark ile topla, süre ve belleği yaz. Sonra bir modeli 30 denemelik erken eleyen aramayla ayarla.",
+  "done": [
+   "Üç aracın süresi aynı tabloda",
+   "Her denemenin ayarı ve sonucu kayıtlı",
+   "Test kümesi yalnızca en sonda bir kez kullanıldı"
+  ],
+  "fault": "Özellik tablosunu tarihe bakmadan son değerle birleştir. Çevrimdışı puan ne kadar şişti?"
+ },
+ "exam": [
+  {
+   "q": "30 GB'lık CSV pandas ile belleğe sığmıyor. Ekip 8 makinelik Spark kümesi istiyor. İş haftada bir çalışıyor ve sonuç 200 satır. Ne önerirsin?",
+   "wrong": [
+    [
+     "Kümeyi kurmayı, veri ileride büyür",
+     "Haftalık tek iş için küme kurup bakımını üstlenirsin. Büyüyünce geçersin."
+    ],
+    [
+     "256 GB bellekli makine kiralayıp pandas'ta kalmayı",
+     "Çalışır, ama 200 satır için bütün tabloyu belleğe almak israf."
+    ],
+    [
+     "Veriyi örnekleyip %10'uyla çalışmayı, sonuç yaklaşık çıkar",
+     "Toplam isteniyorsa örnek gereksiz hata katar."
+    ]
+   ],
+   "answer": "DuckDB ile aynı dosyayı tek makinede sorgulamayı",
+   "explain": "Araç, verinin boyutuna değil işin gerektirdiğine göre seçilir. Dosyayı Parquet'e çevirmek tek başına süreyi ciddi düşürür."
+  },
+  {
+   "q": "13 milyar ağırlıklı modeli kendi verinle uyarlayacaksın. Elinde tek 24 GB kart var, veri 3.000 örnek. Yolun?",
+   "wrong": [
+    [
+     "Tam eğitim, gece boyunca çalışır",
+     "Kabaca 200 GB ister. Gece değil, kart sayısı sorun."
+    ],
+    [
+     "Modeli dört karta bölen bir düzen kurup üç kart daha almak",
+     "3.000 örnek için gereksiz yatırım."
+    ],
+    [
+     "Yığını 1'e indirip 16 bitte tam eğitim",
+     "Ağırlıklar tek başına 26 GB, yığın küçülse de sığmaz."
+    ]
+   ],
+   "answer": "4 bite indirilmiş model üstünde LoRA",
+   "explain": "4 bitte ağırlıklar 7 GB kadar yer tutar, eke ve ara değerlere yer kalır. Önce istem ve örnekle ne aldığını ölç ki kazancı bilesin."
+  },
+  {
+   "q": "400 denemelik ayar araması doğrulamada 0,912 verdi, varsayılan ayar 0,905. Yeni ay verisinde ikisi de 0,89. Ne anlarsın?",
+   "wrong": [
+    [
+     "Deneme sayısı yetmemiş, 2.000'e çıkarılmalı",
+     "Daha çok deneme, aynı kümeye daha iyi uyar."
+    ],
+    [
+     "Yeni ayın verisi bozuk, ikisi de düşmüş çünkü",
+     "İkisinin birlikte düşmesi dünyanın değiştiğini söyler. Aradaki farkın kaybolması başka şey."
+    ],
+    [
+     "Kazanan ayar doğru, canlıya yine de o alınmalı",
+     "Fark yoksa basit ve bilinen ayar daha az risk taşır."
+    ]
+   ],
+   "answer": "Arama doğrulama kümesine uydu, kazanç gerçek değil",
+   "explain": "400 kez bakılan küme artık sınav değildir. Zamana göre ayrılmış, dokunulmamış bir test tut ve aradığın farkın gürültüden büyük olduğunu göster."
+  },
+  {
+   "q": "Öneri modeli \"son 10 dakikada bakılanlar\" özelliğiyle eğitildi. Canlıda bu özellik saatte bir güncelleniyor. Çevrimdışı kazanç %8, canlıda sıfır. Çözüm?",
+   "wrong": [
+    [
+     "Modeli daha sık eğitmek",
+     "Özellik yine bir saat eski gelir."
+    ],
+    [
+     "Özelliği silmek, belli ki işe yaramıyor",
+     "Çevrimdışı işe yarıyordu. Canlıya taze ulaşmıyor."
+    ],
+    [
+     "Canlı trafiğin %100'üne açıp daha uzun beklemek",
+     "Bekleme, eski veriyi tazelemez."
+    ]
+   ],
+   "answer": "Eğitimi canlıdaki tazeliğe göre kurmak ya da özelliği akışa almak",
+   "explain": "Eğitimde gördüğünü canlıda göremeyen model şaşırır. Önce saatlik hâliyle kazancı ölç. Yetiyorsa akış kurma masrafından kurtulursun."
+  },
+  {
+   "q": "Eğitim 18 saat sürüyor ve ucuz, her an geri alınabilen makinelerde çalışıyor. Üçüncü kez 15. saatte kesildi. Ne değiştirirsin?",
+   "wrong": [
+    [
+     "Geri alınmayan pahalı makineye geçerim",
+     "Çalışır ama belki üç kat ödersin. Ucuz çözüm duruyor."
+    ],
+    [
+     "Eğitimi 14 saate sığacak kadar kısaltırım",
+     "Kesinti saatle gelmiyor, bir dahaki 6. saatte olur."
+    ],
+    [
+     "İki makinede aynı eğitimi birden yürütürüm, biri bitirir",
+     "İki kat ödersin, ikisi de kesilebilir."
+    ]
+   ],
+   "answer": "Her 30 dakikada kontrol noktası yazar, oradan sürdürürüm",
+   "explain": "Kontrol noktası ağırlıkla birlikte iyileştirici durumunu ve veri sırasını da saklamalı. Yoksa sürdürmek sessizce başka bir eğitim olur."
+  }
+ ],
+ "sources": [
+  {
+   "title": "Spark ayar rehberi",
+   "url": "https://spark.apache.org/docs/latest/sql-performance-tuning.html"
+  },
+  {
+   "title": "PyTorch dağıtık eğitim",
+   "url": "https://docs.pytorch.org/tutorials/beginner/dist_overview.html"
+  },
+  {
+   "title": "Optuna",
+   "url": "https://optuna.org/"
+  },
+  {
+   "title": "Google ML Engineer sınav konuları",
+   "url": "https://cloud.google.com/learn/certification/machine-learning-engineer"
+  }
+ ]
+}

@@ -1,0 +1,500 @@
+{
+ "title": "Talep tahmini",
+ "goal": "Gelecek haftanın satışını belirsizliğiyle birlikte söyler, stok kararına bağlarsın.",
+ "lessons": [
+  {
+   "id": "fo-base",
+   "title": "Zamanın kuralları",
+   "slides": [
+    {
+     "title": "Serinin parçaları",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "t",
+        "t": "Eğilim",
+        "s": "yıllar içinde büyüme"
+       },
+       {
+        "id": "s",
+        "t": "Mevsim",
+        "s": "hafta, yıl, bayram"
+       },
+       {
+        "id": "e",
+        "t": "Olay",
+        "s": "kampanya, hava, stok bitmesi"
+       },
+       {
+        "id": "r",
+        "t": "Kalan",
+        "s": "tahmin edilemeyen"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Uzun vadeli yön.",
+       "on": "t"
+      },
+      {
+       "t": "Her cuma artış, her ağustos düşüş. Ramazan ve bayram her yıl kaydığı için ayrı bir takvim ister.",
+       "on": "s"
+      },
+      {
+       "t": "Kampanya bilgisi modele verilmezse, model onu mevsim sanır.",
+       "on": "e"
+      },
+      {
+       "t": "Kalan gürültüdür. Bunu da tahmin etmeye çalışmak ezberdir.",
+       "on": "r"
+      }
+     ]
+    },
+    {
+     "title": "Yenilmesi zor tabanlar",
+     "visual": {
+      "kind": "bars",
+      "unit": "WAPE, %",
+      "bars": [
+       {
+        "id": "a",
+        "t": "Dünün aynısı",
+        "v": 34.0
+       },
+       {
+        "id": "b",
+        "t": "Geçen haftanın aynı günü",
+        "v": 22.0
+       },
+       {
+        "id": "c",
+        "t": "LightGBM",
+        "v": 17.0
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "En basit tahmin: yarın bugün gibi olacak.",
+       "on": "a"
+      },
+      {
+       "t": "Haftalık düzen varsa geçen haftanın aynı günü şaşırtıcı ölçüde iyidir.",
+       "on": "b"
+      },
+      {
+       "t": "Modelin değeri, tabana göre kazandırdığı 5 puandır, kendi 17'si değil.",
+       "on": "c"
+      }
+     ]
+    },
+    {
+     "title": "Geleceği taklit ederek sına",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "a",
+         "t": "Ocak-Haziran",
+         "s": "eğit"
+        },
+        {
+         "id": "b",
+         "t": "Temmuz",
+         "s": "sına"
+        }
+       ],
+       [
+        {
+         "id": "c",
+         "t": "Ocak-Temmuz",
+         "s": "eğit"
+        },
+        {
+         "id": "d",
+         "t": "Ağustos",
+         "s": "sına"
+        }
+       ],
+       [
+        {
+         "id": "e",
+         "t": "Ocak-Ağustos",
+         "s": "eğit"
+        },
+        {
+         "id": "f",
+         "t": "Eylül",
+         "s": "sına"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Her seferinde yalnızca geçmişle eğit.",
+       "on": "a"
+      },
+      {
+       "t": "Hemen sonrasındaki ayda sına.",
+       "on": "b"
+      },
+      {
+       "t": "Sonra pencereyi kaydır. Üç sınav, tek sınavdan güvenilirdir.",
+       "on": "d"
+      },
+      {
+       "t": "Rastgele bölersen model temmuzu tahmin ederken ağustosu görmüş olur."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Satış verisinde bazı günler 0. Bir kısmında ürün rafta yokmuş. Model düşük tahmin ediyor, sipariş az veriliyor, raf yine boş kalıyor. Ne yaparsın?",
+    "wrong": [
+     [
+      "Sıfırları olduğu gibi bırakırım, veri gerçek, model kendisi öğrenir",
+      "Satış gerçek, talep değil. Döngü kendini besler."
+     ],
+     [
+      "Bütün sıfır günleri veriden silerim",
+      "Rafta olup satmayan günler de gider, bu kez fazla söyler."
+     ],
+     [
+      "Her tahmine %20 eklerim",
+      "Stoksuz kalmayan ürünlerde fazla mal birikir."
+     ]
+    ],
+    "answer": "Stoksuz günleri talep bilinmiyor diye işaretlerim",
+    "explain": "Satış, stokla kesilmiş taleptir. Stok kaydını birleştir, o günleri eğitimde maskele ya da benzer günlerle tahmin et."
+   }
+  },
+  {
+   "id": "fo-prob",
+   "title": "Aralık, karar ve ölçek",
+   "slides": [
+    {
+     "title": "Tek sayı değil, aralık",
+     "visual": {
+      "kind": "curve",
+      "x": "Gün",
+      "y": "Satış adedi",
+      "lines": [
+       {
+        "id": "u",
+        "t": "%90 üst",
+        "points": [
+         [
+          0.0,
+          52.0
+         ],
+         [
+          25.0,
+          60.0
+         ],
+         [
+          50.0,
+          68.0
+         ],
+         [
+          75.0,
+          76.0
+         ],
+         [
+          100.0,
+          84.0
+         ]
+        ]
+       },
+       {
+        "id": "m",
+        "t": "Orta tahmin",
+        "points": [
+         [
+          0.0,
+          48.0
+         ],
+         [
+          50.0,
+          50.0
+         ],
+         [
+          100.0,
+          52.0
+         ]
+        ]
+       },
+       {
+        "id": "l",
+        "t": "%10 alt",
+        "points": [
+         [
+          0.0,
+          44.0
+         ],
+         [
+          50.0,
+          36.0
+         ],
+         [
+          100.0,
+          28.0
+         ]
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Orta çizgi en olası değeri söyler.",
+       "on": "m"
+      },
+      {
+       "t": "Üst çizgi, on günün dokuzunda aşılmayacak değerdir.",
+       "on": "u"
+      },
+      {
+       "t": "Ufuk uzadıkça aralık açılır. Açılmıyorsa model kendini kandırıyordur.",
+       "on": "l"
+      }
+     ]
+    },
+    {
+     "title": "Aralıktan siparişe",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Ürün",
+       "Eksik kalırsa",
+       "Artarsa",
+       "Hangi çizgi"
+      ],
+      "rows": [
+       {
+        "id": "s",
+        "cells": [
+         "Süt",
+         "Müşteri kaçar",
+         "Bozulur",
+         "Orta, yaklaşık %60"
+        ]
+       },
+       {
+        "id": "i",
+        "cells": [
+         "İlaç",
+         "Çok ağır",
+         "Raf ömrü uzun",
+         "%97"
+        ]
+       },
+       {
+        "id": "m",
+        "cells": [
+         "Moda",
+         "Kaçan satış",
+         "Sezon sonu indirim",
+         "%45"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "İlaç yokluğunun bedeli büyükse yüksek çizgiden sipariş ver.",
+       "on": "i"
+      },
+      {
+       "t": "Elde kalan elbise pahalıysa ortanın altına in.",
+       "on": "m"
+      },
+      {
+       "t": "Hesap basittir: eksik maliyeti, eksik ve fazla maliyetinin toplamına bölünür."
+      }
+     ]
+    },
+    {
+     "title": "Binlerce seri",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "o",
+        "t": "Her ürüne ayrı model",
+        "items": [
+         "kolay anlaşılır",
+         "yeni ürün çaresiz",
+         "binlerce model bakımı"
+        ]
+       },
+       {
+        "id": "g",
+        "t": "Tek ortak model",
+        "items": [
+         "ürünler birbirinden öğrenir",
+         "kategori ve fiyat ipucu",
+         "tek bakım"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "On bin ürün varsa tek bir ortak model genelde daha iyidir. Yeni ürün, benzerlerinden ödünç alır.",
+       "on": "g"
+      },
+      {
+       "t": "Ama cironun yarısını yapan beş ürüne ayrıca bakmak hakkındır.",
+       "on": "o"
+      },
+      {
+       "t": "Mağaza tahminlerinin toplamı bölge tahminine eşit olmalı. Yoksa iki müdür iki ayrı sayıyla toplantıya gelir."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Fırında ekmeğin eksik kalması 6 TL, artması 2 TL kaybettiriyor. Model orta tahmin 400 diyor. %75 çizgisi 440. Kaç ekmek yaparsın?",
+    "wrong": [
+     [
+      "400, modelin en olası değeri bu",
+      "Günlerin yarısında eksik kalırsın ve pahalı tarafta yanılırsın."
+     ],
+     [
+      "380, israfı azaltmak her zaman önce gelir",
+      "Burada israf 2, eksik 6 lira."
+     ],
+     [
+      "520, hiç eksik kalmayalım",
+      "Her gün onlarca ekmek artar. Aşırı uç da pahalıdır."
+     ]
+    ],
+    "answer": "440, çünkü eksik kalmak üç kat pahalı",
+    "explain": "6 / (6 + 2) = 0,75. Karar çizgisi maliyetten çıkar. Modelin işi doğru aralığı, işin sahibininki doğru maliyeti vermektir."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Açık bir mağaza satış verisinde haftalık tahmin kur: taban, LightGBM ve aralık. Sipariş kararına çevir.",
+  "done": [
+   "En az üç kayan pencerede sınadın",
+   "%80 aralığın gerçekten kaç gün tuttuğunu ölçtün",
+   "Kararın TL etkisini hesapladın"
+  ],
+  "fault": "Eğitim verisine yarının hava durumunu \"gerçekleşen\" olarak koy. Canlıda yalnızca tahmini var. Fark ne kadar?"
+ },
+ "exam": [
+  {
+   "q": "Tahmin hatası bayram haftalarında üç kat. Ramazan her yıl yaklaşık 11 gün kayıyor. Modelde \"ay\" ve \"haftanın günü\" var. Ne eklersin?",
+   "wrong": [
+    [
+     "\"Yılın günü\" özelliğini",
+     "Bayram her yıl başka güne denk gelir. Geçen yılın günü yanlış yeri gösterir."
+    ],
+    [
+     "Bayram haftalarını veriden çıkaran bir kural",
+     "En çok satış yapılan haftada tahminsiz kalırsın."
+    ],
+    [
+     "Daha uzun geçmiş veri",
+     "Yardımcıdır ama model hangi günün bayram olduğunu hâlâ bilmez."
+    ]
+   ],
+   "answer": "Bayrama kalan ve bayramdan geçen gün sayısını",
+   "explain": "Takvimdeki yerini değil, olaya uzaklığını ver. Arife, okul tatili ve maaş günü için de aynı kalıp işe yarar."
+  },
+  {
+   "q": "Yeni ürünün hiç geçmişi yok, ilk sipariş yarın verilecek. Ne yaparsın?",
+   "wrong": [
+    [
+     "Kategori ortalaması, tek sayı olarak",
+     "Başlangıç olabilir ama belirsizliği saklar. Sipariş aşırı güvenle verilir."
+    ],
+    [
+     "Dört hafta veri birikene kadar tahmin vermem, yanlış sayı söylememek için",
+     "Sipariş yarın. Sessizlik de bir tahmindir, en kötüsü."
+    ],
+    [
+     "En çok satan ürünün satışı, iyimser başlarız",
+     "Yeni ürünlerin çoğu en çok satan olmaz."
+    ]
+   ],
+   "answer": "Benzer ürünlerin ilk haftalarını temel alan geniş aralık",
+   "explain": "Fiyat, kategori ve marka ile benzerleri seç. Küçük başlat, üçüncü günün satışıyla hızla güncelle."
+  },
+  {
+   "q": "%90 aralığın gerçekte günlerin yalnızca %68'ini kapsıyor. Depo bu aralığa göre emniyet stoğu tutuyor. Sonuç ne olur, ne yaparsın?",
+   "wrong": [
+    [
+     "Stok fazla birikir; aralığı daraltırım",
+     "Tersi. Gerçek talep aralığın dışına beklenenden çok çıkıyor."
+    ],
+    [
+     "Sorun yok; aralıklar zaten yaklaşıktır",
+     "%90 ile %68 arası, ayda yedi gün boş raf demektir."
+    ],
+    [
+     "Orta tahmini iyileştiririm; aralık kendiliğinden düzelir",
+     "Orta doğru olsa bile aralık dar kalabilir."
+    ]
+   ],
+   "answer": "Stok sık biter; aralığı son verilerle genişletirim",
+   "explain": "Aralığın da sınavı vardır: kapsama oranı. Konformal yöntem, son hataların dağılımıyla aralığı dürüst hâle getirir."
+  },
+  {
+   "q": "Kampanya döneminde model hep düşük söylüyor. Kampanya takvimi pazarlamanın tablosunda ve bazen kampanyadan sonra dolduruluyor. Ne yaparsın?",
+   "wrong": [
+    [
+     "Geçmiş tabloyu olduğu gibi özellik yaparım",
+     "Testte harika, canlıda boş gelir. Tahmin anında bilinmiyor."
+    ],
+    [
+     "Kampanya günlerini ikiyle çarparım",
+     "%10 indirim ile %50 indirim aynı değil."
+    ],
+    [
+     "Modelin kampanyayı satıştan sezmesini beklerim",
+     "Sezdiğinde kampanya bitmiş olur."
+    ]
+   ],
+   "answer": "Takvimin önceden girilmesini sağlar, özelliği eklerim",
+   "explain": "En iyi özellik bazen teknik değil, bir ekip alışkanlığıdır. Takvim iki hafta önceden dolmazsa tahmin yok, diye anlaş."
+  },
+  {
+   "q": "Bölge müdürü tahminleri elle düzeltiyor. Düzeltmelerin yarısı sonucu iyileştiriyor, yarısı bozuyor. Müdür denetimi bırakmak istemiyor. Ne yaparsın?",
+   "wrong": [
+    [
+     "Elle düzeltmeyi kapatırım, toplamda etkisi sıfır, model tek başına karar verir",
+     "İyi olan yarıyı ve müdürün desteğini birlikte kaybedersin."
+    ],
+    [
+     "Düzeltmeleri sessizce yok sayarım",
+     "Fark ettiğinde güven biter."
+    ],
+    [
+     "Modelle müdürün ortalamasını alırım",
+     "İyi ve kötü düzeltmeyi ayırmaz."
+    ]
+   ],
+   "answer": "Nedenini yazdırır, hangi türün işe yaradığını ölçerim",
+   "explain": "\"Yanımıza okul açıldı\" modelin bilmediği bilgidir ve değerlidir. \"Bana az geldi\" genelde bozar. Ölçüyü birlikte görünce müdür kendisi seçici olur."
+  }
+ ],
+ "sources": [
+  {
+   "title": "Forecasting: Principles and Practice",
+   "url": "https://otexts.com/fpp3/"
+  },
+  {
+   "title": "Nixtla: zaman serisi araçları",
+   "url": "https://nixtlaverse.nixtla.io/"
+  },
+  {
+   "title": "M5 tahmin yarışması",
+   "url": "https://github.com/Mcompetitions/M5-methods"
+  }
+ ]
+}

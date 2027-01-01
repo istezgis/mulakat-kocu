@@ -1,0 +1,39 @@
+# Eğitimler: `courses.rs` ve `src/courses/`
+
+Dört hazır eğitim: AI Engineer, Data Scientist - ML Engineer, Forward Deployed Engineer, AI Mimarileri. 30 modül, 72 ders, 217 slayt, 275 soru. Anlık üretilmez, programla birlikte gelir. Ek test isteyen, mentora yazdırır.
+
+## İçerik: `crates/core/content/courses/tr/`
+
+- `paths.json`: eğitimler, modül sırası ve bitirme sınavları (12'şer soru).
+- Her modül bir dosya: dersler, uygulama, sınav (en az 5 soru), kaynaklar. Aynı modül birden çok eğitimde geçebilir; biten ders hepsinde biter.
+- Slayt = şema + 3-5 cümle. Cümlenin `on` alanı şemada hangi parçanın işaretleneceğini söyler. Şema türleri: `flow`, `layers`, `compare`, `bars`, `code`, `table`, `curve`.
+- **Yeni modül:** dosyayı koy, adını `courses.rs` içindeki `MODULES` listesine ve `paths.json`'a yaz. Açılışta denetlenir: olmayan parçayı işaretleyen cümle, boş gerekçe ya da tekrar eden kimlik testte kırılır.
+- Sınav sorusunun kimliği sırasıdır (`exam:rag:3`). Yeni soruyu **sona** ekle; araya eklersen eski yanıtlar başka soruya kayar.
+- Doğru şık en uzun şık olmasın. Test, doğru şıkkın en uzun olduğu soruların oranını %35'in altında tutar.
+
+## Kurallar
+
+- Sınavı geçme notu %80. Geçilen sınav geçilmiş kalır. Cevaplar en sonda açılır.
+- Derse eski bir soruyla başlanır: önce yanlış bilinen, sonra en eski. 8 saat içinde görülen soru gelmez.
+- Ders ve sınav yarıda bırakılabilir. Yer `course_places` tablosunda durur, bitince silinir.
+
+Tablolar: `course_marks` (biten ders, uygulama, geçilen sınav), `course_grades` (son not), `course_answers` (son yanıt), `course_places`.
+
+## Ekran: `src/courses/`
+
+- `LessonPlayer.tsx`: hatırlatma sorusu, slaytlar, ders sonu sorusu. Ekranda yalnızca o anki cümle durur.
+- `useNarration.ts`: cümleyi provadaki sesle okur, bitince sonrakine geçer. Başka ekrana geçince susar.
+- `Visual.tsx`: şemalar. Ders ekranında sarı yalnızca anlatılan parçadır.
+- `Exam.tsx`, `ModuleDetail.tsx`: sınav ve modül sayfası. "Mentora test yazdır" yalnızca kutuyu doldurur, yazdırmayı kullanıcı başlatır.
+
+## Kapsam neye göre seçildi
+
+Konular şu resmî sınav rehberleriyle karşılaştırıldı, eksik çıkanlar eklendi:
+
+- [AWS Generative AI Developer Professional](https://docs.aws.amazon.com/aws-certification/latest/ai-professional-01/ai-professional-01.html)
+- [Google Professional ML Engineer](https://cloud.google.com/learn/certification/machine-learning-engineer)
+- [Microsoft AI-103](https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/ai-103)
+- [Databricks ML Professional](https://www.databricks.com/learn/certification/machine-learning-professional)
+- [NVIDIA Agentic AI Professional](https://www.nvidia.com/en-us/learn/certification/agentic-ai-professional)
+
+Metin, şema ve sorular özgündür, bu kuruluşlardan alıntı yoktur. Uygulama sertifika vermez ve bu kuruluşlarla bağı yoktur. Gerçek sınavlar daha uzundur ve çok yanıtlı soru da sorar.

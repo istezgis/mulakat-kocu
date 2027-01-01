@@ -38,6 +38,7 @@ Oklar hep çekirdeğe bakar. Çekirdek pencereyi de yapay zekâyı da tanımaz. 
 | 8 | [08-alistirmalar.md](08-alistirmalar.md) | Kolaydan zora, koda kendin ekleyeceğin 8 parça |
 | 9 | [09-hatalar.md](09-hatalar.md) | Her hatanın nedeni, uygulamanın ne yaptığı, C# karşılığı |
 | 10 | [10-ses.md](10-ses.md) | Sesi bilgisayarda yazıya çevirmek, mikrofon ve kamera, büyük dosya indirmek |
+| 11 | [11-egitimler.md](11-egitimler.md) | Hazır eğitimler: içerik dosyaları, sınavlar, sesli ve işaretli ders ekranı |
 
 Bir yandan ilgili dosyayı aç. Uygulamadaki **Rust** konusu da bu koddan sorar.
 

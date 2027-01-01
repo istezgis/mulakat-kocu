@@ -1,0 +1,653 @@
+{
+ "title": "Kurumsal yapay zekâ platformu",
+ "goal": "On ekibin güvenle kullanacağı ortak bir yapay zekâ platformunu, gereğinden büyük kurmadan tasarlarsın.",
+ "lessons": [
+  {
+   "id": "pl-tenant",
+   "title": "Çok kiracılı veri ve yetki",
+   "slides": [
+    {
+     "title": "Kiracıyı ayırmanın üç yolu",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "r",
+        "t": "Ortak tablo",
+        "items": [
+         "kiracı sütunu",
+         "ucuz",
+         "unutulan filtre sızdırır"
+        ]
+       },
+       {
+        "id": "s",
+        "t": "Ayrı şema ya da dizin",
+        "items": [
+         "orta yol",
+         "silmesi kolay"
+        ]
+       },
+       {
+        "id": "d",
+        "t": "Ayrı veritabanı",
+        "items": [
+         "en güçlü ayrım",
+         "pahalı",
+         "göç zor"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Binlerce küçük müşteri varsa burası. Satır düzeyi güvenlik şart.",
+       "on": "r"
+      },
+      {
+       "t": "Orta sayıda müşteri ve farklı dizin ayarları için.",
+       "on": "s"
+      },
+      {
+       "t": "Banka, kamu ya da kendi anahtarını isteyen müşteri için.",
+       "on": "d"
+      },
+      {
+       "t": "Karışık yapı olağandır: küçükler ortak, iki büyük müşteri ayrı."
+      }
+     ]
+    },
+    {
+     "title": "Kiracı bilgisinin yolu",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "j",
+         "t": "Oturum",
+         "s": "kiracı 42"
+        },
+        {
+         "id": "a",
+         "t": "API"
+        },
+        {
+         "id": "s",
+         "t": "Arama",
+         "s": "filtre 42"
+        },
+        {
+         "id": "c",
+         "t": "Önbellek",
+         "s": "anahtar 42"
+        },
+        {
+         "id": "l",
+         "t": "Kayıt",
+         "s": "42"
+        },
+        {
+         "id": "t",
+         "t": "Araç",
+         "s": "42"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Kiracı kimliği oturumdan gelir, istekten ya da modelden değil.",
+       "on": "j"
+      },
+      {
+       "t": "En sık unutulan yer önbellektir. Anahtarda kiracı yoksa bir müşterinin yanıtı ötekine gider.",
+       "on": "c"
+      },
+      {
+       "t": "Araç da aynı kimlikle çağrılır.",
+       "on": "t"
+      },
+      {
+       "t": "Test basittir: iki kiracı kur, birinin sorusuna ötekinin gizli sözcüğünü arat. Her yayında koşsun."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "400 küçük, 2 büyük müşterin var. Büyüklerden biri verisinin ayrı durmasını ve kendi şifreleme anahtarını istiyor. Ekip beş kişi. Ne yaparsın?",
+    "wrong": [
+     [
+      "Herkesi ayrı veritabanına taşırım, tek düzen olur, istisna kalmaz",
+      "402 veritabanının göçü, yedeği, izlemesi. Beş kişi yetmez."
+     ],
+     [
+      "Ortak tabloda kalır, satır güvenliğini anlatırım",
+      "Teknik olarak iyi ama kendi anahtarı şartını karşılamaz."
+     ],
+     [
+      "Müşteriyi reddederim, mimariyi bozar",
+      "İki büyükten biri. Ayrım aynı kodla, farklı bağlantıyla yapılabilir."
+     ]
+    ],
+    "answer": "Onu ayrı veritabanına alır, diğerlerini ortakta bırakırım",
+    "explain": "Kod bir, yerleşim iki. Kiracı kaydında \"verisi nerede\" alanı olur, bağlantı ona göre seçilir. Bu kapıyı baştan açık bırakmak ucuzdur."
+   }
+  },
+  {
+   "id": "pl-gov",
+   "title": "Yönetişim ve kapasite",
+   "slides": [
+    {
+     "title": "Platform ne verir",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "g",
+        "t": "Geçit",
+        "s": "anahtar, kota, maliyet"
+       },
+       {
+        "id": "e",
+        "t": "Ölçme",
+        "s": "ortak test düzeni"
+       },
+       {
+        "id": "r",
+        "t": "Kayıt",
+        "s": "model, istem, araç"
+       },
+       {
+        "id": "d",
+        "t": "Veri bağlantıları",
+        "s": "yetkili arama"
+       },
+       {
+        "id": "p",
+        "t": "Hazır başlangıç",
+        "s": "örnek proje"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Ekiplerin her birinin yeniden yazacağı parçaları bir kez yaz.",
+       "on": "g"
+      },
+      {
+       "t": "Ortak test düzeni, ekiplerin sonuçlarını karşılaştırılabilir kılar.",
+       "on": "e"
+      },
+      {
+       "t": "İyi platform zorlamaz, kolay yolu açar. Yeni ekip ilk gün çalışan bir örnekle başlar.",
+       "on": "p"
+      },
+      {
+       "t": "Üç ekip aynı şeye ihtiyaç duymadan platform kurma. Tahminle kurulan platformu kimse kullanmaz."
+      }
+     ]
+    },
+    {
+     "title": "Riske göre kural",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Kullanım",
+       "Risk",
+       "İstenen"
+      ],
+      "rows": [
+       {
+        "id": "a",
+        "cells": [
+         "Toplantı özeti",
+         "Düşük",
+         "Kayıt yeter"
+        ]
+       },
+       {
+        "id": "b",
+        "cells": [
+         "Müşteri yanıtı",
+         "Orta",
+         "Test, bilgilendirme, izleme"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "İşe alım, kredi",
+         "Yüksek",
+         "İnceleme, insan kararı, belge"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Her projeye aynı formu doldurtursan düşük riskliler gizlice yapılır.",
+       "on": "a"
+      },
+      {
+       "t": "Kullanıcı yapay zekâyla konuştuğunu bilmeli.",
+       "on": "b"
+      },
+      {
+       "t": "Avrupa Birliği yapay zekâ yasası işe alım ve kredi puanlamasını yüksek riskli sayar. Kesin yükümlülüğü hukuka sor.",
+       "on": "c"
+      }
+     ]
+    },
+    {
+     "title": "Kapasite",
+     "visual": {
+      "kind": "curve",
+      "x": "Günlük token (milyon)",
+      "y": "Aylık maliyet",
+      "lines": [
+       {
+        "id": "a",
+        "t": "API",
+        "points": [
+         [
+          0.0,
+          2.0
+         ],
+         [
+          50.0,
+          45.0
+         ],
+         [
+          100.0,
+          90.0
+         ]
+        ]
+       },
+       {
+        "id": "b",
+        "t": "Kendi GPU'n",
+        "points": [
+         [
+          0.0,
+          50.0
+         ],
+         [
+          50.0,
+          52.0
+         ],
+         [
+          60.0,
+          54.0
+         ],
+         [
+          61.0,
+          88.0
+         ],
+         [
+          100.0,
+          92.0
+         ]
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "API'nin maliyeti kullandıkça doğrusal artar, sıfırda sıfırdır.",
+       "on": "a"
+      },
+      {
+       "t": "Kendi kartının maliyeti boşken de aynıdır. Dolunca bir kart daha alırsın ve çizgi sıçrar.",
+       "on": "b"
+      },
+      {
+       "t": "Kesişme noktası, kartı gün boyu dolu tutabildiğin yerdir. Gece boş duran kart hesabı bozar."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Şirkette 9 ekip kendi yapay zekâ aracını kurmuş, biri müşteri verisini onaysız bir siteye yüklemiş. Genel müdür \"hepsini yasaklayalım\" diyor. Önerin?",
+    "wrong": [
+     [
+      "Yasaklayalım, platform hazır olunca açarız",
+      "Kullanım kişisel telefonlara kayar, artık hiç göremezsin."
+     ],
+     [
+      "Herkese eğitim verip serbest bırakalım",
+      "Eğitim gerekir, tek başına verinin çıkmasını durdurmaz."
+     ],
+     [
+      "Bir yıllık kapsamlı platform projesi başlatalım, herkes oraya geçsin",
+      "Bir yıl boyunca dokuz ekip bildiğini yapar."
+     ]
+    ],
+    "answer": "Onaylı ortak yolu iki haftada açıp riskliyi kapatmak",
+    "explain": "İnsanlar işini kolaylaştıran yolu kullanır. Basit bir geçit, onaylı iki model ve tek sayfa kural bugünkü riskin çoğunu alır."
+   }
+  },
+  {
+   "id": "pl-cloud",
+   "title": "Aynı mimari, üç bulut",
+   "slides": [
+    {
+     "title": "Kavramı bil, adı sonra bul",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "İhtiyaç",
+       "AWS",
+       "Microsoft",
+       "Google"
+      ],
+      "rows": [
+       {
+        "id": "m",
+        "cells": [
+         "Hazır modeller",
+         "Bedrock",
+         "Foundry",
+         "Agent Platform, Model Garden"
+        ]
+       },
+       {
+        "id": "t",
+        "cells": [
+         "Kendi modelini eğitmek",
+         "SageMaker AI",
+         "Azure Machine Learning",
+         "Agent Platform özel eğitim"
+        ]
+       },
+       {
+        "id": "s",
+        "cells": [
+         "Arama",
+         "OpenSearch",
+         "Azure AI Search",
+         "Vector Search"
+        ]
+       },
+       {
+        "id": "g",
+        "cells": [
+         "İçerik korkuluğu",
+         "Bedrock Guardrails",
+         "Content Safety",
+         "Model Armor"
+        ]
+       },
+       {
+        "id": "d",
+        "cells": [
+         "Belge okuma",
+         "Textract",
+         "Content Understanding",
+         "Document AI"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Üçünde de aynı parça var: tek kapıdan birçok model.",
+       "on": "m"
+      },
+      {
+       "t": "Kendi eğitimin gerekmiyorsa bu satıra hiç girme.",
+       "on": "t"
+      },
+      {
+       "t": "Korkuluk servisi yardımcıdır. Yetki sınırı yine senin kodundadır.",
+       "on": "g"
+      },
+      {
+       "t": "Ürün adları sık değişir. Google, Vertex AI adını 2026 sınav rehberinde Gemini Enterprise Agent Platform olarak yazıyor. Kavramı öğrenirsen ad değişince yalnızca etiketi değiştirirsin."
+      }
+     ]
+    },
+    {
+     "title": "Kurumsal dört soru",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "net",
+        "t": "Ağ",
+        "s": "trafik internete çıkıyor mu"
+       },
+       {
+        "id": "id",
+        "t": "Kimlik",
+        "s": "anahtar mı, yönetilen kimlik mi"
+       },
+       {
+        "id": "reg",
+        "t": "Bölge",
+        "s": "veri hangi ülkede işleniyor"
+       },
+       {
+        "id": "quota",
+        "t": "Kota",
+        "s": "en yoğun saatte yeter mi"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Özel uç nokta, trafiği kurumun ağında tutar.",
+       "on": "net"
+      },
+      {
+       "t": "Koda yazılan anahtar sızar. Servise kimlik ver, anahtarı ortadan kaldır.",
+       "on": "id"
+      },
+      {
+       "t": "\"Bölge ötesi\" yönlendirme kesintide kurtarır, ama veriyi başka ülkeye taşıyabilir. Açmadan önce sor.",
+       "on": "reg"
+      },
+      {
+       "t": "Kota artışı günler sürebilir. Yayından haftalar önce iste.",
+       "on": "quota"
+      }
+     ]
+    },
+    {
+     "title": "Bağımlılık ne kadar olmalı",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "thin",
+        "t": "İnce kabuk",
+        "items": [
+         "model çağrısı tek yerde",
+         "istem ve testler sende",
+         "değişim günler sürer"
+        ]
+       },
+       {
+        "id": "deep",
+        "t": "Derin bağlılık",
+        "items": [
+         "hazır ajan, hafıza, akış",
+         "hızlı başlarsın",
+         "çıkış aylar sürer"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Testlerin sendeyse sağlayıcı değişince kaybın ne, ölçebilirsin.",
+       "on": "thin"
+      },
+      {
+       "t": "Hazır parça kötü değildir. Yalnızca çıkış bedelini baştan yaz.",
+       "on": "deep"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Banka, yapay zekâ trafiğinin internete çıkmamasını ve verinin ülke içinde işlenmesini şart koşuyor. Seçtiğin modelin o bölgede yalnızca \"bölge ötesi\" seçeneği var. Ne yaparsın?",
+    "wrong": [
+     [
+      "Özel uç nokta kurar, trafiği gizli tutarım, şart sağlanır",
+      "Ağ şartını sağlar. Veri yine başka ülkede işlenir."
+     ],
+     [
+      "Veri şifreli gidiyor diye raporlar ve ilerlerim",
+      "Model şifreli metni işleyemez, orada açılır. Şart aşılmış olur."
+     ],
+     [
+      "Bölgeye gelene kadar projeyi beklemeye alırım",
+      "Tarihi belirsiz. Bölgedeki model belki yeterli, denemedin."
+     ]
+    ],
+    "answer": "Bölgede işlenen başka modeli sınar, farkı ölçüyle sunarım",
+    "explain": "Ağın özel olması ile verinin nerede işlendiği iki ayrı sorudur. Aynı test kümesiyle iki modeli ölç. 3 puanlık fark çoğu bankanın kabul edeceği bir bedeldir."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Çalıştığın ya da bildiğin bir şirket için tek sayfalık platform planı yaz: ilk üç ay, ilk üç ekip, ilk üç kural.",
+  "done": [
+   "Her platform parçasını isteyen gerçek bir ekip var",
+   "Risk tablosunda şirketten üç örnek var",
+   "API ile kendi GPU'nun kesişme noktası hesaplı"
+  ],
+  "fault": "Önbellek anahtarından kiracıyı çıkar ve sızıntı testini koş. Testin bunu yakalıyor mu?"
+ },
+ "exam": [
+  {
+   "q": "Platform ekibi 8 ay çalışıp geçit, özellik deposu, ajan çatısı ve arayüz kurdu. Kullanan ekip sayısı bir. Yönetim bütçeyi sorguluyor. Ne yaparsın?",
+   "wrong": [
+    [
+     "Kullanımı zorunlu kılacak bir genelge isterim",
+     "Kâğıt üzerinde uyarlar, yanında kendi yollarını sürdürürler."
+    ],
+    [
+     "Eksik özellikleri tamamlar, sonra tanıtırım",
+     "Sekiz aydır yapılan tam olarak bu."
+    ],
+    [
+     "Platformu kapatır, herkesi serbest bırakırım",
+     "Geçit gibi gerçekten değerli parçayı da atarsın."
+    ]
+   ],
+   "answer": "İki ekiple oturup en çok işe yarayan parçayı benimsetirim",
+   "explain": "Platform bir üründür, müşterisi de iç ekiplerdir. Onların bugünkü derdinden başla, kullanılmayan parçayı bırak, başarıyı \"ilk çalışan örneğe kadar geçen gün\" ile ölç."
+  },
+  {
+   "q": "Kiracı A'nın araması, kiracı B'nin belgesinin başlığını gösterdi. Filtre var ama yeniden sıralama hizmeti filtresiz bir önbellek kullanıyor. Kalıcı önlem?",
+   "wrong": [
+    [
+     "Yeniden sıralama hizmetini kaldırmak",
+     "Niteliği düşürür, başka önbellekte aynı hata yine olabilir."
+    ],
+    [
+     "Ekipten önbelleklere dikkat etmesini istemek",
+     "Dikkat bir denetim değildir."
+    ],
+    [
+     "Başlıkları gizleyip yalnızca içeriği göstermek, böylece ad sızmaz",
+     "İçerik de aynı yoldan sızar."
+    ]
+   ],
+   "answer": "Önbellek anahtarına kiracı, her yayına sızıntı testi",
+   "explain": "Kiracı kimliğini zorunlu parametre yap, verilmezse kod derlenmesin ya da hata versin. İyi tasarım, unutmayı olanaksız kılar."
+  },
+  {
+   "q": "İK, özgeçmiş eleyen bir model istiyor. \"Karar yine bizde\" diyorlar ama model ilk 20'yi seçiyor, kalan 480'i kimse açmıyor. Nasıl sınıflarsın?",
+   "wrong": [
+    [
+     "Düşük riskli, son kararı insan veriyor",
+     "480 kişi için karar modelin. İnsan onları hiç görmedi."
+    ],
+    [
+     "Orta riskli, bilgilendirme metni eklemek yeter",
+     "İşe alım hem yasada hem insan hayatında ağır bir alan."
+    ],
+    [
+     "Sınıflamaya gerek yok, iç araç",
+     "Dışarıdaki adayların hayatını etkiliyor."
+    ]
+   ],
+   "answer": "Yüksek riskli; 480'i de etkileyen bir karar bu",
+   "explain": "\"İnsan döngüde\" sözü, insan gerçekten bakıyorsa doğrudur. Gruplara göre eleme oranını ölç, elenenlerden örnek incelet, itiraz yolu aç ve hukuku baştan çağır."
+  },
+  {
+   "q": "Aylık API faturası 30.000 dolar, yük mesai saatlerinde. Üç GPU sunucusu ayda 18.000 dolar ama gece %5 doluyor. Ekipte model sunmuş kimse yok. Kararın?",
+   "wrong": [
+    [
+     "Geçelim, ayda 12.000 dolar net kazanç",
+     "Nöbet, işe alım ve öğrenme süresi hesapta yok. Tepe saatte üç sunucu yetmeyebilir."
+    ],
+    [
+     "Geçelim ama tek sunucuyla başlayalım",
+     "Tepe yükü kaldırmaz, yedeği yok."
+    ],
+    [
+     "Asla geçmeyelim, API her zaman ucuzdur ve bakım istemez, konu kapansın",
+     "Yük sürekli ve büyükse kendi kartın kazandırır."
+    ]
+   ],
+   "answer": "Şimdilik API; gece işini taşıyıp hesabı yeniden yaparım",
+   "explain": "Önce kolay indirimler: önbellek, toplu işlem, yönlendirme. Yarıya inen faturada GPU hesabı tersine dönebilir. Veri yerelde kalmalı şartı varsa hesap değişir."
+  },
+  {
+   "q": "12 ekip, istemlerini kendi depolarında tutuyor. Model sürümü emekli oluyor ve hangi ekibin etkileneceğini kimse bilmiyor. Ne kurarsın?",
+   "wrong": [
+    [
+     "Ekiplere e-posta atıp 30 gün beklemek",
+     "Ayrılanın projesi, unutulan gece işi yanıt vermez."
+    ],
+    [
+     "Bütün istemleri tek depoda toplamayı zorunlu kılmak",
+     "Her değişiklik platform ekibini bekler."
+    ],
+    [
+     "Yeni sürümü herkese aynı anda açmak",
+     "Kimin bozulduğunu kullanıcı söyler."
+    ]
+   ],
+   "answer": "Geçitte kullanım kaydı ve sahibi belli istem listesi",
+   "explain": "Geçit kaydı gerçeği söyler: bu modeli dün kim çağırdı? Her çağrıda ekip ve uygulama adı zorunlu olsun. Liste kendiliğinden güncel kalır."
+  },
+  {
+   "q": "İki bulut kullanan şirkette ekipler aynı asistanı iki kez kuruyor. CTO \"tek buluta geçelim\" diyor, veri taşıma 14 ay. Bu çeyrekte ne önerirsin?",
+   "wrong": [
+    [
+     "14 aylık taşımayı başlatmayı, sonu temiz olur",
+     "Bu çeyrek hiçbir şey vermez, çift iş de 14 ay sürer."
+    ],
+    [
+     "Her ekibin kendi asistanını sürdürmesini ve yılda bir buluşmasını",
+     "Çift maliyet ve iki ayrı güvenlik açığı."
+    ],
+    [
+     "Asistanı üçüncü bir hazır üründen almayı",
+     "Üçüncü bir ada eklersin, veri yine ikiye bölünmüş durumda."
+    ]
+   ],
+   "answer": "Ortak geçit ve ortak testler, modeller oldukları yerde",
+   "explain": "Tekrarı pahalı yapan modelin yeri değil, iki kez yazılan istem, yetki ve testtir. Geçit bunları birleştirir, taşıma kararını da acil olmaktan çıkarır."
+  }
+ ],
+ "sources": [
+  {
+   "title": "AB yapay zekâ yasası",
+   "url": "https://artificialintelligenceact.eu/"
+  },
+  {
+   "title": "Azure: çok kiracılı mimari",
+   "url": "https://learn.microsoft.com/en-us/azure/architecture/guide/multitenant/overview"
+  },
+  {
+   "title": "Martin Fowler: platform üzerine",
+   "url": "https://martinfowler.com/articles/talk-about-platforms.html"
+  }
+ ]
+}

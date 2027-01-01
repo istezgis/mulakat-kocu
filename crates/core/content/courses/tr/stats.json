@@ -1,0 +1,573 @@
+{
+ "title": "İstatistik ve deney",
+ "goal": "Bir A/B sonucuna bakıp \"yayınla\", \"bekle\" ya da \"bu deney bozuk\" diyebilirsin.",
+ "lessons": [
+  {
+   "id": "st-uncert",
+   "title": "Belirsizlik",
+   "slides": [
+    {
+     "title": "Tek sayı yetmez",
+     "visual": {
+      "kind": "curve",
+      "x": "Örnek sayısı",
+      "y": "Belirsizlik payı",
+      "lines": [
+       {
+        "id": "a",
+        "t": "Dönüşüm oranı tahmini",
+        "points": [
+         [
+          0.0,
+          95.0
+         ],
+         [
+          5.0,
+          45.0
+         ],
+         [
+          10.0,
+          32.0
+         ],
+         [
+          25.0,
+          20.0
+         ],
+         [
+          50.0,
+          14.0
+         ],
+         [
+          100.0,
+          10.0
+         ]
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Örnek dört katına çıkınca belirsizlik yarıya iner, dörtte bire değil.",
+       "on": "a"
+      },
+      {
+       "t": "Yani ilk bin kullanıcı çok şey öğretir, sonraki her bin daha az."
+      },
+      {
+       "t": "\"Dönüşüm %5\" yerine \"%4,4 ile %5,6 arası\" demek kararı değiştirebilir."
+      }
+     ]
+    },
+    {
+     "title": "p değeri ne demek",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "yes",
+        "t": "Dediği",
+        "items": [
+         "fark hiç olmasaydı, bu kadar uç bir sonuç ne sıklıkta çıkardı"
+        ]
+       },
+       {
+        "id": "no",
+        "t": "Demediği",
+        "items": [
+         "fark %97 gerçek",
+         "fark büyük",
+         "sonuç işe yarar"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "p = 0,03 ise, fark hiç yokken böyle bir sonucu yüz denemede üç kez görürdün.",
+       "on": "yes"
+      },
+      {
+       "t": "Bu, farkın gerçek olma olasılığı değildir. En sık yapılan yanlış budur.",
+       "on": "no"
+      },
+      {
+       "t": "Milyonlarca kullanıcıda önemsiz bir fark bile \"anlamlı\" çıkar. Etkinin büyüklüğünü ve aralığını yaz."
+      }
+     ]
+    },
+    {
+     "title": "Ortalama aldatır",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Grup",
+       "Yeni tasarım",
+       "Eski tasarım"
+      ],
+      "rows": [
+       {
+        "id": "m",
+        "cells": [
+         "Mobil",
+         "%4,0 (8.000 kişi)",
+         "%3,8 (2.000 kişi)"
+        ]
+       },
+       {
+        "id": "d",
+        "cells": [
+         "Masaüstü",
+         "%10,2 (2.000 kişi)",
+         "%10,0 (8.000 kişi)"
+        ]
+       },
+       {
+        "id": "t",
+        "cells": [
+         "Toplam",
+         "%5,2",
+         "%8,8"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Mobilde yeni tasarım daha iyi.",
+       "on": "m"
+      },
+      {
+       "t": "Masaüstünde de daha iyi.",
+       "on": "d"
+      },
+      {
+       "t": "Ama toplamda çok kötü görünüyor, çünkü yeni tasarımı daha çok mobil kullanıcı görmüş.",
+       "on": "t"
+      },
+      {
+       "t": "Buna Simpson paradoksu denir. Karşılaştırmadan önce gruplar benzer mi diye bak."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "2 milyon kişilik testte yeni buton tıklamayı %5,00'ten %5,03'e çıkardı, p = 0,01. Butonun bakımı iki haftalık iş. Ne dersin?",
+    "wrong": [
+     [
+      "p 0,05'in altında, kazanan belli, yayınlayalım, tartışacak bir şey yok",
+      "Anlamlılık \"sıfır değil\" demektir, \"değer\" demek değildir."
+     ],
+     [
+      "p 0,01 olduğuna göre %99 olasılıkla kârlıyız",
+      "p değeri bu olasılığı vermez, kârdan hiç söz etmez."
+     ],
+     [
+      "Örnek çok büyük olduğu için test geçersiz",
+      "Büyük örnek iyidir, yalnızca küçük farkları da görür."
+     ]
+    ],
+    "answer": "Fark gerçek ama küçük, iki haftaya değmeyebilir",
+    "explain": "10.000 kişide 3 ek tıklama. Bunun parayla karşılığını yaz ve iki haftayla karşılaştır. Karar istatistikte değil, orada verilir."
+   }
+  },
+  {
+   "id": "st-ab",
+   "title": "A/B testi",
+   "slides": [
+    {
+     "title": "Deneyi önce tasarla",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "h",
+         "t": "Varsayım"
+        },
+        {
+         "id": "m",
+         "t": "Tek ana ölçü"
+        },
+        {
+         "id": "n",
+         "t": "Kaç kişi?"
+        },
+        {
+         "id": "r",
+         "t": "Rastgele ayır"
+        },
+        {
+         "id": "w",
+         "t": "Süreyi bekle"
+        },
+        {
+         "id": "k",
+         "t": "Karar"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Ana ölçüyü baştan yaz. Yirmi ölçüye bakarsan biri şans eseri anlamlı çıkar.",
+       "on": "m"
+      },
+      {
+       "t": "Görmek istediğin en küçük fark, kaç kişi gerektiğini belirler. Küçük fark çok kişi ister.",
+       "on": "n"
+      },
+      {
+       "t": "Rastgele ayırmak, bilmediğin etkenleri bile iki gruba eşit dağıtır.",
+       "on": "r"
+      },
+      {
+       "t": "En az bir tam hafta sürsün. Salı kullanıcısı ile pazar kullanıcısı aynı değildir.",
+       "on": "w"
+      }
+     ]
+    },
+    {
+     "title": "Erken bakmanın bedeli",
+     "visual": {
+      "kind": "bars",
+      "unit": "fark yokken \"kazandık\" deme olasılığı, %",
+      "bars": [
+       {
+        "id": "a",
+        "t": "Bir kez, sonunda",
+        "v": 5.0
+       },
+       {
+        "id": "b",
+        "t": "5 kez bakınca",
+        "v": 14.0
+       },
+       {
+        "id": "c",
+        "t": "Her gün, 20 gün",
+        "v": 25.0
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Planlanan sonda bir kez bakarsan yanılma payın yüzde beştir.",
+       "on": "a"
+      },
+      {
+       "t": "Her gün bakıp anlamlı görünce durursan bu pay yüzde yirmi beşe çıkar.",
+       "on": "c"
+      },
+      {
+       "t": "Erken durman gerekiyorsa buna uygun sıralı test yöntemi kullan."
+      }
+     ]
+    },
+    {
+     "title": "Deney bozuk mu?",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "İşaret",
+       "Anlamı"
+      ],
+      "rows": [
+       {
+        "id": "s",
+        "cells": [
+         "50/50 beklerken 52/48",
+         "Atama ya da kayıt bozuk"
+        ]
+       },
+       {
+        "id": "n",
+        "cells": [
+         "İlk günler büyük etki, sonra sönüyor",
+         "Yenilik etkisi"
+        ]
+       },
+       {
+        "id": "x",
+        "cells": [
+         "Satıcı ve alıcı aynı pazarda",
+         "Gruplar birbirini etkiliyor"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "100 bin kişide 52'ye 48 rastlantı değildir. Sonucu okuma, hatayı bul.",
+       "on": "s"
+      },
+      {
+       "t": "İnsanlar yeniyi merak eder. İkinci ve üçüncü haftayı ayrıca incele.",
+       "on": "n"
+      },
+      {
+       "t": "Teste giren sürücü, test dışındakinin yolcusunu alır. Böyle durumlarda şehir şehir ayır.",
+       "on": "x"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Test 14 gün planlandı. 4. günde p = 0,04, yeni sürüm önde. Pazarlama \"durdurup yayınlayalım\" diyor. Kampanya 20. günde. Ne yaparsın?",
+    "wrong": [
+     [
+      "Durdururum, 0,04 eşiğin altında",
+      "Dördüncü bakışta bu eşik artık %5 değildir."
+     ],
+     [
+      "Durdurur ama yalnızca yarısına yayınlarım, riski bölerim",
+      "Aynı zayıf kanıtla karar verirsin, deneyi de kaybedersin."
+     ],
+     [
+      "Testi 30 güne uzatır, kesin sonuç isterim",
+      "Planı geçerli nedensiz değiştirirsin, kampanya da kaçar."
+     ]
+    ],
+    "answer": "14. günü beklerim, kampanyaya yine yetişir",
+    "explain": "Beklemenin bedeli yok: 14, 20'den küçük. Bir hafta sonu da henüz görülmedi. Acele gerçek olsaydı baştan sıralı test kurardın."
+   }
+  },
+  {
+   "id": "st-cause",
+   "title": "Deney yapamıyorsan",
+   "slides": [
+    {
+     "title": "Birlikte olmak, neden olmak değildir",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "k",
+         "t": "Büyük müşteri",
+         "s": "gizli etken"
+        },
+        {
+         "id": "a",
+         "t": "Eğitim aldı"
+        }
+       ],
+       [
+        {
+         "id": "k2",
+         "t": "Büyük müşteri"
+        },
+        {
+         "id": "b",
+         "t": "Az ayrıldı"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Eğitim alan müşteriler daha az ayrılıyor. Eğitim mi tutuyor?"
+      },
+      {
+       "t": "Belki de büyük müşteriler hem eğitim alıyor hem zaten ayrılmıyor.",
+       "on": "k"
+      },
+      {
+       "t": "Gizli ortak neden varsa, eğitimi artırmak ayrılmayı değiştirmez.",
+       "on": "b"
+      }
+     ]
+    },
+    {
+     "title": "Yarı deneysel yollar",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Yöntem",
+       "Fikir",
+       "Dayandığı varsayım"
+      ],
+      "rows": [
+       {
+        "id": "d",
+        "cells": [
+         "Farkların farkı",
+         "Değişimi, değişmeyen grupla kıyasla",
+         "İkisi aynı eğilimdeydi"
+        ]
+       },
+       {
+        "id": "r",
+        "cells": [
+         "Eşik çevresi",
+         "100 TL üstüne kargo bedava: 99 ile 101'i kıyasla",
+         "Eşikte hile yok"
+        ]
+       },
+       {
+        "id": "m",
+        "cells": [
+         "Eşleştirme",
+         "Benzer müşterileri yan yana koy",
+         "Önemli her şey ölçülmüş"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Ankara'da fiyat değişti, İzmir'de değişmedi. İki şehrin değişimini karşılaştır.",
+       "on": "d"
+      },
+      {
+       "t": "Eşiğin hemen iki yanındakiler neredeyse aynı insanlardır. Küçük bir doğal deney.",
+       "on": "r"
+      },
+      {
+       "t": "En kırılgan yol budur, çünkü ölçmediğin etken içeride kalır.",
+       "on": "m"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "CRM'e yeni özellik geldi. Kullanan satışçılar %30 daha çok satıyor. Özelliği isteyen kullanıyor. Genel müdür herkese zorunlu kılmak istiyor. Ne önerirsin?",
+    "wrong": [
+     [
+      "Zorunlu kılmak, %30 çok büyük bir etki",
+      "En istekli satışçılar yeniliği ilk dener. Fark kişiden gelebilir."
+     ],
+     [
+      "Kullanmayanlara neden kullanmadıklarını sormak",
+      "Yararlı bilgi verir ama etkiyi ölçmez."
+     ],
+     [
+      "Kullananların önceki yıl satışını rapordan çıkarmak",
+      "Tam da bakman gereken sayıyı gizlersin."
+     ]
+    ],
+    "answer": "Önce rastgele seçilen ekiplere açıp farkı ölçmek",
+    "explain": "Gönüllüler farklı insanlardır. Kullananlar özellikten önce de %28 fazla satıyorduysa etkisi 2 puandır. Kademeli açılış hem adil hem ölçülebilir."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Örnek bir A/B verisiyle hem oran farkını, hem güven aralığını, hem de atama dengesini hesaplayan bir defter hazırla.",
+  "done": [
+   "Kaç kişi gerektiğini testten önce hesapladın",
+   "Sonuç cümlesi aralık ve iş etkisi içeriyor",
+   "Fark yokken 1.000 deney benzetimi yapıp yanılma payını gördün"
+  ],
+  "fault": "Aynı benzetimde her gün bakıp anlamlı çıkınca dur. Yanılma payı kaça çıkıyor?"
+ },
+ "exam": [
+  {
+   "q": "Yeni öneri modeli A/B testinde tıklamayı %6 artırdı, iade oranını da %9 artırdı. Ana ölçü tıklamaydı. Kararın?",
+   "wrong": [
+    [
+     "Yayınlarım, baştan belirlenen ana ölçü kazandı",
+     "Ana ölçü karar için araçtır. Koruma ölçüsü bozulduysa dur."
+    ],
+    [
+     "Yayınlarım, iade artışı tıklama artışının doğal sonucu",
+     "İade %9 artmış, tıklamadan hızlı. Kaliteyi düşürmüş olabilir."
+    ],
+    [
+     "Testi silip ana ölçüyü iade yaparak baştan kurarım",
+     "Elindeki veriden önce öğrenebileceğini öğren."
+    ]
+   ],
+   "answer": "Yayınlamam, kişi başı net gelire bakarım",
+   "explain": "Ucuz tıklama pahalı iade getirebilir. Baştan koruma ölçüleri yaz: iade, şikâyet, sayfa hızı. Kazanan, bunları bozmadan kazanandır."
+  },
+  {
+   "q": "50/50 bölünmesi gereken testte 103.000'e 97.000 kişi var. Yeni sürüm %4 önde, p = 0,001. Ne yaparsın?",
+   "wrong": [
+    [
+     "p çok küçük, 6.000 kişilik fark bunu değiştirmez",
+     "Eksik 6.000 kişi rastgele değilse bütün fark oradan gelebilir."
+    ],
+    [
+     "Fazla olan gruptan rastgele 6.000 kişi silerim",
+     "Kimin eksik olduğunu bilmeden dengeyi kâğıt üzerinde kurarsın."
+    ],
+    [
+     "Oranla hesapladığımız için grup boyu fark etmez",
+     "Boy değil, boyun neden farklı olduğu önemli."
+    ]
+   ],
+   "answer": "Sonucu okumaz, atama ya da kayıt hatasını ararım",
+   "explain": "Örneğin yeni sayfa yavaş açılıyor ve sabırsızlar kayda girmeden çıkıyor. Geriye sabırlı, yani daha çok alan kişiler kalır. Bu denetimi her deneyde otomatik yap."
+  },
+  {
+   "q": "Günde 400 ziyaretçin var, dönüşüm %2. Ekip %5'lik göreli iyileşmeyi A/B ile görmek istiyor. Hesap, grup başına yaklaşık 300 bin kişi diyor. Ne önerirsin?",
+   "wrong": [
+    [
+     "Testi başlatıp anlamlı olana kadar sürdürmek",
+     "Dört yıl sürer, ya da erken bakıp yanılırsın."
+    ],
+    [
+     "Anlamlılık sınırını 0,05'ten 0,30'a çıkarmak",
+     "Üç denemeden birinde yokken var dersin. Yine de kişi sayısı yetmez."
+    ],
+    [
+     "Ziyaretçileri birkaç kez sayıp örneği büyütmek, süreyi kısaltmak",
+     "Aynı kişinin tekrarı yeni bilgi değildir."
+    ]
+   ],
+   "answer": "Büyük değişiklikler denemek ve görüşmeyle öğrenmek",
+   "explain": "Her soru A/B testi değildir. Az trafikte ya etkiyi büyüt, ya sepete ekleme gibi daha sık bir ara ölçü kullan, ya da beş kullanıcıyı izle."
+  },
+  {
+   "q": "20 farklı müşteri kesimine baktın, yalnızca \"İzmir, 35-44 yaş\" kesiminde p = 0,03 çıktı. Pazarlama bu kesime bütçe ayırmak istiyor. Ne dersin?",
+   "wrong": [
+    [
+     "Uygun, sonuç 0,05'in altında",
+     "20 kesimde şans eseri bir tane çıkması beklenen şeydir."
+    ],
+    [
+     "Uygun değil, kesimlere bakmak her zaman hatadır",
+     "Keşif için bakılır. Yanlış olan, keşfi kanıt diye sunmaktır."
+    ],
+    [
+     "Uygun, ama bütçenin yarısını ayıralım",
+     "Kanıt zayıfken yarım bütçe de tahmine gider."
+    ]
+   ],
+   "answer": "Yeni bir varsayım sayar, ayrı deneyle sınarım",
+   "explain": "Aynı veri hem soruyu hem yanıtı veremez. Çoklu karşılaştırmada eşiği düzelt (Bonferroni, FDR), sonra bulguyu taze veride doğrula."
+  },
+  {
+   "q": "Fiyat artışı bütün Türkiye'de aynı gün yapıldı. Satış %7 düştü. Aynı hafta bayram vardı. Etkiyi sorarlarsa ne yaparsın?",
+   "wrong": [
+    [
+     "%7 düşüşün tamamını fiyata yazarım",
+     "Bayram her yıl satışı düşürüyorsa etkiyi kat kat büyütürsün."
+    ],
+    [
+     "Deney yapılmadığı için hiçbir şey söylenemez derim",
+     "Kesin konuşamazsın ama aralık verebilirsin. Yönetim yine karar verecek."
+    ],
+    [
+     "Bayram haftasını veriden çıkarır, öncesiyle sonrasını kıyaslarım",
+     "Bayram sonrası toparlanma da etkiye karışır."
+    ]
+   ],
+   "answer": "Geçen yılların bayram haftasıyla farkını kıyaslarım",
+   "explain": "Elindeki en iyi karşılaştırmayı kur, varsayımını yaz, sonucu aralıkla ver. Sonraki fiyat değişikliğini bölge bölge yaptırmak ise asıl kazancın olur."
+  }
+ ],
+ "sources": [
+  {
+   "title": "Trustworthy Online Experiments",
+   "url": "https://experimentguide.com/"
+  },
+  {
+   "title": "ASA'nın p değeri açıklaması",
+   "url": "https://www.amstat.org/asa/files/pdfs/p-valuestatement.pdf"
+  },
+  {
+   "title": "Causal Inference: The Mixtape",
+   "url": "https://mixtape.scunning.com/"
+  }
+ ]
+}

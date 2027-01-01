@@ -11,8 +11,12 @@ import type {
   Case,
   CaseResult,
   Company,
+  CourseModule,
+  CoursePath,
+  CourseQuestion,
   ErrorCode,
   Feedback,
+  Lesson,
   MentorStatus,
   Overview,
   Question,
@@ -21,6 +25,7 @@ import type {
   ScoreRow,
   Settings,
   Topic,
+  Verdict,
   VoiceFile,
 } from "./api";
 import { App } from "./App";
@@ -1367,4 +1372,154 @@ test("alçak pencerede bant grup başına bir konu gösterir, kalanı Konular'a 
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+const noExam = { id: "exam:rag", questions: 2, passed: false, started: false, last: null };
+const ragModule: CourseModule = {
+  id: "rag",
+  title: "RAG",
+  goal: "Kaynaklı yanıt.",
+  state: "unmeasured",
+  lessons: [
+    { id: "a", title: "İlk ders", minutes: 3, done: false, started: false },
+    { id: "b", title: "İkinci ders", minutes: 4, done: false, started: false },
+  ],
+  exam: noExam,
+  lab: { task: "Kur", done: ["Çalıştı"], fault: "Boz" },
+  lab_done: false,
+  sources: [{ title: "Kaynak", url: "https://example.com/" }],
+};
+const course: CoursePath = {
+  id: "ai-engineer",
+  title: "AI Engineer",
+  goal: "Ürün kur.",
+  modules: [ragModule],
+  exam: { ...noExam, id: "final:ai-engineer" },
+};
+const ask = (id: string, q: string): CourseQuestion => ({ id, module: "RAG", q, code: null, options: ["evet", "hayır"] });
+const lessonA: Lesson = {
+  id: "a",
+  title: "İlk ders",
+  module: "RAG",
+  slides: [
+    {
+      title: "Akış",
+      visual: { kind: "flow", rows: [[{ id: "x", t: "Soru", s: null }, { id: "y", t: "Yanıt", s: null }]], back: null },
+      say: [
+        { t: "Önce `soru` gelir.", on: "x" },
+        { t: "Sonra yanıt.", on: "y" },
+      ],
+    },
+    { title: "Son", visual: { kind: "layers", items: [{ id: "k", t: "Katman", s: null }] }, say: [{ t: "Bitti.", on: null }] },
+  ],
+  recall: null,
+  check: ask("check:a", "Ne yaparsın?"),
+};
+const verdict = (id: string, correct: boolean): Verdict => ({
+  id,
+  q: id,
+  picked: correct ? "evet" : "hayır",
+  correct,
+  answer: "evet",
+  why: correct ? null : "Çünkü hayır değil.",
+  explain: "Gerekçe metni",
+});
+const courseAnswers = () => {
+  answers.courses = () => [course];
+  answers.lesson = () => lessonA;
+  answers.answer_course = () => verdict("check:a", false);
+};
+
+test("ders: anlatılan yer işaretlenir, ses adım adım okur, soru yanıtlanınca ders biter", async () => {
+  courseAnswers();
+  const reading = [later<null>(), later<null>()];
+  let spoke = 0;
+  answers.voices = () => [{ id: "v", name: "Ses", lang: "tr-TR", natural: true, female: null }];
+  answers.speak = () => reading[spoke++]?.promise ?? new Promise(() => {});
+  render(<App />);
+  await goTo("Eğitimler");
+  await click("Sıradaki ders: İlk ders");
+  await screen.findByRole("heading", { name: "Akış" });
+  const marked = () => document.querySelector(".stage [data-on]")?.textContent;
+  expect(marked()).toBe("Soru");
+
+  await click("Dinle");
+  await waitFor(() => expect(called("speak")).toMatchObject([{ text: "Önce soru gelir.", lang: "tr" }]));
+  await act(async () => reading[0]!.resolve(null));
+  expect(marked()).toBe("Yanıt");
+  await waitFor(() => expect(called("speak")).toHaveLength(2));
+
+  // Başka ekrana geçince susar, dönünce yeri durur ve kendiliğinden okumaz.
+  await goTo("Skor");
+  await waitFor(() => expect(called("hush")).toHaveLength(1));
+  await goTo("Eğitimler");
+  expect(marked()).toBe("Yanıt");
+  button("Dinle");
+
+  press("ArrowRight");
+  await screen.findByRole("heading", { name: "Son" });
+  expect(called("save_course_place").at(-1)).toEqual({ id: "lesson:a", place: '{"at":"slide","slide":1,"step":0}' });
+  press("ArrowRight");
+  await screen.findByRole("heading", { name: "Ne yaparsın?" });
+  await pick("b", /hayır/);
+  press("Enter");
+  await screen.findByText("Çünkü hayır değil.");
+  expect(called("answer_course")).toEqual([{ id: "check:a", picked: "hayır" }]);
+  expect(called("finish_lesson")).toEqual([{ id: "a" }]);
+  button("Sonraki ders: İkinci ders");
+});
+
+test("yarım kalan ders kaldığı yerden sürer; Türkçe ses yoksa söylenir", async () => {
+  courseAnswers();
+  const started = { ...ragModule, lessons: ragModule.lessons.map((one) => ({ ...one, started: one.id === "a" })) };
+  answers.courses = () => [{ ...course, modules: [started] }];
+  answers.course_place = () => '{"at":"slide","slide":0,"step":1}';
+  render(<App />);
+  await goTo("Eğitimler");
+  await click("Kaldığın yerden sür: İlk ders");
+  await screen.findByRole("heading", { name: "Akış" });
+  expect(document.querySelector(".stage [data-on]")?.textContent).toBe("Yanıt");
+  await click("Dinle");
+  await screen.findByText(/Türkçe bir ses yok/);
+  button("Dinle");
+  await click("Ara ver");
+  await screen.findByRole("heading", { level: 1, name: "Eğitimler" });
+});
+
+test("sınav: doğrular en sonda açılır, ara verilince yanıtlar durur, mentora yazdırma yalnızca kutuyu doldurur", async () => {
+  courseAnswers();
+  answers.mentor_status = () => [claude];
+  answers.course_exam = () => [ask("exam:rag:0", "Birinci?"), ask("exam:rag:1", "İkinci?")];
+  answers.grade_course_exam = () => ({
+    correct: 1,
+    total: 2,
+    passed: false,
+    items: [verdict("exam:rag:0", true), verdict("exam:rag:1", false)],
+  });
+  let saved: string | null = null;
+  answers.course_place = () => saved;
+  answers.save_course_place = ({ place }) => void (saved = place as string);
+  render(<App />);
+  await goTo("Eğitimler");
+  await click("Sınava gir");
+  await screen.findByRole("heading", { name: "Birinci?" });
+  await pick("a", /evet/);
+  await click("Ara ver");
+  await click("Sınava gir");
+  await screen.findByRole("heading", { name: "İkinci?" });
+  expect(screen.queryByText("Gerekçe metni")).toBeNull();
+  await pick("b", /hayır/);
+  await click("Sınavı bitir");
+  await screen.findByRole("heading", { name: "2 sorudan 1 doğru" });
+  expect(called("grade_course_exam")).toEqual([
+    { id: "exam:rag", answers: [["exam:rag:0", "evet"], ["exam:rag:1", "hayır"]] },
+  ]);
+  screen.getByText("Çünkü hayır değil.");
+
+  await click("Modüllere dön");
+  await click("Mentora test yazdır");
+  // Aynı kutu Bugün'de de açılır; oradaki gizli.
+  const boxes = await screen.findAllByLabelText<HTMLTextAreaElement>("Ne çalışmak istiyorsun?");
+  expect(boxes.at(-1)!.value).toMatch(/^RAG\. Hedef: Kaynaklı yanıt\./);
+  expect(called("create_exercise")).toHaveLength(0);
 });

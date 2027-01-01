@@ -1,0 +1,440 @@
+{
+ "title": "Veri ve SQL",
+ "goal": "Bir sayının doğru olup olmadığını sorgulamadan rapora koymaz, veriyi modele hazır hâle getirirsin.",
+ "lessons": [
+  {
+   "id": "da-sql",
+   "title": "Analitik SQL",
+   "slides": [
+    {
+     "title": "Satırı kaybetmeden hesaplamak",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "g",
+        "t": "GROUP BY",
+        "items": [
+         "her gruptan tek satır",
+         "ayrıntı gider"
+        ]
+       },
+       {
+        "id": "w",
+        "t": "Pencere",
+        "items": [
+         "her satır kalır",
+         "yanına grubun bilgisi eklenir"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Müşteri başına toplam istiyorsan gruplarsın.",
+       "on": "g"
+      },
+      {
+       "t": "Her siparişin yanında müşterinin önceki siparişini de görmek istiyorsan pencere işlevi kullanırsın.",
+       "on": "w"
+      },
+      {
+       "t": "Makine öğrenmesi için hazırlanan özelliklerin çoğu pencere sorgusudur."
+      }
+     ]
+    },
+    {
+     "title": "Son kaydı almak",
+     "visual": {
+      "kind": "code",
+      "code": "SELECT * FROM (\n  SELECT o.*, ROW_NUMBER() OVER (\n    PARTITION BY customer_id\n    ORDER BY created_at DESC, id DESC\n  ) AS rn\n  FROM orders o\n) t WHERE rn = 1;",
+      "marks": {
+       "p": [
+        2,
+        5
+       ],
+       "f": [
+        7,
+        7
+       ]
+      }
+     },
+     "say": [
+      {
+       "t": "Müşterilere böl, en yeniden eskiye sırala, numara ver. `id` eşitliği bozar, sonuç her seferinde aynı çıkar.",
+       "on": "p"
+      },
+      {
+       "t": "Bir numaralı satır her müşterinin son siparişidir.",
+       "on": "f"
+      },
+      {
+       "t": "Aynı kalıpla yinelenen kayıtları da temizlersin."
+      }
+     ]
+    },
+    {
+     "title": "Birleştirmenin sessiz hatası",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Sorgu",
+       "Toplam ciro"
+      ],
+      "rows": [
+       {
+        "id": "a",
+        "cells": [
+         "Yalnız siparişler",
+         "1.000.000"
+        ]
+       },
+       {
+        "id": "b",
+        "cells": [
+         "Siparişler ve kargo hareketleri",
+         "2.700.000"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "Önce hareketleri tek satıra indir, sonra birleştir",
+         "1.000.000"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Gerçek ciro bir milyon.",
+       "on": "a"
+      },
+      {
+       "t": "Her siparişin birkaç kargo hareketi var. Birleştirince sipariş satırı çoğalır, tutar tekrar tekrar toplanır.",
+       "on": "b"
+      },
+      {
+       "t": "Çok olan tarafı önce tek satıra indir. Birleştirmeden önce ve sonra satır sayısına bakmak alışkanlığın olsun.",
+       "on": "c"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Yeni panoda ciro, muhasebeninkinden %18 yüksek. Panoya bu hafta kampanya tablosu eklendi, bir siparişte birden çok kampanya olabiliyor. Sunum bir saat sonra. Ne yaparsın?",
+    "wrong": [
+     [
+      "Sorguya `DISTINCT` ekleyip farkın kapanıp kapanmadığına bakarım",
+      "Aynı tutarlı iki gerçek siparişi de silebilir. Sayı tutsa bile neden tuttuğunu bilmezsin."
+     ],
+     [
+      "Muhasebenin sayısını doğru kabul eder, oranı %18 düşürürüm",
+      "Bugünü kurtarır, yarın oran değişince yanlış geri gelir."
+     ],
+     [
+      "Panoya \"yaklaşık değer\" notu düşer, sunumdan sonra incelerim",
+      "Nedeni bulmak beş dakikalık bir sorgu. Yanlış sayıyı not kurtarmaz."
+     ]
+    ],
+    "answer": "Birleştirmeden önceki ve sonraki satır sayısını karşılaştırırım",
+    "explain": "Yeni tablo, çoklu ilişki ve şişen toplam aynı şeyi söylüyor: satırlar çoğalmış. Kampanyayı sipariş başına tek satıra indir ve satır sayısı denetimini sorgunun yanına test olarak koy."
+   }
+  },
+  {
+   "id": "da-clean",
+   "title": "Veriyi tanımak ve sızıntı",
+   "slides": [
+    {
+     "title": "İlk yarım saat",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "g",
+         "t": "Satır ne demek?"
+        },
+        {
+         "id": "e",
+         "t": "Eksikler"
+        },
+        {
+         "id": "u",
+         "t": "Uçlar"
+        },
+        {
+         "id": "z",
+         "t": "Zaman"
+        },
+        {
+         "id": "h",
+         "t": "Hedef nasıl oluştu?"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Bir satır müşteri mi, sipariş mi, gün mü? Bu belirsizse gerisi boşa gider.",
+       "on": "g"
+      },
+      {
+       "t": "Eksik değer bilgi taşıyabilir. Geliri boş bırakan müşteri, belki söylemek istemeyendir.",
+       "on": "e"
+      },
+      {
+       "t": "999 yaş bir insan değil, bir koddur.",
+       "on": "u"
+      },
+      {
+       "t": "Etiketi kim, ne zaman, neye göre koydu? Model bu kararı taklit edecek.",
+       "on": "h"
+      }
+     ]
+    },
+    {
+     "title": "Sızıntı: sınav kâğıdı önceden elde",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Özellik",
+       "Sorun"
+      ],
+      "rows": [
+       {
+        "id": "a",
+        "cells": [
+         "iptal_nedeni",
+         "Ancak müşteri gidince doluyor"
+        ]
+       },
+       {
+        "id": "b",
+        "cells": [
+         "son_30_gün_arama",
+         "Ayrılma görüşmesini de sayıyor"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "tüm verinin ortalaması",
+         "Test verisini de görüyor"
+        ]
+       },
+       {
+        "id": "d",
+        "cells": [
+         "müşteri_no",
+         "Yeni müşteriler büyük numaralı"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Model ayrılacak müşteriyi %99 biliyorsa sevinme, şüphelen.",
+       "on": "a"
+      },
+      {
+       "t": "Her özellik için tek soru: tahmin anında bunu biliyor muydum?",
+       "on": "b"
+      },
+      {
+       "t": "Ölçekleme ve doldurma değerleri yalnızca eğitim verisinden hesaplanır.",
+       "on": "c"
+      },
+      {
+       "t": "Numara zamanı ele verir. Model zamanı ezberler, davranışı değil.",
+       "on": "d"
+      }
+     ]
+    },
+    {
+     "title": "Veriyi doğru böl",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "r",
+        "t": "Rastgele",
+        "items": [
+         "satırlar bağımsızsa"
+        ]
+       },
+       {
+        "id": "t",
+        "t": "Zamana göre",
+        "items": [
+         "geleceği tahmin ediyorsan",
+         "geçmişle eğit, sonrasıyla sına"
+        ]
+       },
+       {
+        "id": "g",
+        "t": "Gruba göre",
+        "items": [
+         "aynı hasta, müşteri ya da cihaz tek tarafta"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Rastgele bölmek en kolayı ve en çok yanlış kullanılanı.",
+       "on": "r"
+      },
+      {
+       "t": "Canlıda geçmişten geleceğe bakacaksın. Sınavın da öyle olsun.",
+       "on": "t"
+      },
+      {
+       "t": "Aynı hastanın iki filmi iki tarafa düşerse model hastalığı değil hastayı tanır.",
+       "on": "g"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Ayrılma modelin AUC 0,98 verdi, sektörde 0,80 olağan. En önemli özellik `destek_talebi_sayisi`. Özellik bugünkü tablodan, etiket üç ay öncesinden. Ne yaparsın?",
+    "wrong": [
+     [
+      "Modeli yayınlarım, destek talebi zaten mantıklı bir işaret",
+      "Mantıklı olabilir ama ayrılırken açılan talepleri de sayıyorsun."
+     ],
+     [
+      "En önemli özelliği çıkarır, kalanla yayına çıkarım",
+      "Diğer özellikler de aynı tablodan. Sızıntı onlarda da olabilir."
+     ],
+     [
+      "Çapraz doğrulamayı 5 kattan 10 kata çıkarırım",
+      "Bütün katlarda aynı sızıntı var. Hepsi yüksek çıkar."
+     ]
+    ],
+    "answer": "Özellikleri etiket tarihinden önceki duruma göre yeniden kurarım",
+    "explain": "Fazla iyi sonuç bir bulgu değil, bir alarmdır. Her özelliği \"o gün ne biliyorduk\" diye geriye dönük kur. Özellik depoları bu zaman doğruluğunu sağlamak için var."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Açık bir e-ticaret verisinde ayrılma tablosu kur: her satır bir müşteri ve bir tarih, özellikler yalnızca o tarihten önce.",
+  "done": [
+   "Birleştirme öncesi ve sonrası satır sayısı testte",
+   "Her özelliğin yanında \"o gün biliniyor muydu\" yazılı",
+   "Aynı sorgu iki kez aynı sonucu veriyor"
+  ],
+  "fault": "Özelliklerden birine etiket tarihinden sonraki 7 günü kat. AUC ne kadar yükseliyor?"
+ },
+ "exam": [
+  {
+   "q": "300 milyon satırlık olay tablosunda günlük rapor 25 dakika sürüyor, her gün bütün tablo okunuyor. Rapor yalnızca dünü gösteriyor. İlk değişiklik?",
+   "wrong": [
+    [
+     "Raporun sunucusuna daha çok bellek eklemek",
+     "Yine 300 milyon satır okunur. Tablo büyüdükçe süre geri gelir."
+    ],
+    [
+     "Sonucu önbelleğe alıp raporu gün içinde oradan göstermek",
+     "İlk hesap yine 25 dakika. Sorun okunan veri."
+    ],
+    [
+     "Sorguyu Python'a taşıyıp pandas ile hesaplamak",
+     "Bütün veriyi ağdan taşır, belleğe de sığmayabilir."
+    ]
+   ],
+   "answer": "Tabloyu güne göre bölümleyip yalnızca dünü okumak",
+   "explain": "En hızlı satır, okunmayan satırdır. Plana bakıp bölüm elemesinin gerçekten çalıştığını doğrula: tarih sütununa işlev uygulamak bunu bozabilir."
+  },
+  {
+   "q": "Gelir sütununun %22'si boş. Boş olanların kredi geri ödememe oranı ortalamanın iki katı. Ne yaparsın?",
+   "wrong": [
+    [
+     "Boş satırları siler, temiz veriyle çalışırım",
+     "En riskli grubu silersin. Canlıda o insanlar yine gelecek."
+    ],
+    [
+     "Ortalamayla doldurup sütunu olduğu gibi kullanırım",
+     "Boş olmanın taşıdığı işareti yok edersin."
+    ],
+    [
+     "Gelir sütununu bütünüyle çıkarırım",
+     "%78'deki bilgiyi ve boşluk işaretini birlikte atarsın."
+    ]
+   ],
+   "answer": "Ortancayla doldurup ayrıca \"boştu\" sütunu eklerim",
+   "explain": "Boşluk rastgele değil, davranışla ilgili. Yine de sor: bu işareti kullanmak adil ve yasal mı? Kredi kararında açıklayabilmen gerekir."
+  },
+  {
+   "q": "Dün gece veri hattı yarıda kaldı, yeniden çalıştırıldı ve dünkü satışlar iki kat göründü. Hat her gün düşebiliyor. Kalıcı çözüm?",
+   "wrong": [
+    [
+     "Hattın yanına çift kayıtları sabah silen ikinci bir iş koymak",
+     "Sabaha kadar yanlış rapor gider, ikinci iş de düşebilir."
+    ],
+    [
+     "Hata olursa elle bakılsın diye yeniden denemeyi kapatmak",
+     "Her gece birini uyandırırsın."
+    ],
+    [
+     "Her satıra rastgele kimlik verip benzersizlik kuralı koymak",
+     "İkinci çalışmada yeni kimlikler üretilir, çift kayıt yine girer."
+    ]
+   ],
+   "answer": "Hattı, o günün bölümünü silip yeniden yazacak yapmak",
+   "explain": "Aynı gün için kaç kez çalışırsa çalışsın sonuç aynı olmalı. Bu, API'deki idempotency'nin veri hattındaki hâlidir."
+  },
+  {
+   "q": "İki ekip \"aktif müşteri\" sayısını 41 bin ve 58 bin diye raporladı. Yönetim hangisine güveneceğini soruyor. Ne yaparsın?",
+   "wrong": [
+    [
+     "Büyük veri ambarından gelen 58 bini doğru kabul ederim",
+     "Kaynağın büyüklüğü tanımı doğru yapmaz."
+    ],
+    [
+     "İkisinin ortalaması olan 49.500'ü raporlarım",
+     "Hiçbir tanıma karşılık gelmeyen bir sayı üretirsin."
+    ],
+    [
+     "İki ekibe de sorgularını bir daha kontrol etmelerini söylerim",
+     "İkisi de kendi tanımına göre doğru çıkar."
+    ]
+   ],
+   "answer": "İki tanımı yazdırır, tek tanımı ortak modele koyarım",
+   "explain": "Biri \"90 günde giriş yapan\", öteki \"90 günde ödeme yapan\" demiş olabilir. Ölçüler koda yazılır ve tek yerden okunur. Karar yönetimin, seçenekleri açıklamak senin işin."
+  },
+  {
+   "q": "Hastane röntgenlerinden zatürre bulan model testte %97. Başka hastanede %71. Eğitimde acil servisteki taşınabilir cihazın görüntüleri çoğunlukla hastaydı. Ne olmuş?",
+   "wrong": [
+    [
+     "Öteki hastanenin etiketleri daha kötü olduğu için puan düşmüş",
+     "Olabilir ama cihaz ile hastalığın birlikte gitmesi çok daha güçlü bir açıklama."
+    ],
+    [
+     "Model az eğitilmiş, daha çok tur gerekiyor",
+     "Testte %97 alan model az eğitilmiş değildir."
+    ],
+    [
+     "Görüntü çözünürlüğü farklı olduğu için model bulanık görmüş",
+     "Etkiler ama 26 puanı tek başına açıklaması zor. Önce kısayola bak."
+    ]
+   ],
+   "answer": "Model hastalığı değil, cihazın izini öğrenmiş",
+   "explain": "Buna kısayol öğrenme denir. Hastaneye göre ayrılmış test, modelin baktığı bölgeyi gösteren harita ve cihaz dengesi kurulmuş veri bunu yayından önce yakalar."
+  }
+ ],
+ "sources": [
+  {
+   "title": "PostgreSQL pencere işlevleri",
+   "url": "https://www.postgresql.org/docs/current/tutorial-window.html"
+  },
+  {
+   "title": "scikit-learn: sık hatalar ve sızıntı",
+   "url": "https://scikit-learn.org/stable/common_pitfalls.html"
+  },
+  {
+   "title": "dbt veri testleri",
+   "url": "https://docs.getdbt.com/docs/build/data-tests"
+  }
+ ]
+}

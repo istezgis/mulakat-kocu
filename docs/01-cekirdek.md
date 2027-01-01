@@ -411,7 +411,7 @@ enum Stage { Question, Deciding, FollowUp { asked: String }, Done }
 
 ## Yeni tablolar
 
-`documents`, `topics`, `exercises`, `exercise_answers`, `requirements`, `cases`, `case_results`, `mentor_requests`, `writings` (yazdırılan partiler). Hepsi `CREATE TABLE IF NOT EXISTS` ile eklenir; var olan tablo değişmez. `tests/migration.rs` eski bir veritabanı kurup hiçbir satırın kaybolmadığını kanıtlar.
+`documents`, `topics`, `exercises`, `exercise_answers`, `requirements`, `cases`, `case_results`, `mentor_requests`, `writings` (yazdırılan partiler). Eğitimlerin tabloları [11-egitimler.md](11-egitimler.md) içinde. Hepsi `CREATE TABLE IF NOT EXISTS` ile eklenir; var olan tablo değişmez. `tests/migration.rs` eski bir veritabanı kurup hiçbir satırın kaybolmadığını kanıtlar.
 
 ---
 

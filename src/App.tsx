@@ -11,6 +11,7 @@ import { useLoad } from "./load";
 import { AccountDialog, ConnectDialog } from "./mentor/ConnectDialog";
 import { MentorProvider, useMentor } from "./mentor/MentorContext";
 import { Cases } from "./screens/Cases";
+import { Courses } from "./screens/Courses";
 import { type JobChoice, Jobs } from "./screens/Jobs";
 import { Rehearsals } from "./screens/Rehearsals";
 import { Score } from "./screens/Score";
@@ -99,8 +100,8 @@ function Main({ settings, onSave }: { settings: Settings; onSave: (settings: Set
   return <Workspace settings={settings} onSave={onSave} />;
 }
 
-/** Bir kez açılınca gizli kalıp durumunu koruyan ekranlar: yarım tur, okunan ilanlar, yazılan vaka cevabı, süren prova. */
-const KEPT: readonly Tab[] = ["today", "jobs", "cases", "rehearsal"];
+/** Bir kez açılınca gizli kalıp durumunu koruyan ekranlar: yarım tur, okunan ilanlar, yazılan vaka cevabı, süren prova, yarım ders. */
+const KEPT: readonly Tab[] = ["today", "courses", "jobs", "cases", "rehearsal"];
 
 function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings: Settings) => Promise<void> }) {
   const [tab, setTab] = useState<Tab>("today");
@@ -199,6 +200,8 @@ function Workspace({ settings, onSave }: { settings: Settings; onSave: (settings
             onTopics={() => go("topics")}
           />
         );
+      case "courses":
+        return <Courses settings={settings} active={tab === "courses"} />;
       case "topics":
         return <Topics overview={data.overview} onStart={start} onChange={refresh} />;
       case "jobs":

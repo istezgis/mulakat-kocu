@@ -1,0 +1,494 @@
+{
+ "title": "Doğru ölçüyü seçmek",
+ "goal": "\"Doğruluk %99\" cümlesine kanmaz, ölçüyü ve eşiği işin maliyetinden çıkarırsın.",
+ "lessons": [
+  {
+   "id": "me-class",
+   "title": "Sınıflandırma ölçüleri",
+   "slides": [
+    {
+     "title": "%99 doğruluk, sıfır değer",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Gerçek",
+       "Model: temiz",
+       "Model: sahte"
+      ],
+      "rows": [
+       {
+        "id": "n",
+        "cells": [
+         "Temiz (9.980)",
+         "9.880",
+         "100"
+        ]
+       },
+       {
+        "id": "p",
+        "cells": [
+         "Sahte (20)",
+         "6",
+         "14"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "On bin işlem, yirmi sahte. Hep \"temiz\" diyen bir model %99,8 doğru olur ve hiçbir işe yaramaz."
+      },
+      {
+       "t": "Yirmi sahtenin on dördünü bulduk. Yakalama (recall) %70.",
+       "on": "p"
+      },
+      {
+       "t": "Yüz temiz işlemi boşuna durdurduk. Alarm verdiklerimizin yalnızca %12'si gerçekten sahte. Bu da kesinlik (precision).",
+       "on": "n"
+      }
+     ]
+    },
+    {
+     "title": "Hangisi önemli?",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "r",
+        "t": "Yakalama öne",
+        "items": [
+         "kaçırmak pahalı",
+         "kanser taraması",
+         "dolandırıcılık"
+        ]
+       },
+       {
+        "id": "p",
+        "t": "Kesinlik öne",
+        "items": [
+         "yanlış alarm pahalı",
+         "hesap kapatma",
+         "spam klasörü"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Kaçırılan hasta geri gelmez. Yanlış alarm ikinci bir testle düzelir.",
+       "on": "r"
+      },
+      {
+       "t": "Müdürün iş teklifini spama atmak, bir reklamı kaçırmaktan kötüdür.",
+       "on": "p"
+      },
+      {
+       "t": "Birini artırınca öteki genelde düşer. Dengeyi eşik ayarlar."
+      }
+     ]
+    },
+    {
+     "title": "Eşik bir iş kararıdır",
+     "visual": {
+      "kind": "curve",
+      "x": "Eşik (düşükten yükseğe)",
+      "y": "Günlük maliyet",
+      "lines": [
+       {
+        "id": "a",
+        "t": "Toplam maliyet",
+        "points": [
+         [
+          0.0,
+          95.0
+         ],
+         [
+          20.0,
+          55.0
+         ],
+         [
+          40.0,
+          32.0
+         ],
+         [
+          60.0,
+          45.0
+         ],
+         [
+          80.0,
+          70.0
+         ],
+         [
+          100.0,
+          90.0
+         ]
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Eşik düşükken her şeye alarm verir, inceleme parası ödersin. Yüksekken sahteyi kaçırırsın.",
+       "on": "a"
+      },
+      {
+       "t": "Yanlış alarm 20 TL, kaçan sahte 3.000 TL ise eğrinin dibini hesapla. 0,5 özel bir sayı değildir."
+      }
+     ]
+    },
+    {
+     "title": "Olasılığa güvenilir mi",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Model dedi",
+       "Gerçekte oldu"
+      ],
+      "rows": [
+       {
+        "id": "a",
+        "cells": [
+         "%20",
+         "%19"
+        ]
+       },
+       {
+        "id": "b",
+        "cells": [
+         "%50",
+         "%38"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "%90",
+         "%61"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Düşük olasılıklarda model dürüst.",
+       "on": "a"
+      },
+      {
+       "t": "%90 dediği işlerin yalnızca %61'i gerçekleşmiş. Kendine fazla güveniyor.",
+       "on": "c"
+      },
+      {
+       "t": "Sıralama doğru olsa bile olasılık yanlış olabilir. Parayı olasılıkla çarpacaksan önce kalibre et."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "İki dolandırıcılık modeli: A'nın AUC'si 0,96, B'ninki 0,94. İnceleme ekibi günde yalnızca 200 işleme bakabiliyor. İlk 200'de A 70, B 95 sahte buluyor. Hangisi?",
+    "wrong": [
+     [
+      "A, çünkü AUC genel başarıyı ölçer ve daha yüksek",
+      "Genel başarı, kimsenin bakmayacağı sıraları da sayar."
+     ],
+     [
+      "A, ekibi büyütünce farkı kapatır",
+      "Bugünkü kapasite 200. Karar varsayımsal ekibe göre verilmez."
+     ],
+     [
+      "İkisinin ortalaması, riski dağıtır",
+      "Denenebilir ama ölçülmedi. Elindeki kanıt B diyor."
+     ]
+    ],
+    "answer": "B, çünkü ekibin baktığı 200 işlemde daha iyi",
+    "explain": "Ölçü, kararın verildiği yeri ölçmeli. \"İlk 200'deki kesinlik\" burada AUC'den değerlidir. Çok dengesiz veride ROC yerine PR eğrisine de bak."
+   }
+  },
+  {
+   "id": "me-reg",
+   "title": "Sayı tahmini, sıralama ve iş ölçüsü",
+   "slides": [
+    {
+     "title": "Hatanın dili",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Ölçü",
+       "Ne der",
+       "Zayıflığı"
+      ],
+      "rows": [
+       {
+        "id": "a",
+        "cells": [
+         "MAE",
+         "\"Ortalama 12 adet şaşıyoruz\"",
+         "Büyük hatayı öne çıkarmaz"
+        ]
+       },
+       {
+        "id": "r",
+        "cells": [
+         "RMSE",
+         "Büyük hatayı büyütür",
+         "Tek uç değer bozar"
+        ]
+       },
+       {
+        "id": "p",
+        "cells": [
+         "MAPE",
+         "\"%18 şaşıyoruz\"",
+         "Satış sıfıra yakınsa patlar"
+        ]
+       },
+       {
+        "id": "w",
+        "cells": [
+         "WAPE",
+         "Toplam hata / toplam satış",
+         "Küçük ürünü gizler"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Yöneticiyle konuşurken en kolay anlaşılan budur.",
+       "on": "a"
+      },
+      {
+       "t": "Günde bir satan üründe iki demek %100 hatadır. Küçük sayılarda kullanma.",
+       "on": "p"
+      },
+      {
+       "t": "Farklı boyda ürünler varsa iyi bir genel ölçüdür.",
+       "on": "w"
+      }
+     ]
+    },
+    {
+     "title": "Öneride sıra önemlidir",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "p",
+        "t": "İlk 10'da isabet",
+        "items": [
+         "10 önerinin kaçı ilgili"
+        ]
+       },
+       {
+        "id": "n",
+        "t": "NDCG",
+        "items": [
+         "ilgili olan üstteyse daha çok puan"
+        ]
+       },
+       {
+        "id": "b",
+        "t": "Ötesi",
+        "items": [
+         "çeşitlilik, yenilik",
+         "hep aynı 20 ürün mü"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Doğru ürün birinci sırada mı, onuncu sırada mı? Kullanıcı farkı hisseder.",
+       "on": "n"
+      },
+      {
+       "t": "Herkese en çok satanı önermek isabetlidir ama kimseye bir şey katmaz.",
+       "on": "b"
+      }
+     ]
+    },
+    {
+     "title": "Model ölçüsünden iş ölçüsüne",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "m",
+         "t": "Model",
+         "s": "recall %70"
+        },
+        {
+         "id": "a",
+         "t": "Eylem",
+         "s": "200 inceleme"
+        },
+        {
+         "id": "i",
+         "t": "Etki",
+         "s": "42.000 TL kurtarıldı"
+        },
+        {
+         "id": "c",
+         "t": "Maliyet",
+         "s": "6.000 TL"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Yönetim \"recall\" istemez.",
+       "on": "m"
+      },
+      {
+       "t": "\"Günde 42 bin lira kurtarıyoruz, 6 bine mal oluyor\" cümlesini ister.",
+       "on": "i"
+      },
+      {
+       "t": "Her model önerisinde bu zinciri kur. Zincir kopuyorsa model doğru olsa da proje yanlıştır."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Talep modelinin MAPE'si %85, ekip modeli çöpe atmak istiyor. Ürünlerin %60'ı günde 0-2 satıyor. Depo, toplam stoğun tuttuğunu söylüyor. Ne yaparsın?",
+    "wrong": [
+     [
+      "Modeli atarım, %85 kabul edilemez",
+      "Günde 1 satan üründe 2 demek bile %100 hata sayılıyor. Ölçü bozuk."
+     ],
+     [
+      "Az satan ürünleri rapordan silerim",
+      "Sayı güzelleşir, ürünlerin %60'ını görmez olursun."
+     ],
+     [
+      "MAPE düşene kadar yeni özellik eklerim ve modeli derinleştiririm",
+      "Küçük sayıda bu ölçü hiçbir zaman güzel görünmez."
+     ]
+    ],
+    "answer": "Ölçüyü WAPE ya da MAE yapıp yeniden bakarım",
+    "explain": "Ölçünün varsayımı verine uymuyorsa önce ölçüyü değiştir. Az satanlar için ayrı bir hedef koy: \"rafta bulunma oranı\" gibi."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Dolandırıcılık benzeri dengesiz bir veride eşiği maliyetle seç ve sonucu yönetici özetine çevir.",
+  "done": [
+   "Karışıklık matrisinden kesinlik ve yakalamayı elle hesapladın",
+   "Maliyet eğrisinin dibini buldun",
+   "Özet, model terimi içermiyor"
+  ],
+  "fault": "Sahtelerin yarısının etiketini sil (fark edilmemiş sahteler gibi). Ölçtüğün kesinlik nasıl yanıltıyor?"
+ },
+ "exam": [
+  {
+   "q": "Kanser tarama modeli, kesinlik %30 ve yakalama %98. Doktor \"on alarmdan yedisi boş\" diye şikâyetçi. İkinci test ucuz ve zararsız. Eşiği yükseltir misin?",
+   "wrong": [
+    [
+     "Evet, kesinliği %70'e çıkarırım, doktorun güveni gelir",
+     "Yakalama belki %80'e iner. Yüz hastadan yirmisi eve gönderilir."
+    ],
+    [
+     "Evet, ikisini de %64'te eşitlerim, en adil nokta",
+     "Eşitlik güzel görünür, maliyetler eşit değil."
+    ],
+    [
+     "Hayır, ama doktora kesinlik sayısını göstermeyi bırakırım",
+     "Güven saklayarak kurulmaz."
+    ]
+   ],
+   "answer": "Hayır, kaçan hasta boş alarmdan çok daha pahalı",
+   "explain": "Doktora sayının anlamını anlat: her on alarmda üç gerçek hasta. Alarmları önceliğe göre sıralamak, eşiği oynatmadan yükünü azaltır."
+  },
+  {
+   "q": "Ayrılma modeli müşterileri iyi sıralıyor, ama \"%80\" dediklerinin %45'i ayrılıyor. Pazarlama bütçesi olasılık × müşteri değeri ile dağıtılacak. Ne yaparsın?",
+   "wrong": [
+    [
+     "Sıralama doğru, olduğu gibi kullanırım",
+     "Çarpımda olasılığın kendisi geçiyor. Bütçe iki kat şişer."
+    ],
+    [
+     "Bütün olasılıkları ikiye bölerim",
+     "%20'ler doğruysa onları bozarsın. Sapma her yerde aynı değil."
+    ],
+    [
+     "Modeli baştan, daha derin ağaçlarla eğitirim",
+     "Daha karmaşık model genelde daha da fazla emin olur."
+    ]
+   ],
+   "answer": "Ayrılmış veride olasılıkları kalibre ederim",
+   "explain": "Platt ya da izotonik kalibrasyon sıralamayı korur, sayıyı dürüst yapar. Kalibrasyon eğrisini her yeniden eğitimde denetle."
+  },
+  {
+   "q": "F1 puanı 0,71'den 0,74'e çıktı. İncelediğinde yakalama 0,80'den 0,66'ya inmiş, kesinlik artmış. İş, kaçırmamaya dayanıyor. Ne dersin?",
+   "wrong": [
+    [
+     "F1 arttı, yayınlarım",
+     "F1 iki hatayı eşit sayar. Bu işte eşit değiller."
+    ],
+    [
+     "İkisi de değişti, sonuç belirsiz",
+     "İşin önceliği belli, sonuç da belli."
+    ],
+    [
+     "Yayınlar, yakalamayı sonraki sürümde düzeltirim",
+     "O zamana kadar kaçanlar geri gelmez."
+    ]
+   ],
+   "answer": "Bu iş için kötüleşme, yayınlamam",
+   "explain": "Tek sayı, farklı hataları gizler. \"Yakalama en az %80 iken en yüksek kesinlik\" gibi bir hedef, F1'den daha dürüsttür."
+  },
+  {
+   "q": "Model canlıda yalnızca alarm verdiği işlemler inceleniyor. Altı ay sonra kesinlik %60, harika görünüyor. Neyi bilmiyorsun?",
+   "wrong": [
+    [
+     "Alarm verdiklerinin kaçının sahte olduğunu",
+     "Bildiğin tek şey tam olarak bu."
+    ],
+    [
+     "Modelin eğitimde hangi kaybı kullandığını",
+     "Kayıtlarda yazar, asıl eksik bu değil."
+    ],
+    [
+     "İnceleme ekibinin hızını",
+     "Önemli olabilir ama kaçanları göstermez."
+    ]
+   ],
+   "answer": "Alarm vermediklerinin kaçının sahte olduğunu",
+   "explain": "Kendi seçtiğini ölçen sistem körleşir. Alarm vermeyenlerden rastgele küçük bir örneği de incelet. Hem kaçanları görürsün hem yeni eğitim verisi doğar."
+  },
+  {
+   "q": "Öneri modelin test NDCG'si %8 arttı, canlı A/B testinde satış değişmedi. Test verisi, eski modelin gösterdiklerine yapılan tıklamalardan. Nasıl açıklarsın?",
+   "wrong": [
+    [
+     "A/B testi yanlış, NDCG'ye güvenelim",
+     "Gerçek kullanıcı davranışı son sözü söyler."
+    ],
+    [
+     "%8 küçük bir artış, etkisi görülmez",
+     "Küçük değil. Canlıya hiç yansımaması başka bir şey söylüyor."
+    ],
+    [
+     "Kullanıcılar öneri bölümünü hiç görmüyor, sayfanın altında kalmış",
+     "Denetlenir, ama verinin nasıl toplandığı zaten güçlü bir neden."
+    ]
+   ],
+   "answer": "Test, eski modelin gösterdiğiyle sınırlı kaldı",
+   "explain": "Kullanıcıya hiç gösterilmeyen ürünün tıklanma şansı yoktu. Küçük bir pay rastgele gösterim, çevrimdışı ölçünün canlıyla bağını kurar."
+  }
+ ],
+ "sources": [
+  {
+   "title": "scikit-learn: model değerlendirme",
+   "url": "https://scikit-learn.org/stable/modules/model_evaluation.html"
+  },
+  {
+   "title": "scikit-learn: kalibrasyon",
+   "url": "https://scikit-learn.org/stable/modules/calibration.html"
+  },
+  {
+   "title": "Google: sınıflandırma ölçüleri",
+   "url": "https://developers.google.com/machine-learning/crash-course/classification/accuracy-precision-recall"
+  }
+ ]
+}

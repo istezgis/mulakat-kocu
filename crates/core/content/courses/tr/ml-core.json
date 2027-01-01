@@ -1,0 +1,510 @@
+{
+ "title": "Makine öğrenmesinin temeli",
+ "goal": "Modelin neden hata yaptığını eğriden okur, doğru düzeltmeyi seçersin.",
+ "lessons": [
+  {
+   "id": "ml-idea",
+   "title": "Genellemek",
+   "slides": [
+    {
+     "title": "Kural yerine örnek",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "r",
+        "t": "Klasik kod",
+        "items": [
+         "kuralı sen yazarsın",
+         "kural + veri = sonuç"
+        ]
+       },
+       {
+        "id": "m",
+        "t": "Öğrenme",
+        "items": [
+         "örnekleri verirsin",
+         "veri + sonuç = kural"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "KDV hesabının kuralı bellidir. Model kullanmak israftır.",
+       "on": "r"
+      },
+      {
+       "t": "Sahte işlemin kuralını yazmak zordur, örneği boldur. Öğrenme burada işe yarar.",
+       "on": "m"
+      },
+      {
+       "t": "İlk soru hep aynı: bunu beş kuralla çözebilir miyim? Çözebiliyorsan o senin taban çizgindir."
+      }
+     ]
+    },
+    {
+     "title": "Az öğrenmek, fazla öğrenmek",
+     "visual": {
+      "kind": "curve",
+      "x": "Model karmaşıklığı",
+      "y": "Hata",
+      "lines": [
+       {
+        "id": "a",
+        "t": "Eğitim",
+        "points": [
+         [
+          0.0,
+          80.0
+         ],
+         [
+          25.0,
+          50.0
+         ],
+         [
+          50.0,
+          28.0
+         ],
+         [
+          75.0,
+          12.0
+         ],
+         [
+          100.0,
+          3.0
+         ]
+        ]
+       },
+       {
+        "id": "b",
+        "t": "Doğrulama",
+        "points": [
+         [
+          0.0,
+          84.0
+         ],
+         [
+          25.0,
+          55.0
+         ],
+         [
+          50.0,
+          40.0
+         ],
+         [
+          75.0,
+          52.0
+         ],
+         [
+          100.0,
+          78.0
+         ]
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Model karmaşıklaştıkça eğitim hatası hep düşer.",
+       "on": "a"
+      },
+      {
+       "t": "Görmediği veride ise önce düşer, sonra yükselir.",
+       "on": "b"
+      },
+      {
+       "t": "Solda ikisi de yüksek: model az öğrenmiş. Sağda arası açık: ezberlemiş."
+      },
+      {
+       "t": "Çareleri birbirinin tersidir. O yüzden önce hangi tarafta olduğunu bul."
+      }
+     ]
+    },
+    {
+     "title": "Teşhis tablosu",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Eğitim",
+       "Doğrulama",
+       "Teşhis",
+       "Deneyebileceğin"
+      ],
+      "rows": [
+       {
+        "id": "u",
+        "cells": [
+         "%72",
+         "%70",
+         "Az öğrenme",
+         "Yeni özellik, güçlü model"
+        ]
+       },
+       {
+        "id": "o",
+        "cells": [
+         "%99",
+         "%74",
+         "Ezber",
+         "Daha çok veri, sadeleştirme"
+        ]
+       },
+       {
+        "id": "g",
+        "cells": [
+         "%91",
+         "%90",
+         "Dengeli",
+         "Hataları tek tek incele"
+        ]
+       },
+       {
+        "id": "l",
+        "cells": [
+         "%99",
+         "%99",
+         "Şüpheli",
+         "Sızıntı ara"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Burada daha çok veri toplamak neredeyse hiç yardım etmez.",
+       "on": "u"
+      },
+      {
+       "t": "Burada yardım eder. Düzenlileştirme ve erken durdurma da.",
+       "on": "o"
+      },
+      {
+       "t": "İyi dengede bundan sonrası hatalara bakmaktır.",
+       "on": "g"
+      },
+      {
+       "t": "Fazla güzelse önce sızıntıyı ele.",
+       "on": "l"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Eğitim doğruluğu %73, doğrulama %72. Ekip, iki ay sürecek bir etiketleme işiyle veriyi üç katına çıkarmak istiyor. Ne dersin?",
+    "wrong": [
+     [
+      "Başlayalım, daha çok veri her zaman iyidir",
+      "Model elindekini bile öğrenememiş. Üç kat veri aynı %73'e çarpar."
+     ],
+     [
+      "Düzenlileştirmeyi artıralım, sonra karar verelim, daha az riskli",
+      "Ezber yok ki azaltasın. Az öğrenmeyi büyütürsün."
+     ],
+     [
+      "Doğrulama kümesini büyütelim, sayı netleşir",
+      "Sayı netleşir, %72 kalır."
+     ]
+    ],
+    "answer": "Önce güçlü model ve yeni özellikler, veri yetiyor",
+    "explain": "İki hata yakın ve yüksek: az öğrenme. Veriyi yarıya indirip yeniden eğit. Sonuç değişmiyorsa daha çok veriye para verme."
+   }
+  },
+  {
+   "id": "ml-train",
+   "title": "Öğrenme nasıl olur",
+   "slides": [
+    {
+     "title": "Sis içinde yokuş inmek",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "t",
+         "t": "Tahmin"
+        },
+        {
+         "id": "k",
+         "t": "Kayıp",
+         "s": "ne kadar yanlış"
+        },
+        {
+         "id": "g",
+         "t": "Eğim",
+         "s": "hangi yöne"
+        },
+        {
+         "id": "a",
+         "t": "Ağırlığı güncelle"
+        }
+       ]
+      ],
+      "back": "Binlerce kez"
+     },
+     "say": [
+      {
+       "t": "Kayıp işlevi yanlışı tek sayıya çevirir. Neyi cezalandırırsan model ondan kaçar.",
+       "on": "k"
+      },
+      {
+       "t": "Eğim, ağırlığı ne yöne itince hatanın azalacağını söyler.",
+       "on": "g"
+      },
+      {
+       "t": "Adımın boyu öğrenme hızıdır. Büyükse vadinin üstünden atlar, küçükse yıllar sürer.",
+       "on": "a"
+      }
+     ]
+    },
+    {
+     "title": "Ağırlık değil, kayıp seç",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Kayıp",
+       "Davranış",
+       "Ne zaman"
+      ],
+      "rows": [
+       {
+        "id": "m",
+        "cells": [
+         "Kare hata",
+         "Büyük hatayı çok cezalandırır",
+         "Uç değer gerçekse"
+        ]
+       },
+       {
+        "id": "a",
+        "cells": [
+         "Mutlak hata",
+         "Ortancaya yaklaşır",
+         "Uç değer gürültüyse"
+        ]
+       },
+       {
+        "id": "q",
+        "cells": [
+         "Kantil",
+         "Bilerek yukarı ya da aşağı",
+         "Eksik stok pahalıysa"
+        ]
+       },
+       {
+        "id": "l",
+        "cells": [
+         "Log kaybı",
+         "Emin ve yanlış olanı ağır cezalandırır",
+         "Olasılık isteniyorsa"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Bir müşterinin milyonluk siparişi bütün modeli kendine çekebilir.",
+       "on": "m"
+      },
+      {
+       "t": "Ekmek bitmesi, artmasından pahalıysa model bilerek biraz fazla tahmin etsin.",
+       "on": "q"
+      },
+      {
+       "t": "\"%99 eminim\" deyip yanılan modele büyük ceza keser.",
+       "on": "l"
+      }
+     ]
+    },
+    {
+     "title": "Düzenlileştirme",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "l1",
+        "t": "L1",
+        "items": [
+         "bazı ağırlıkları sıfırlar",
+         "özellik seçer"
+        ]
+       },
+       {
+        "id": "l2",
+        "t": "L2",
+        "items": [
+         "hepsini küçültür",
+         "daha kararlı"
+        ]
+       },
+       {
+        "id": "es",
+        "t": "Erken durdurma",
+        "items": [
+         "doğrulama kötüleşince dur",
+         "bedava"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Yüz özellikten on tanesi kalsın istiyorsan.",
+       "on": "l1"
+      },
+      {
+       "t": "Birbirine benzeyen özellikler varsa.",
+       "on": "l2"
+      },
+      {
+       "t": "Neredeyse her zaman aç.",
+       "on": "es"
+      },
+      {
+       "t": "Hepsi aynı şeyi söyler: basit açıklama yetiyorsa karmaşığını seçme."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Teslimat süresi modelinin ortalama hatası 2 saat, müşteriler yine de kızgın. Geç kalan siparişler çağrı merkezini dolduruyor, erken gelenler sorun olmuyor. Neyi değiştirirsin?",
+    "wrong": [
+     [
+      "Ortalama hatayı 1,5 saate indirmeye çalışırım",
+      "Ortalama düşer, yine siparişlerin yarısı söylenenden geç gelir."
+     ],
+     [
+      "Daha derin bir model eğitirim",
+      "Aynı hedefi daha iyi tutturur. Hedef yanlış."
+     ],
+     [
+      "Her tahmine 5 saat eklerim",
+      "Kısa teslimatları gereksiz uzatır, uzunlarda yetmez."
+     ]
+    ],
+    "answer": "Kaybı kantile çevirir, 90. yüzdeliği söylerim",
+    "explain": "Geç ve erken aynı değerde değilse kayıp da bunu bilmeli. \"%90 olasılıkla 18.00'e kadar\" demek hem doğru hem işe yarar."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Bir ev fiyatı ya da teslimat süresi verisinde taban çizgisi, doğrusal model ve güçlendirilmiş ağaç kur. Öğrenme eğrilerini çiz.",
+  "done": [
+   "Taban çizgisini yazmadan model kurmadın",
+   "Eğriden teşhisini bir cümleyle yazdın",
+   "En kötü 20 hatayı tek tek inceledin"
+  ],
+  "fault": "Öğrenme hızını 100 katına çıkar, sonra 100'de birine indir. Kayıp eğrisi iki durumda nasıl görünüyor?"
+ },
+ "exam": [
+  {
+   "q": "Model eğitimde %98, doğrulamada %81. Yeni veri toplamak altı ay. Bu hafta ne denersin?",
+   "wrong": [
+    [
+     "Daha derin ağaçlarla karmaşıklığı artırırım ve eğitimi uzatırım",
+     "Zaten ezberliyor. Ara daha da açılır."
+    ],
+    [
+     "Doğrulama verisini eğitime katarım",
+     "Ölçecek yerin kalmaz. Puan artmış gibi görünür."
+    ],
+    [
+     "Eğitimi iki kat uzatırım",
+     "Ezber derinleşir."
+    ]
+   ],
+   "answer": "Modeli sadeleştirir, düzenlileştirmeyi artırırım",
+   "explain": "17 puanlık ara ezberdir. Ağaç derinliği, yaprak başına en az örnek, erken durdurma ve gereksiz özellikleri çıkarmak bu haftanın işleridir."
+  },
+  {
+   "q": "Ekip üç aydır derin öğrenmeyle stok tahmini yapıyor, hata %21. \"Geçen haftanın satışı\" taban çizgisi hiç ölçülmemiş. Ölçtün: %19. Ne yaparsın?",
+   "wrong": [
+    [
+     "Derin modelin ayarlarına bir ay daha veririm",
+     "Basit yöntem şu an daha iyi. Kullanıcı bir ay daha kaybeder."
+    ],
+    [
+     "Taban çizgisini rapora koymam, kafa karıştırır",
+     "Yönetimin bilmesi gereken tek şey bu."
+    ],
+    [
+     "İkisinin ortalamasını hemen canlıya alırım",
+     "İşe yarayabilir ama ölçmeden karar verirsin."
+    ]
+   ],
+   "answer": "Tabanı yayına alır, modeli onu geçerse değiştiririm",
+   "explain": "Taban çizgisi ilk gün kurulur. Üç aylık emek gitmedi: neyin işe yaramadığını biliyorsun. Değer bugün, basit olandan gelir."
+  },
+  {
+   "q": "Eğitimde kayıp ilk 50 adımda düştü, sonra birden `NaN` oldu. Veri temiz. İlk ne denersin?",
+   "wrong": [
+    [
+     "Daha büyük bir sunucuda yeniden başlatırım, bellek yetmemiştir",
+     "Aynı hesap aynı yerde patlar."
+    ],
+    [
+     "NaN olan adımları atlayıp sürdürürüm",
+     "Ağırlıklar bozulduysa her adım NaN olur."
+    ],
+    [
+     "Modele daha çok katman eklerim",
+     "Patlayan eğimi daha da büyütebilir."
+    ]
+   ],
+   "answer": "Öğrenme hızını 10 kat düşürür, eğimi kırparım",
+   "explain": "Önce düşüp sonra patlayan kayıp, adımın büyük geldiğini söyler. Isınma süresi ve eğim kırpma standart önlemlerdir. Sürüyorsa karışık hassasiyet taşmasına bak."
+  },
+  {
+   "q": "Krediyi reddeden modelin mahalle bilgisini kullandığı ve bazı grupları sistemli reddettiği görüldü. Mahalleyi çıkarınca doğruluk 0,3 puan düştü. Ne yaparsın?",
+   "wrong": [
+    [
+     "0,3 puan önemli, mahalleyi bırakırım",
+     "Küçük kazanç için hukuki ve insani zararı üstlenirsin."
+    ],
+    [
+     "Çıkarırım, sorun böylece bütünüyle çözülür",
+     "Gelir ve okul gibi alanlar mahalleyi dolaylı taşır."
+    ],
+    [
+     "Modeli kapatır, kararı eski usule döndürürüm",
+     "Eski usulün daha adil olduğunu ölçmedin."
+    ]
+   ],
+   "answer": "Çıkarırım ve grup bazında hataları ölçmeyi sürdürürüm",
+   "explain": "Bir sütunu silmek adaleti garanti etmez. Onay ve yanlış ret oranını gruplara göre izle, kararın gerekçesini açıklayabil, itiraz yolu bırak."
+  },
+  {
+   "q": "50 özellik denedin, 200 ayar birleşimi çalıştırdın, hepsini aynı test kümesinde ölçtün. En iyisi %88,4. Canlıda %85 çıktı. Neden?",
+   "wrong": [
+    [
+     "Canlıda donanım farklı olduğu için sonuç değişti",
+     "Donanım 3 puanlık farka neden olmaz."
+    ],
+    [
+     "Model canlıda zamanla unuttu",
+     "Ağırlıklar sabittir, model unutmaz. Veri değişebilir ama ilk bakılacak bu değil."
+    ],
+    [
+     "200 birleşim az kaldı, daha çok denemeliydin",
+     "Daha çok deneme, şansa uymayı artırır."
+    ]
+   ],
+   "answer": "En iyiyi seçerken test kümesine uyum sağladın",
+   "explain": "200 yarışmacının birincisi biraz da şanslıdır. Seçimi doğrulama kümesinde yap, test kümesini tek kez, en sonda aç."
+  }
+ ],
+ "sources": [
+  {
+   "title": "Google ML Crash Course",
+   "url": "https://developers.google.com/machine-learning/crash-course"
+  },
+  {
+   "title": "scikit-learn kullanım kılavuzu",
+   "url": "https://scikit-learn.org/stable/user_guide.html"
+  },
+  {
+   "title": "An Introduction to Statistical Learning",
+   "url": "https://www.statlearning.com/"
+  }
+ ]
+}

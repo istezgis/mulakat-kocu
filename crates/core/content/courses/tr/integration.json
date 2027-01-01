@@ -1,0 +1,468 @@
+{
+ "title": "Müşteri sistemine bağlanmak",
+ "goal": "Eski, kapalı ve belgesiz bir sisteme güvenle bağlanır, bozulduğunda ilk sen fark edersin.",
+ "lessons": [
+  {
+   "id": "in-connect",
+   "title": "Bağlantı yolları",
+   "slides": [
+    {
+     "title": "Hangi kapıdan girilir",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Yol",
+       "Ne zaman",
+       "Riski"
+      ],
+      "rows": [
+       {
+        "id": "a",
+        "cells": [
+         "API",
+         "Varsa ilk seçim",
+         "Sınır ve sürüm değişimi"
+        ]
+       },
+       {
+        "id": "e",
+        "cells": [
+         "Olay, webhook",
+         "Değişimi anında bilmek",
+         "Kaçan ve çift gelen"
+        ]
+       },
+       {
+        "id": "d",
+        "cells": [
+         "Salt okunur kopya",
+         "API yok, rapor çok",
+         "Şema habersiz değişir"
+        ]
+       },
+       {
+        "id": "f",
+        "cells": [
+         "Dosya, SFTP",
+         "Eski sistem",
+         "Yarım dosya, gecikme"
+        ]
+       },
+       {
+        "id": "r",
+        "cells": [
+         "Ekran otomasyonu",
+         "Başka yol yoksa",
+         "En kırılgan"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Resmî API varsa oradan gir. Yavaş bile olsa bir sözleşmen olur.",
+       "on": "a"
+      },
+      {
+       "t": "Canlı veritabanına doğrudan bağlanma. Senin raporun onların kasasını yavaşlatabilir.",
+       "on": "d"
+      },
+      {
+       "t": "Dosya eski moda ama dayanıklıdır. Bittiğini gösteren ikinci bir işaret dosyası iste.",
+       "on": "f"
+      },
+      {
+       "t": "Ekran otomasyonu, buton yeri değişince kırılır. Geçici olduğunu baştan yaz.",
+       "on": "r"
+      }
+     ]
+    },
+    {
+     "title": "Yanlış anlaşma katmanı",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "c",
+         "t": "Onların CRM'i",
+         "s": "\"Cari_Tip=3\""
+        },
+        {
+         "id": "m",
+         "t": "Çeviri katmanı"
+        },
+        {
+         "id": "y",
+         "t": "Senin modelin",
+         "s": "Bayi"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Yirmi yıllık sistemde her kodun bir hikâyesi vardır.",
+       "on": "c"
+      },
+      {
+       "t": "Bu kodları tek bir katmanda çevir. Koduna dağılırsa ikinci müşteride her şeyi baştan yazarsın.",
+       "on": "m"
+      },
+      {
+       "t": "Senin tarafında temiz bir dil kalsın. Dışarısı değişince yalnızca çeviri katmanı değişir.",
+       "on": "y"
+      }
+     ]
+    },
+    {
+     "title": "Kaçan olay",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "w",
+        "t": "Webhook",
+        "items": [
+         "hızlı",
+         "kaçabilir",
+         "iki kez gelebilir"
+        ]
+       },
+       {
+        "id": "p",
+        "t": "Yoklama",
+        "items": [
+         "yavaş",
+         "kaçırmaz",
+         "kaldığı yeri bilir"
+        ]
+       },
+       {
+        "id": "b",
+        "t": "İkisi",
+        "items": [
+         "anında olay",
+         "gece eksikleri tamamla"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Sunucun iki dakika kapalıysa o sıradaki olaylar kaybolabilir.",
+       "on": "w"
+      },
+      {
+       "t": "En sağlamı ikisini birleştirmektir. Gece bir karşılaştırma işi, gözden kaçanı toplar.",
+       "on": "b"
+      },
+      {
+       "t": "Her olayı numarasıyla kaydet. Aynı numara ikinci kez gelirse yok say."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Müşterinin ERP'si API vermiyor. BT, canlı SQL Server'a yönetici hesabı açmayı teklif etti, en hızlı yol bu. Yalnızca stok okuyacaksın. Yanıtın?",
+    "wrong": [
+     [
+      "Kabul ederim, hız kazandık",
+      "Bir hatalı sorgu kasayı durdurur. Sızarsa bütün şirket senin sorunun."
+     ],
+     [
+      "Kabul eder, yalnızca SELECT yazarım ve sorguları gece çalıştırırım",
+      "Kilit tutan SELECT de canlıyı yavaşlatır, yetki yine fazladır."
+     ],
+     [
+      "Reddeder, API yazmalarını beklerim",
+      "Aylar sürer. Arada güvenli bir yol var."
+     ]
+    ],
+    "answer": "Salt okunur hesapla bir kopyadan, tek görünüm isterim",
+    "explain": "İhtiyacın bir tablonun altı sütunu. Görünüm istemek, şema değişince onların fark etmesini de sağlar. Az yetki istemek güven kazandırır."
+   }
+  },
+  {
+   "id": "in-env",
+   "title": "Başkasının ortamında",
+   "slides": [
+    {
+     "title": "Kurulum seçenekleri",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "s",
+        "t": "Senin bulutun",
+        "items": [
+         "hızlı güncelleme",
+         "veri dışarı çıkar"
+        ]
+       },
+       {
+        "id": "v",
+        "t": "Müşterinin bulutu",
+        "items": [
+         "veri içeride",
+         "güncelleme izinle",
+         "her müşteri farklı"
+        ]
+       },
+       {
+        "id": "o",
+        "t": "Kendi binası",
+        "items": [
+         "en kapalı",
+         "GPU ve internet yok",
+         "paketi elden götürürsün"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "En kolayı senin için budur, müşteri kabul ederse.",
+       "on": "s"
+      },
+      {
+       "t": "Bankalarda sık görülür. Kurulumu elle değil kodla yap, çünkü onuncu müşteride elle yapamazsın.",
+       "on": "v"
+      },
+      {
+       "t": "İnternet yoksa model, paket ve imaj önceden hazırlanır. Uzaktan bakamayacağın için iyi kayıt şarttır.",
+       "on": "o"
+      }
+     ]
+    },
+    {
+     "title": "Göremediğin yerde hata ayıklamak",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "h",
+        "t": "Sağlık sayfası",
+        "s": "tek bakışta yeşil kırmızı"
+       },
+       {
+        "id": "l",
+        "t": "Anlaşılır kayıt",
+        "s": "kişisel veri yok"
+       },
+       {
+        "id": "p",
+        "t": "Tanı paketi",
+        "s": "tek tuşla dosya"
+       },
+       {
+        "id": "t",
+        "t": "Kurulum denetimi",
+        "s": "port, sertifika, yetki"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Müşterinin BT'si sana sormadan durumu görebilsin.",
+       "on": "h"
+      },
+      {
+       "t": "\"Şu düğmeye basıp dosyayı gönderin\" cümlesi, üç saatlik ekran paylaşımını kurtarır.",
+       "on": "p"
+      },
+      {
+       "t": "Kurulumdan önce ortamı denetleyen bir betik koştur. Sorunların çoğu vekil sunucu, sertifika ve kapalı porttur.",
+       "on": "t"
+      }
+     ]
+    },
+    {
+     "title": "Kimlik",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "u",
+         "t": "Çalışan"
+        },
+        {
+         "id": "i",
+         "t": "Şirket girişi",
+         "s": "Entra ID, SAML"
+        },
+        {
+         "id": "a",
+         "t": "Uygulaman"
+        },
+        {
+         "id": "g",
+         "t": "Gruplar",
+         "s": "yetki"
+        },
+        {
+         "id": "d",
+         "t": "Veri"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Yeni parola isteme. Şirketin kendi girişini kullan, ayrılan çalışan da kendiliğinden kapanır.",
+       "on": "i"
+      },
+      {
+       "t": "Yetkiyi kişiye değil gruba bağla.",
+       "on": "g"
+      },
+      {
+       "t": "Kaynaktaki belge yetkisi senin aramana kadar taşınmalı.",
+       "on": "d"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Müşteri ortamında kurulum \"bağlantı hatası\" veriyor. Senin bilgisayarında çalışıyor. Uzaktan erişim yok, telefonda BT uzmanı var. İlk ne istersin?",
+    "wrong": [
+     [
+      "Uygulamayı silip yeniden kurmalarını",
+      "Aynı ağda aynı hata. Bir saat gider, güven azalır."
+     ],
+     [
+      "Güvenlik duvarını geçici olarak kapatmalarını",
+      "Nedeni gizler, güvenlik ekibini karşına alır."
+     ],
+     [
+      "Bütün sunucu kayıtlarını e-postayla göndermelerini",
+      "Gigabaytlarca gürültü, belki kişisel veri de."
+     ]
+    ],
+    "answer": "O sunucudan model adresine tek bir `curl -v` çıktısı",
+    "explain": "Tek komut ayırır: ad çözülüyor mu, bağlanıyor mu, sertifika kabul ediliyor mu? Şirket vekil sunucusunun kendi sertifikası en sık nedendir."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Bir açık kaynak CRM ya da sahte ERP kur, kendi ürününe webhook ve gece eşitlemesiyle bağla.",
+  "done": [
+   "Aynı olay iki kez gelince tek kayıt oluşuyor",
+   "Ürünün 10 dakika kapalı kalınca veri kaybolmuyor",
+   "Tanı paketinde kişisel veri yok"
+  ],
+  "fault": "Kaynak sistemde bir sütunun adını habersiz değiştir. Kaç dakikada fark ediyorsun, kullanıcı ne görüyor?"
+ },
+ "exam": [
+  {
+   "q": "CRM günde 10.000 çağrıya izin veriyor. 80.000 müşteriyi her gece eşitliyorsun ve sınır doluyor. Kaydın günde %2'si değişiyor. Ne yaparsın?",
+   "wrong": [
+    [
+     "Müşteriden sınırı yükseltmesini isterim, maliyeti ona yansıtırım",
+     "Para ve bekleme. 1.600 kayıt için gereksiz."
+    ],
+    [
+     "Eşitlemeyi sekiz geceye bölerim",
+     "Veri bir hafta bayat kalır."
+    ],
+    [
+     "Çağrıları 20 paralel işle hızlandırırım",
+     "Sınıra daha erken çarparsın."
+    ]
+   ],
+   "answer": "Son eşitlemeden sonra değişenleri çekerim",
+   "explain": "Değişim tarihine göre artımlı çek, toplu uç varsa kullan. Silinenler bu sorguda görünmez. Onları haftalık karşılaştırmayla yakala."
+  },
+  {
+   "q": "Müşterinin webhook'u bazen aynı siparişi iki kez, bazen \"güncellendi\"yi \"oluşturuldu\"dan önce gönderiyor. Değiştiremezler. Nasıl işlersin?",
+   "wrong": [
+    [
+     "Gelen sırayla işler, hataları elle düzeltirim",
+     "Her gün elle iş. Bir gün gözden kaçar."
+    ],
+    [
+     "Beş dakika bekletip sıraya dizerim",
+     "Altıncı dakikada gelen yine bozar, herkes beş dakika bekler."
+    ],
+    [
+     "Yalnızca \"oluşturuldu\" olaylarını işlerim",
+     "Değişiklikleri kaybedersin."
+    ]
+   ],
+   "answer": "Olay numarasıyla tekilleştirir, sürüm tarihine bakarım",
+   "explain": "Dışarıdan gelen olay en az bir kez ve karışık sırayla gelir, bunu varsay. En sağlamı, olayı yalnızca \"değişti\" sinyali sayıp güncel hâli kaynaktan okumaktır."
+  },
+  {
+   "q": "Üçüncü müşteri de geldi. Her biri için kod kopyalanmış, üç ayrı dal var. Bir hata üç yerde düzeltiliyor. Dördüncü müşteri ay sonunda. Ne yaparsın?",
+   "wrong": [
+    [
+     "Dördüncüyü de kopyalar, sonra toplarım",
+     "\"Sonra\" beşincide gelir ve iş katlanır."
+    ],
+    [
+     "Hepsini durdurup üç ay yeniden yazarım",
+     "Müşteriler üç ay bekler."
+    ],
+    [
+     "Müşterilerden aynı süreci kullanmalarını isterim",
+     "Farklı olmaları senin var olma nedenin."
+    ]
+   ],
+   "answer": "Ortak çekirdeği ayırır, farkları ayara taşırım",
+   "explain": "Önce en çok değişen parçayı ortaklaştır: çeviri katmanı. Dördüncü müşteriyi yeni düzende kur, eskileri birer birer taşı."
+  },
+  {
+   "q": "Hastane kapalı ağda, internet yok, GPU yok. Radyoloji raporlarından alan çıkarılacak, günde 300 rapor. Ne önerirsin?",
+   "wrong": [
+    [
+     "Bulut modeli, raporları maskeleyip göndeririz, sonuç aynı gün döner",
+     "İnternet yok. Maskeleme de hastane kuralını aşmaz."
+    ],
+    [
+     "İnternet açılmadan bu iş yapılamaz derim",
+     "300 rapor az. CPU'da gece boyunca yapılabilir."
+    ],
+    [
+     "Büyük bir GPU sunucusu aldırırım",
+     "Günde 300 rapor için ağır yatırım. Önce küçük olanı ölç."
+    ]
+   ],
+   "answer": "Gece çalışan küçük yerel model, sonuçları insan onaylar",
+   "explain": "Kısıtı hacimle birlikte oku. Rapor başına bir dakika bile beş saat eder. Model, paketler ve güncelleme yolu imzalı tek bir pakette gelsin."
+  },
+  {
+   "q": "Canlıya geçişten iki hafta sonra müşterinin BT'si bir alanı metinden sayıya çevirdi, eşitleme sessizce durdu. Kullanıcı 4 gün sonra fark etti. Neyi eklersin?",
+   "wrong": [
+    [
+     "Müşteriden habersiz değişiklik yapmama sözü ve yazılı bir kural",
+     "İste ama güvenme. İlk yoğun haftada unutulur."
+    ],
+    [
+     "Hataları yutan, eşitlemeyi sürdüren kod",
+     "Duran eşitleme yerine yanlış veri gelir, fark etmek daha da zorlaşır."
+    ],
+    [
+     "Her sabah eşitlemeye elle bakma görevi",
+     "Hafta sonu ve tatilde bakılmaz."
+    ]
+   ],
+   "answer": "Son başarılı eşitleme yaşına bağlı bir alarm",
+   "explain": "Hata alarmı, iş hiç çalışmazsa susar. \"Son başarı 2 saatten eski\" alarmı her durumda konuşur. Gelen şemayı da sözleşme testiyle denetle."
+  }
+ ],
+ "sources": [
+  {
+   "title": "Microsoft: bozulma önleyici katman",
+   "url": "https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer"
+  },
+  {
+   "title": "Webhooks.fyi: güvenli webhook",
+   "url": "https://webhooks.fyi/"
+  },
+  {
+   "title": "Enterprise Integration Patterns",
+   "url": "https://www.enterpriseintegrationpatterns.com/patterns/messaging/"
+  }
+ ]
+}

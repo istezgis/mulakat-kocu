@@ -1,0 +1,672 @@
+{
+ "title": "RAG: kaynağa dayalı yanıt",
+ "goal": "Yanlış yanıt veren bir RAG sisteminde arızanın hangi adımda olduğunu 15 dakikada bulursun.",
+ "lessons": [
+  {
+   "id": "rag-pipeline",
+   "title": "Uçtan uca RAG",
+   "slides": [
+    {
+     "title": "İki ayrı hat",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "d",
+         "t": "Belgeler"
+        },
+        {
+         "id": "c",
+         "t": "Ayıkla ve böl"
+        },
+        {
+         "id": "e",
+         "t": "Göm"
+        },
+        {
+         "id": "i",
+         "t": "Dizin"
+        }
+       ],
+       [
+        {
+         "id": "q",
+         "t": "Soru"
+        },
+        {
+         "id": "s",
+         "t": "Ara",
+         "s": "dizinden"
+        },
+        {
+         "id": "g",
+         "t": "Yanıt üret"
+        },
+        {
+         "id": "a",
+         "t": "Kaynaklı yanıt"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "RAG, modele cevabı ezberletmek değil, açık kitap sınavı yaptırmaktır."
+      },
+      {
+       "t": "Üst satır gece çalışır. PDF'ten tablo bozuk çıkarsa, sonrasında kimse onu düzeltemez.",
+       "on": "c"
+      },
+      {
+       "t": "Dizin bir kopyadır. Belge değişince onun da değişmesi gerekir.",
+       "on": "i"
+      },
+      {
+       "t": "Alt satır kullanıcı beklerken çalışır. Soruya uyan parçaları bulur.",
+       "on": "s"
+      },
+      {
+       "t": "Yanıtın her iddiası bir kaynağa bağlanır. Kullanıcı tıklayıp kendisi görebilir.",
+       "on": "a"
+      }
+     ]
+    },
+    {
+     "title": "Yanıt istemi",
+     "visual": {
+      "kind": "code",
+      "code": "Yalnızca aşağıdaki kaynaklara dayan.\nHer cümlenin sonuna kaynak numarasını yaz: [1]\nKaynaklarda yoksa \"Belgelerde bulamadım\" yaz ve dur.\n\n<kaynak no=\"1\" ad=\"İade Kuralları\" tarih=\"2026-10-01\">\nAçılmamış ürün 14 gün içinde iade edilir.\n</kaynak>\nSoru: Açılmış ürünü iade edebilir miyim?",
+      "marks": {
+       "rule": [
+        1,
+        2
+       ],
+       "out": [
+        3,
+        3
+       ],
+       "src": [
+        5,
+        8
+       ]
+      }
+     },
+     "say": [
+      {
+       "t": "Kaynağa dayanma kuralını ve biçimini açık yaz. Köşeli numarayı kod sonradan denetler.",
+       "on": "rule"
+      },
+      {
+       "t": "Çıkış yolu en önemli satır. Yoksa model boşluğu kendi bilgisiyle doldurur.",
+       "on": "out"
+      },
+      {
+       "t": "Kaynağın tarihini de ver. İki belge çelişince yenisini seçebilsin.",
+       "on": "src"
+      }
+     ]
+    },
+    {
+     "title": "Güncel ve yetkili kalmak",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Olay",
+       "Dizinde ne olmalı",
+       "Unutulursa"
+      ],
+      "rows": [
+       {
+        "id": "up",
+        "cells": [
+         "Belge değişti",
+         "Eski parçalar silinir, yenisi eklenir",
+         "İki farklı süre birden gelir"
+        ]
+       },
+       {
+        "id": "del",
+        "cells": [
+         "Belge silindi",
+         "Parçaları da silinir",
+         "Yürürlükten kalkan kural yaşar"
+        ]
+       },
+       {
+        "id": "acl",
+        "cells": [
+         "Yetki değişti",
+         "Etiket hemen güncellenir",
+         "Maaş tablosu herkese görünür"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Her parçada belge kimliği ve içerik özeti dursun. Değişeni bu özetle bulursun.",
+       "on": "up"
+      },
+      {
+       "t": "Silme en çok unutulan adımdır. Haftalık bir karşılaştırma işi kur.",
+       "on": "del"
+      },
+      {
+       "t": "Yetki arama sorgusunda uygulanır, yanıttan sonra değil. Modelin gördüğünü kullanıcı da görmüş say.",
+       "on": "acl"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "İK botu, yürürlükten kalkan izin yönetmeliğine göre yanıt veriyor. Yeni yönetmelik de dizinde. Belgelerde tarih alanı var. İlk düzeltmen?",
+    "wrong": [
+     [
+      "Modele \"en güncel belgeyi kullan\" talimatı verir, seçimi ona bırakırım",
+      "Bazen doğru seçer. Kesin bir koşulu olasılığa bırakırsın."
+     ],
+     [
+      "Yeni yönetmeliği dizine üç kez ekler, öne çıkmasını sağlarım",
+      "Eski belge yine gelir, sonuçların yarısı da kopyayla dolar."
+     ],
+     [
+      "Eski soruları bulup doğru yanıtlarını isteme örnek olarak koyarım",
+      "Yalnızca o soruları düzeltir, bir sonraki değişiklikte yeniden başlarsın."
+     ]
+    ],
+    "answer": "Yürürlük tarihini arama sorgusunda filtre yapar, eskiyi hiç getirmem",
+    "explain": "Kesin kural kesin araçla uygulanır. Yürürlük tarihi bir filtredir, modelin yorumlayacağı bir ipucu değil. Ardından eskinin neden kaldığını bul: silme adımı çalışmamış olabilir."
+   }
+  },
+  {
+   "id": "rag-debug",
+   "title": "Yanlış yanıtın izini sürmek",
+   "slides": [
+    {
+     "title": "Dört durak",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "a",
+         "t": "Dizinde var mı?"
+        },
+        {
+         "id": "b",
+         "t": "Arama getirdi mi?"
+        },
+        {
+         "id": "c",
+         "t": "Modele ulaştı mı?"
+        },
+        {
+         "id": "d",
+         "t": "Model kullandı mı?"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "Yanlış yanıtta önce istemi kurcalama. Bilginin yolunu baştan sona izle."
+      },
+      {
+       "t": "Belge dizinde yoksa ya da tablo bozuk çıktıysa sorun veri hattındadır.",
+       "on": "a"
+      },
+      {
+       "t": "Dizinde var ama ilk 50'de yoksa sorun aramadadır.",
+       "on": "b"
+      },
+      {
+       "t": "Geldi ama sıralamada elendiyse ya da sınırdan kesildiyse sorun aradadır.",
+       "on": "c"
+      },
+      {
+       "t": "Modelin önündeydi ve yine yanlışsa, ancak o zaman istem ya da model sorunudur.",
+       "on": "d"
+      }
+     ]
+    },
+    {
+     "title": "Gerçek bir olay",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Adım",
+       "Görülen",
+       "Karar"
+      ],
+      "rows": [
+       {
+        "id": "s1",
+        "cells": [
+         "Soru",
+         "\"Kargo bedeli kaç TL?\" yanıt: 49",
+         "Doğrusu 79"
+        ]
+       },
+       {
+        "id": "s2",
+        "cells": [
+         "Dizin",
+         "79 yazan belge var",
+         "Veri hattı sağlam"
+        ]
+       },
+       {
+        "id": "s3",
+        "cells": [
+         "Arama",
+         "79 yazan belge 1. sırada",
+         "Arama sağlam"
+        ]
+       },
+       {
+        "id": "s4",
+        "cells": [
+         "Bağlam",
+         "2. sırada \"Kampanya: 49 TL\"",
+         "Bitiş tarihi kesilmiş"
+        ]
+       },
+       {
+        "id": "s5",
+        "cells": [
+         "Kök neden",
+         "Bölme, tarihi ayrı parçaya atmış",
+         "Parçalamayı düzelt"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Kullanıcı yanlış fiyat aldı. Ekip hemen modeli değiştirmek istedi.",
+       "on": "s1"
+      },
+      {
+       "t": "Doğru belge en üstteydi. Demek ki arama suçsuz.",
+       "on": "s3"
+      },
+      {
+       "t": "Ama yanında biten bir kampanya da vardı ve bitiş tarihi görünmüyordu.",
+       "on": "s4"
+      },
+      {
+       "t": "Kök neden, tabloyu ortadan bölen parçalama. Model değiştirmek bu hatayı saklardı, silmezdi.",
+       "on": "s5"
+      }
+     ]
+    },
+    {
+     "title": "İz kaydı olmadan olmaz",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "q",
+        "t": "Soru ve yeniden yazılmış hâli"
+       },
+       {
+        "id": "r",
+        "t": "Gelen parçalar",
+        "s": "kimlik, puan, sıra"
+       },
+       {
+        "id": "p",
+        "t": "Modele giden son metin"
+       },
+       {
+        "id": "o",
+        "t": "Yanıt, kaynaklar, token, süre"
+       },
+       {
+        "id": "u",
+        "t": "Kullanıcının tepkisi"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Dört durağı sonradan inceleyebilmek için her isteği kaydetmen gerekir."
+      },
+      {
+       "t": "Parçanın metni değil kimliği yeter. Ama dizin değişiyorsa sürümünü de yaz.",
+       "on": "r"
+      },
+      {
+       "t": "Modele giden son metni gör. Hataların şaşırtıcı bir kısmı orada göze çarpar.",
+       "on": "p"
+      },
+      {
+       "t": "Kişisel bilgiyi maskele, saklama süresi koy. İz kaydı da bir veri tabanıdır ve sızabilir.",
+       "on": "u"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Doğru parça 3. sırada modele ulaşıyor, yine de bot \"belgelerde bulamadım\" diyor. Aynı parça tek başına verilince doğru yanıtlıyor. Hangi deney en çok şey öğretir?",
+    "wrong": [
+     [
+      "Gömme modelini değiştirip bütün belgeleri yeniden dizine almak",
+      "Arama zaten doğru parçayı getirmiş. Sağlam durağı tamir edersin."
+     ],
+     [
+      "Doğru yanıtı örnek olarak sistem istemine eklemek",
+      "Bu soruyu kapatır, nedenini öğretmez."
+     ],
+     [
+      "Daha pahalı modele geçip sorunun kaybolup kaybolmadığına bakmak",
+      "Kaybolsa bile nedeni bilmezsin, faturası da kalır."
+     ]
+    ],
+    "answer": "Parça sayısını 12'den 4'e indirip aynı soruyu sormak",
+    "explain": "Tek başına başarıyorsa bilgi yeterli, kalabalık fazla demektir. Parça sayısını değiştirmek bu tahmini ucuza sınar. İyi teşhis, tahmini çürütebilecek en ucuz deneydir."
+   }
+  },
+  {
+   "id": "rag-advanced",
+   "title": "Ne zaman daha fazlası gerekir",
+   "slides": [
+    {
+     "title": "Soru türü mimariyi seçer",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Soru",
+       "Yeterli olan",
+       "Neden"
+      ],
+      "rows": [
+       {
+        "id": "one",
+        "cells": [
+         "\"İade süresi kaç gün?\"",
+         "Basit RAG",
+         "Tek belge yanıtlar"
+        ]
+       },
+       {
+        "id": "cmp",
+        "cells": [
+         "\"A ve B sözleşmesini karşılaştır\"",
+         "Soruyu böl, ayrı ayrı ara",
+         "Tek sorgu ikisini birden bulamaz"
+        ]
+       },
+       {
+        "id": "agg",
+        "cells": [
+         "\"Geçen ay kaç iade oldu?\"",
+         "SQL",
+         "Saymak arama işi değildir"
+        ]
+       },
+       {
+        "id": "all",
+        "cells": [
+         "\"Bu 300 raporun ana temaları?\"",
+         "Önceden özet",
+         "Hiçbir parça tek başına yanıt değil"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Soruların çoğu buradadır. Basit hattı bozma.",
+       "on": "one"
+      },
+      {
+       "t": "Model önce iki alt soru yazar, her biri ayrı aranır, sonuçlar birleşir.",
+       "on": "cmp"
+      },
+      {
+       "t": "Sayım ve toplam sorusunu belgeye sorma. Modele veritabanı sorgusu yazdır, salt okunur yetkiyle çalıştır.",
+       "on": "agg"
+      },
+      {
+       "t": "Bütünü soran soruda önceden çıkarılmış özetler ya da konu haritası gerekir.",
+       "on": "all"
+      }
+     ]
+    },
+    {
+     "title": "Ajanlı arama",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "p",
+         "t": "Planla"
+        },
+        {
+         "id": "s",
+         "t": "Ara"
+        },
+        {
+         "id": "r",
+         "t": "Yeterli mi?"
+        },
+        {
+         "id": "a",
+         "t": "Yanıtla"
+        }
+       ]
+      ],
+      "back": "Değilse yeni sorgu, en çok 4 tur"
+     },
+     "say": [
+      {
+       "t": "Zor sorularda model, aramayı bir araç olarak kendisi çağırır.",
+       "on": "p"
+      },
+      {
+       "t": "Gelene bakıp yetersizse yeni sorgu yazar. İnsan araştırmacı gibi.",
+       "on": "r"
+      },
+      {
+       "t": "Bedeli gecikme ve öngörülemeyen maliyettir. Tur sınırı koy.",
+       "on": "a"
+      },
+      {
+       "t": "Yönlendirme iyi bir orta yoldur: basit soru düz hatta, zor soru ajana."
+      }
+     ]
+    },
+    {
+     "title": "RAG mı, uzun bağlam mı, ince ayar mı",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "rag",
+        "t": "RAG",
+        "items": [
+         "bilgi sık değişiyor",
+         "kaynak göstermek şart",
+         "yetki kişiye göre"
+        ]
+       },
+       {
+        "id": "long",
+        "t": "Uzun bağlam",
+        "items": [
+         "tek seferde birkaç belge",
+         "bütünü okumak gerek"
+        ]
+       },
+       {
+        "id": "ft",
+        "t": "İnce ayar",
+        "items": [
+         "biçim ve üslup",
+         "dar, tekrar eden iş",
+         "bilgi eklemek için değil"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Değişen ve kaynak isteyen bilgi RAG işidir.",
+       "on": "rag"
+      },
+      {
+       "t": "Elindeki tek sözleşmeyi inceletiyorsan dizin kurma, doğrudan ver.",
+       "on": "long"
+      },
+      {
+       "t": "İnce ayar davranış öğretir. Dünkü fiyat listesini öğretmeye uygun değildir, yarın değişecek.",
+       "on": "ft"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Satış müdürü bota \"Bu çeyrekte en çok iade edilen 5 ürün hangisi?\" diye soruyor. Bot her seferinde farklı liste veriyor. İade kayıtları veritabanında. Ne yaparsın?",
+    "wrong": [
+     [
+      "Bütün iade kayıtlarını metne çevirip vektör dizinine eklerim",
+      "Arama en yakın 10 kaydı getirir, saymaz. Liste yine değişir."
+     ],
+     [
+      "İlk 10 yerine ilk 500 parçayı verip modele saydırırım",
+      "Model büyük listede güvenilir saymaz, maliyet de patlar."
+     ],
+     [
+      "Her gece en çok iade edilen ürünleri anlatan bir özet belgesi yazdırırım",
+      "Yalnızca bu soruyu kapatır. Yarın \"ikinci çeyrek\" sorulunca yine boşta kalırsın."
+     ]
+    ],
+    "answer": "Sayım sorularını tanıyıp salt okunur bir SQL aracına yönlendiririm",
+    "explain": "Arama benzer olanı bulur, toplam hesaplamaz. Soru türünü tanıyıp doğru araca göndermek, RAG'i zorlamaktan hem ucuz hem doğrudur."
+   }
+  }
+ ],
+ "lab": {
+  "task": "En az 50 belgelik bir küme üzerinde kaynak gösteren bir soru-yanıt servisi kur. Her isteğin iz kaydını tut.",
+  "done": [
+   "Yanıttaki her kaynak numarası gerçekten gelen bir parçaya ait",
+   "Belgede olmayan 10 soruya \"bulamadım\" diyor",
+   "Silinen belge 5 dakika içinde yanıtlardan kayboluyor"
+  ],
+  "fault": "Bir belgenin yarısını sil ama dizini güncelleme. Başka birine yanlış yanıtı ver ve dört durağı izleyerek nedenini bulmasını iste."
+ },
+ "exam": [
+  {
+   "q": "Yeni RAG sürümü yayına girdi, şikâyet arttı. Ekipte üç değişiklik birlikte çıkmış: yeni parçalama, yeni istem, yeni model. Kullanıcılar etkileniyor. Sıran?",
+   "wrong": [
+    [
+     "İstemi düzelt, çünkü en hızlı değişen parça o",
+     "Neden olduğunu bilmiyorsun. Kullanıcılar bu sırada bekler."
+    ],
+    [
+     "Yeni modeli bırak, parçalamayı geri al ve sonuçları izle, sonra istemi düşün",
+     "Canlıda tahmin yürütürsün. Her deneme yeni şikâyettir."
+    ],
+    [
+     "Şikâyetleri bir hafta daha topla, sonra kök nedeni konuş",
+     "Etki sürerken beklemek, öğrenmenin en pahalı yoludur."
+    ]
+   ],
+   "answer": "Önce üçünü birden geri al, sonra her değişikliği tek tek ölç",
+   "explain": "Önce kanamayı durdur, sonra teşhis et. Üç değişikliğin birlikte çıkması asıl süreç hatasıdır: her biri ayrı ölçülüp ayrı yayınlanmalıydı."
+  },
+  {
+   "q": "Çalışan, botun yanıtında görmemesi gereken bir maaş bilgisini okudu. Yetki denetimi yanıttan sonra, \"gizli\" sözcüğünü arayan bir süzgeçle yapılıyor. Kalıcı çözüm?",
+   "wrong": [
+    [
+     "Süzgece \"maaş\", \"ücret\" ve benzeri yüz sözcük daha eklemek",
+     "Bir eş anlamlı ya da yalnızca sayı geçen tablo yine sızar."
+    ],
+    [
+     "Sistem istemine gizli bilgileri paylaşmama kuralını yazmak",
+     "Model kandırılabilir. Gördüğü şeyi söyleyebilir."
+    ],
+    [
+     "Maaş belgelerini dizinden çıkarıp İK'ya ayrı bot kurmak",
+     "Yalnızca maaşı çözer. Yarın başka bir gizli belge aynı yoldan sızar."
+    ]
+   ],
+   "answer": "Aramayı kullanıcının yetkisiyle filtreleyip belgeyi hiç getirmemek",
+   "explain": "Modele hiç ulaşmayan bilgi sızamaz. Yetkiyi veriye en yakın yerde uygula. Ayrıca bu bir veri olayıdır: kimlerin gördüğünü iz kaydından çıkarıp bildir."
+  },
+  {
+   "q": "Tarama PDF'lerindeki fiyat tabloları yanıtlarda karışıyor. Dört durağa baktın: metin ayıklamada satırlar kaymış. Haftada 50 yeni PDF geliyor. Nereye yatırım yaparsın?",
+   "wrong": [
+    [
+     "Modele \"tablolar kaymış olabilir, dikkat et\" uyarısı eklemeye",
+     "Kayan satırın doğrusu metinde yok. Dikkat, kaybolan bilgiyi getirmez."
+    ],
+    [
+     "Daha çok parça getirip modelin doğru fiyatı seçmesini sağlamaya",
+     "Bütün parçalar aynı bozuk metinden geliyor."
+    ],
+    [
+     "Fiyatları elle girecek bir stajyer ekibi kurmaya",
+     "Haftada 50 belgede çalışır, 500'de durur. Hata payı da ölçülmez."
+    ]
+   ],
+   "answer": "Tabloyu koruyan bir belge ayrıştırıcıya",
+   "explain": "Arıza ilk duraktaysa sonraki durakların hiçbiri onu onaramaz. Ayrıştırma çıktısını da test et: 20 tablonun doğru hücrelerini bir kez işaretle."
+  },
+  {
+   "q": "Yanıtlar kaynak gösteriyor, ama denetimde numaraların %12'si iddiayı desteklemiyor. İnsan her yanıtı okuyamaz. Ne kurarsın?",
+   "wrong": [
+    [
+     "Kaynak numarasını kaldırır, yanıltıcı görünmesini önlerim",
+     "Sorunu görünmez yaparsın, yanıtlar aynı kalır."
+    ],
+    [
+     "Yanıtın altına \"yapay zekâ hata yapabilir\" notu eklerim",
+     "Dürüst bir uyarı ama %12'yi azaltmaz."
+    ],
+    [
+     "En az üç kaynak göstermesini zorunlu tutarım",
+     "Model sayıyı doldurmak için ilgisiz kaynak ekler, oran yükselir."
+    ]
+   ],
+   "answer": "Her iddiayı gösterdiği kaynakla karşılaştıran otomatik bir denetim kurarım",
+   "explain": "İddia ile parça ikilisi küçük bir modele sorulur: \"Bu metin bunu destekliyor mu?\" Desteklenmeyen iddia silinir ya da yanıt geri çevrilir. Denetleyiciyi de insan etiketiyle doğrula."
+  },
+  {
+   "q": "4.000 sayfalık mevzuat ayda bir değişiyor, her yanıtta madde numarası isteniyor. Ekip \"modeli bu mevzuatla eğitelim\" diyor. Yanıtın?",
+   "wrong": [
+    [
+     "Eğitelim, böylece arama adımının gecikmesinden kurtuluruz",
+     "Ayda bir yeniden eğitirsin ve madde numaraları yine uydurulabilir."
+    ],
+    [
+     "Her soruda 4.000 sayfanın tamamını bağlama koyalım",
+     "Sığsa bile her soruda milyonlarca token ödersin."
+    ],
+    [
+     "Önce eğitelim, yetmezse üstüne RAG ekleriz",
+     "Pahalı ve yavaş olanı önce denersin. Sonunda yine RAG gerekir."
+    ]
+   ],
+   "answer": "RAG kuralım, çünkü ince ayarlı model kaynağını gösteremez",
+   "explain": "Değişen bilgi ve kaynak şartı RAG'i işaret eder. İnce ayar sonradan, örneğin yanıtın hukuk diline uyması için eklenebilir."
+  }
+ ],
+ "sources": [
+  {
+   "title": "RAG makalesi (Lewis ve ark.)",
+   "url": "https://arxiv.org/abs/2005.11401"
+  },
+  {
+   "title": "Ragas ölçütleri",
+   "url": "https://docs.ragas.io/en/stable/concepts/metrics/"
+  },
+  {
+   "title": "Microsoft GraphRAG",
+   "url": "https://microsoft.github.io/graphrag/"
+  }
+ ]
+}

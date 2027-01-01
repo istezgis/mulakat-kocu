@@ -13,6 +13,7 @@ pub mod asking;
 pub mod cases;
 pub mod companies;
 pub mod content;
+pub mod courses;
 pub mod documents;
 pub mod error;
 pub mod grading;
@@ -592,6 +593,70 @@ impl Coach {
             self.bank.questions.retain(|question| question.id != id);
         }
         Ok(removed)
+    }
+
+    // ---- Eğitimler ----
+
+    pub fn courses(&self) -> Result<Vec<courses::PathView>> {
+        Ok(courses::catalog()?.view(&self.store.course_progress()?))
+    }
+
+    pub fn lesson(&self, id: &str, now: i64, rng: &mut impl Rng) -> Result<courses::LessonView> {
+        courses::catalog()?.lesson(id, &self.store.course_progress()?, now, rng)
+    }
+
+    /// Dersin sonundaki ya da başındaki tek soru.
+    pub fn answer_course(&self, question: &str, picked: &str, now: i64) -> Result<courses::Verdict> {
+        let verdict = courses::catalog()?.grade(question, picked)?;
+        self.store.save_course_answer(question, verdict.correct, now)?;
+        Ok(verdict)
+    }
+
+    pub fn finish_lesson(&self, id: &str, now: i64) -> Result<()> {
+        if !courses::catalog()?.has_lesson(id) {
+            return Err(Error::UnknownQuestion(id.to_string()));
+        }
+        let key = format!("lesson:{id}");
+        self.store.mark_course(&key, true, now)?;
+        self.store.save_course_place(&key, None)
+    }
+
+    /// Yarıda bırakılan yer. `id`: `lesson:…`, `exam:…` ya da `final:…`.
+    pub fn course_place(&self, id: &str) -> Result<Option<String>> {
+        self.store.course_place(id)
+    }
+
+    pub fn save_course_place(&self, id: &str, place: &str) -> Result<()> {
+        let known = match id.strip_prefix("lesson:") {
+            Some(lesson) => courses::catalog()?.has_lesson(lesson),
+            None => courses::catalog()?.has_exam(id),
+        };
+        if !known {
+            return Err(Error::UnknownQuestion(id.to_string()));
+        }
+        self.store.save_course_place(id, Some(place))
+    }
+
+    pub fn mark_lab(&self, module: &str, done: bool, now: i64) -> Result<()> {
+        if !courses::catalog()?.has_lab(module) {
+            return Err(Error::UnknownQuestion(module.to_string()));
+        }
+        self.store.mark_course(&format!("lab:{module}"), done, now)
+    }
+
+    pub fn course_exam(&self, id: &str, rng: &mut impl Rng) -> Result<Vec<courses::AskView>> {
+        courses::catalog()?.exam(id, rng)
+    }
+
+    pub fn grade_course_exam(
+        &mut self,
+        id: &str,
+        answers: &[(String, String)],
+        now: i64,
+    ) -> Result<courses::ExamResult> {
+        let result = courses::catalog()?.grade_exam(id, answers)?;
+        self.store.save_course_exam(id, &result, now)?;
+        Ok(result)
     }
 
     /// İlk açılışta bilgisayarın dilini kullanır; kullanıcı dil seçtiyse ona dokunmaz.

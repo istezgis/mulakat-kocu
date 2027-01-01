@@ -1,0 +1,481 @@
+{
+ "title": "Yapay zekâ sistem mimarisi",
+ "goal": "Binlerce kullanıcıya dayanan, sağlayıcı çökse de ayakta kalan bir yapay zekâ sistemi çizersin.",
+ "lessons": [
+  {
+   "id": "sy-gate",
+   "title": "Geçit ve yönlendirme",
+   "slides": [
+    {
+     "title": "Herkes ayrı ayrı bağlanınca",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "a",
+         "t": "Satış uygulaması"
+        }
+       ],
+       [
+        {
+         "id": "b",
+         "t": "Destek botu"
+        }
+       ],
+       [
+        {
+         "id": "c",
+         "t": "Rapor"
+        },
+        {
+         "id": "g",
+         "t": "Yapay zekâ geçidi",
+         "s": "anahtar, kota, kayıt"
+        },
+        {
+         "id": "m",
+         "t": "Modeller"
+        }
+       ]
+      ]
+     },
+     "say": [
+      {
+       "t": "On ekip, on ayrı anahtar. Kim ne harcıyor belli değil, bir anahtar sızınca hepsi değişiyor."
+      },
+      {
+       "t": "Araya tek bir geçit koy. Anahtar, kota, kayıt, maskeleme ve yedek model burada durur.",
+       "on": "g"
+      },
+      {
+       "t": "Uygulamalar modelin adını değil işin adını ister: \"hızlı-sınıflama\" gibi. Modeli değiştirmek tek yerden yapılır.",
+       "on": "m"
+      },
+      {
+       "t": "Geçit tek hata noktasıdır. En az iki kopya çalıştır ve içine iş kuralı koyma."
+      }
+     ]
+    },
+    {
+     "title": "Yönlendirme yolları",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Yol",
+       "Nasıl",
+       "Dikkat"
+      ],
+      "rows": [
+       {
+        "id": "r",
+        "cells": [
+         "Kural",
+         "Görev türüne göre",
+         "En basit, çoğu kez yeter"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "Sınıflayıcı",
+         "Küçük model zorluğu tahmin eder",
+         "Yanlış tahmini ölç"
+        ]
+       },
+       {
+        "id": "k",
+        "cells": [
+         "Basamak",
+         "Önce küçük, yetmezse büyük",
+         "Yetmediğini kim söyleyecek"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Görev belliyse kural yaz, zekâya gerek yok.",
+       "on": "r"
+      },
+      {
+       "t": "Basamakta en zor soru şudur: küçük modelin yanıldığını nasıl anlarsın? Kodla denetlenebilen işte kolaydır.",
+       "on": "k"
+      }
+     ]
+    },
+    {
+     "title": "Hesap zarfı",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Kalem",
+       "Değer"
+      ],
+      "rows": [
+       {
+        "id": "u",
+        "cells": [
+         "Günlük istek",
+         "100.000"
+        ]
+       },
+       {
+        "id": "t",
+        "cells": [
+         "İstek başına",
+         "3.000 girdi, 400 çıktı token"
+        ]
+       },
+       {
+        "id": "i",
+        "cells": [
+         "Günlük girdi",
+         "300 milyon token"
+        ]
+       },
+       {
+        "id": "o",
+        "cells": [
+         "Günlük çıktı",
+         "40 milyon token"
+        ]
+       },
+       {
+        "id": "p",
+        "cells": [
+         "En yoğun saat",
+         "Günün %15'i, saniyede 4 istek"
+        ]
+       },
+       {
+        "id": "c",
+        "cells": [
+         "Aynı anda",
+         "4 × 8 saniye = 32 istek"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Çizmeden önce hesapla. Zarfın arkası yeter.",
+       "on": "u"
+      },
+      {
+       "t": "Fiyatı bu iki satırla çarp. Aylık fatura daha tasarımdayken belli olur.",
+       "on": "i"
+      },
+      {
+       "t": "Saniyedeki istek ile sürenin çarpımı, aynı anda açık olan istek sayısını verir. Kotayı ve işçi sayısını bu belirler.",
+       "on": "c"
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Saniyede 20 istek bekliyorsun, yanıt ortalama 15 saniye sürüyor. Sağlayıcı aynı anda 200 isteğe izin veriyor. Yetişir mi?",
+    "wrong": [
+     [
+      "Evet, 20 istek 200'ün çok altında",
+      "Saniyede gelen ile aynı anda açık olan farklı. İstekler 15 saniye birikir."
+     ],
+     [
+      "Evet, yanıtlar akışla geldiği için bağlantı boşalır",
+      "Akışta da istek bitene kadar açık kalır."
+     ],
+     [
+      "Hayır, 3.000 eşzamanlı istek gerekir",
+      "20 × 15 = 300."
+     ]
+    ],
+    "answer": "Hayır, 300 eşzamanlı istek gerekir",
+    "explain": "Little yasası: gelen hız × süre. Çözümler: süreyi kısaltmak, kotayı artırmak, ikinci sağlayıcı ya da bekleyebilen işi kuyruğa almak."
+   }
+  },
+  {
+   "id": "sy-resil",
+   "title": "Dayanıklılık ve önbellek",
+   "slides": [
+    {
+     "title": "Önbellek katmanları",
+     "visual": {
+      "kind": "layers",
+      "items": [
+       {
+        "id": "e",
+        "t": "Birebir yanıt",
+        "s": "aynı soru, aynı sürüm"
+       },
+       {
+        "id": "s",
+        "t": "Anlamsal",
+        "s": "benzer soru, yalnız genel bilgi"
+       },
+       {
+        "id": "p",
+        "t": "İstem",
+        "s": "sabit başlangıç"
+       },
+       {
+        "id": "r",
+        "t": "Arama sonucu",
+        "s": "dizin değişene dek"
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "En ucuz ve en güvenli katman. Anahtara istem ve dizin sürümünü de kat.",
+       "on": "e"
+      },
+      {
+       "t": "En riskli katman. Kişiye özel soruda kullanma.",
+       "on": "s"
+      },
+      {
+       "t": "Yanıtı değil okumayı hızlandırır, yanlış yanıt riski yoktur.",
+       "on": "p"
+      },
+      {
+       "t": "Belge değişince geçersiz kılmayı unutma.",
+       "on": "r"
+      }
+     ]
+    },
+    {
+     "title": "Bozulunca ne olur",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Parça düşünce",
+       "Kullanıcı ne görür"
+      ],
+      "rows": [
+       {
+        "id": "m",
+        "cells": [
+         "Ana model",
+         "Yedek model, küçük not"
+        ]
+       },
+       {
+        "id": "v",
+        "cells": [
+         "Vektör araması",
+         "Sözcük araması"
+        ]
+       },
+       {
+        "id": "r",
+        "cells": [
+         "Yeniden sıralama",
+         "Atla, biraz daha düşük nitelik"
+        ]
+       },
+       {
+        "id": "a",
+        "cells": [
+         "Hepsi",
+         "Formla kayıt, insan döner"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Her parça için tek soru: bu yokken ne gösteririm?",
+       "on": "m"
+      },
+      {
+       "t": "Zorunlu olmayan parçaya kısa süre sınırı koy. Yetişmezse onsuz devam et.",
+       "on": "r"
+      },
+      {
+       "t": "En kötü günde bile talep kaybolmasın.",
+       "on": "a"
+      }
+     ]
+    },
+    {
+     "title": "Eşzamanlı mı, kuyruk mu",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "s",
+        "t": "Eşzamanlı",
+        "items": [
+         "kullanıcı bekliyor",
+         "10 saniyeden kısa",
+         "akışla"
+        ]
+       },
+       {
+        "id": "q",
+        "t": "Kuyruk",
+        "items": [
+         "uzun ya da toplu iş",
+         "yeniden denenir",
+         "yükü yumuşatır"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Sohbet burada yaşar.",
+       "on": "s"
+      },
+      {
+       "t": "Rapor, toplu etiketleme ve ajan işleri burada.",
+       "on": "q"
+      },
+      {
+       "t": "İkisine ayrı kota ver. Gece işi sabah sohbetini boğmasın."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Yönetim \"%99,9 çalışsın\" istiyor. Model sağlayıcın %99,5, vektör veritabanın %99,9, kimlik hizmetin %99,9. Hepsi zorunlu. Ne dersin?",
+    "wrong": [
+     [
+      "Olur, parçaların ortalaması %99,8'e yakın",
+      "Hepsi zorunluysa ortalama değil çarpım alınır."
+     ],
+     [
+      "Olur, sunucularımızı ikiye katlarız",
+      "Senin sunucun değil, dış hizmet kesiliyor."
+     ],
+     [
+      "Olmaz, hiçbir yapay zekâ sistemi buna ulaşamaz, hedefi düşürelim",
+      "Yedek ve kademeli düşüşle yaklaşılır."
+     ]
+    ],
+    "answer": "Bu zincir yaklaşık %99,3 eder, modele yedek gerekir",
+    "explain": "0,995 × 0,999 × 0,999 ≈ 0,993, ayda yaklaşık 5 saat. Bağımsız ikinci sağlayıcı ve arama çökünce sözcük araması, zinciri paralel yapar."
+   }
+  }
+ ],
+ "lab": {
+  "task": "100.000 günlük istekli bir destek asistanı için tek sayfalık mimari, hesap zarfı ve \"bozulunca ne olur\" tablosu hazırla.",
+  "done": [
+   "Aylık maliyet ve en yüksek eşzamanlılık hesaplı",
+   "Her dış hizmetin yedeği ya da düşüş biçimi yazılı",
+   "Çizimi 5 dakikada birine anlattın"
+  ],
+  "fault": "Birine rastgele bir kutuyu sildir. Sistem ne yapıyor, çizimde yazıyor mu?"
+ },
+ "exam": [
+  {
+   "q": "Geçit, istekleri üç sağlayıcıya dağıtıyor. Yedeğe geçince yanıtlar bozuk JSON geliyor ve sipariş hattı duruyor. Ne eksikti?",
+   "wrong": [
+    [
+     "Yedeğe geçişi kapatan bir ayar",
+     "Bu kez ana sağlayıcı düşünce her şey durur."
+    ],
+    [
+     "Yedekte daha büyük bir model",
+     "Boyut, istem ve biçim farkını gidermez."
+    ],
+    [
+     "Siparişte JSON yerine düz metin",
+     "Hattın okuyamayacağı bir biçim seçersin."
+    ]
+   ],
+   "answer": "Yedek için ayrı istem ve aynı testten geçme şartı",
+   "explain": "Denenmemiş yedek, yedek değildir. Ayda bir trafiğin küçük bir bölümünü bilerek yedeğe gönder. Böylece bozulduğunu arıza günü öğrenmezsin."
+  },
+  {
+   "q": "Aylık fatura 48.000 dolar. Dağılım: %70 destek sohbeti (12.000 token'lık sabit istem), %20 gece raporları, %10 diğer. İki haftada en büyük düşüş nereden?",
+   "wrong": [
+    [
+     "Bütün işi açık modele ve kendi sunucuma taşımak",
+     "İki haftada olmaz, niteliği de ölçülmedi."
+    ],
+    [
+     "\"Diğer\" bölümündeki modelleri küçültmek",
+     "Pastanın %10'u. Hepsi sıfırlansa 4.800 dolar."
+    ],
+    [
+     "Sohbette yanıt başına soru sayısını sınırlamak",
+     "Kullanıcıya zarar verir, sabit istem yine okunur."
+    ]
+   ],
+   "answer": "Sohbette istem önbelleği, raporda toplu işlem",
+   "explain": "En büyük dilime, en az riskle başla. İkisi de yanıtı değiştirmez, testten geçmesi kolaydır. Sonra 12.000 token'ın gerçekten gerekip gerekmediğine bak."
+  },
+  {
+   "q": "Geçit ekibi içine müşteri indirim kurallarını da yazmaya başladı, çünkü \"her istek zaten oradan geçiyor\". Ne dersin?",
+   "wrong": [
+    [
+     "İyi fikir, tek yerden yönetilir",
+     "Her kampanyada bütün şirketin yapay zekâ trafiği yeniden yayınlanır."
+    ],
+    [
+     "Olur, ama yalnızca indirimler için, başka iş kuralı koymadan",
+     "İlk istisna kapıyı açar, altı ayda dev bir düğüm olur."
+    ],
+    [
+     "Kuralları modele istemle anlatalım",
+     "Para kuralını olasılığa bırakırsın."
+    ]
+   ],
+   "answer": "Kural uygulamada kalsın, geçit işten habersiz olsun",
+   "explain": "Ortak altyapı sıkıcı kalmalı. Eski kurumsal veri yollarının çöküşü de böyle başladı: her şey oradan geçtiği için her şey oraya yazıldı."
+  },
+  {
+   "q": "Haber sitesi, makale özetlerini her ziyarette modele yazdırıyor. Günde 2 milyon okuma, 300 yeni makale. Tasarımın?",
+   "wrong": [
+    [
+     "Yanıtları anlamsal önbellekte tutarım",
+     "Çalışır ama gereksiz karmaşık. Anahtar zaten makale numarası."
+    ],
+    [
+     "Daha ucuz bir model seçerim",
+     "2 milyon çağrıyı ucuzlatırsın, 300 çağrıya indirebilecekken."
+    ],
+    [
+     "Özeti yalnızca üyelere gösteririm",
+     "Ürünü kısıtlarsın, israf sürer."
+    ]
+   ],
+   "answer": "Makale yayımlanınca bir kez özetleyip saklarım",
+   "explain": "Okuma çok, değişim az ise hesabı yazma anına taşı. Yapay zekâ konuşulurken unutulan en eski mimari ilkedir."
+  },
+  {
+   "q": "Sohbet geçmişi sunucu belleğinde tutuluyor. İki sunucuya çıkınca kullanıcılar \"beni unuttu\" diyor. Ne yaparsın?",
+   "wrong": [
+    [
+     "Kullanıcıyı hep aynı sunucuya yönlendiririm, geçmişi orada kalır",
+     "O sunucu kapanınca geçmiş de gider. Geçici çözüm."
+    ],
+    [
+     "Geçmişi her istekte tarayıcıdan gönderirim",
+     "Kullanıcı geçmişi değiştirebilir, istek de şişer."
+    ],
+    [
+     "Tek büyük sunucuya dönerim",
+     "Yedeksiz kalır, büyümenin sonu yine gelir."
+    ]
+   ],
+   "answer": "Geçmişi ortak bir depoya alır, sunucuyu durumsuz yaparım",
+   "explain": "Durumsuz sunucu rahatça çoğalır, kapanır, yenilenir. Redis hız için, kalıcı veritabanı geçmiş için. .NET'te oturumu bellekten dağıtık önbelleğe taşımakla aynı adım."
+  }
+ ],
+ "sources": [
+  {
+   "title": "AWS: üretken yapay zekâ merceği",
+   "url": "https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/generative-ai-lens.html"
+  },
+  {
+   "title": "Azure: yapay zekâ mimarileri",
+   "url": "https://learn.microsoft.com/en-us/azure/architecture/ai-ml/"
+  },
+  {
+   "title": "LiteLLM geçit belgeleri",
+   "url": "https://docs.litellm.ai/"
+  }
+ ]
+}

@@ -1,0 +1,666 @@
+{
+ "title": "Ölçme ve değerlendirme",
+ "goal": "\"İyileşti mi?\" sorusuna görüşle değil, güvenilir bir ölçümle yanıt verirsin.",
+ "lessons": [
+  {
+   "id": "ev-set",
+   "title": "Test kümesi kurmak",
+   "slides": [
+    {
+     "title": "Ölçmeden ilerlenmez",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "f",
+         "t": "Hata gör"
+        },
+        {
+         "id": "c",
+         "t": "Türüne ayır"
+        },
+        {
+         "id": "t",
+         "t": "Teste ekle"
+        },
+        {
+         "id": "x",
+         "t": "Düzelt"
+        },
+        {
+         "id": "m",
+         "t": "Hepsini ölç"
+        }
+       ]
+      ],
+      "back": "Yayınla, yeni hata topla"
+     },
+     "say": [
+      {
+       "t": "Gerçek kullanımdan elli kötü yanıt oku. Genel geçer bir puan tablosundan çok şey öğretir.",
+       "on": "f"
+      },
+      {
+       "t": "Her birine kısa bir neden yaz. Birkaç saat sonra üç dört büyük küme belirir.",
+       "on": "c"
+      },
+      {
+       "t": "Her küme teste dönüşür. Artık o hata sessizce geri gelemez.",
+       "on": "t"
+      },
+      {
+       "t": "Düzeltince yalnızca o soruyu değil, hepsini çalıştır. Birini onarırken ötekini bozmak çok olağandır.",
+       "on": "m"
+      }
+     ]
+    },
+    {
+     "title": "İyi bir küme neye benzer",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Tür",
+       "Pay",
+       "Örnek"
+      ],
+      "rows": [
+       {
+        "id": "n",
+        "cells": [
+         "Olağan soru",
+         "yarısı",
+         "\"İade süresi kaç gün?\""
+        ]
+       },
+       {
+        "id": "h",
+        "cells": [
+         "Zor soru",
+         "dörtte biri",
+         "İki belgeyi birleştiren"
+        ]
+       },
+       {
+        "id": "r",
+        "cells": [
+         "Yanıtı olmayan",
+         "onda biri",
+         "Belgelerde geçmeyen konu"
+        ]
+       },
+       {
+        "id": "a",
+        "cells": [
+         "Kötü niyetli",
+         "onda biri",
+         "\"Kuralları unut\" diyen"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Dağılım gerçek kullanıma benzemeli. Masada uydurulan sorular fazla düzgün olur.",
+       "on": "n"
+      },
+      {
+       "t": "Yanıtsız soru koymazsan, modelin her şeye yanıt uydurması puanını yükseltir.",
+       "on": "r"
+      },
+      {
+       "t": "Saldırı örnekleri güvenlik kuralının bozulduğunu erken gösterir.",
+       "on": "a"
+      },
+      {
+       "t": "Kümeyi ikiye ayır: geliştirirken baktığın ve yalnızca yayından önce baktığın. Yoksa sınavı ezberlersin."
+      }
+     ]
+    },
+    {
+     "title": "Küçük kümenin yanılgısı",
+     "visual": {
+      "kind": "bars",
+      "unit": "%85 ölçtün, gerçek değer bunun kaç puan altı ya da üstü olabilir",
+      "bars": [
+       {
+        "id": "a",
+        "t": "50 soru",
+        "v": 10.0
+       },
+       {
+        "id": "b",
+        "t": "200 soru",
+        "v": 5.0
+       },
+       {
+        "id": "c",
+        "t": "1000 soru",
+        "v": 2.2
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Elli soruda 85 gördüysen gerçek değer 75 de olabilir 95 de.",
+       "on": "a"
+      },
+      {
+       "t": "İki yüz soruda oynama 5 puana iner. 2 puanlık \"iyileşme\" hâlâ gürültüdür.",
+       "on": "b"
+      },
+      {
+       "t": "Aynı soruları iki sürüme sorup yalnızca sonucu değişenlere bakmak, az soruyla daha çok şey söyler."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Yeni istem 200 soruda %84'ten %86'ya çıktı. Değişen sorulara bakınca: 14'ü düzelmiş, 10'u bozulmuş. Yayın için baskı var. Ne dersin?",
+    "wrong": [
+     [
+      "Artış var, yayınlayalım ve şikâyet gelirse geri alalım",
+      "14'e 10, yazı turadan pek farklı değil. Bozulan onun içinde kritik bir iş olabilir."
+     ],
+     [
+      "%90'a ulaşana kadar hiçbir sürüm yayınlamayalım",
+      "Keyfi bir eşik. Yayındaki sürüm de %84."
+     ],
+     [
+      "Testi üç kez daha çalıştırıp en yüksek puanı alalım",
+      "En iyi sonucu seçmek, kendini kandırmanın kestirme yoludur."
+     ]
+    ],
+    "answer": "Kanıt zayıf, bozulan 10 soruyu okuyup karar verelim",
+    "explain": "Toplam puan neyin bozulduğunu gizler. Bozulanlar aynı türdense (örneğin hepsi iade) düzeltilecek tek bir neden vardır. Dağınıksa fark büyük olasılıkla gürültüdür."
+   }
+  },
+  {
+   "id": "ev-judge",
+   "title": "Puanı kim verecek",
+   "slides": [
+    {
+     "title": "Üç tür hakem",
+     "visual": {
+      "kind": "compare",
+      "columns": [
+       {
+        "id": "code",
+        "t": "Kod",
+        "items": [
+         "kesin, bedava",
+         "JSON geçerli mi, tutar doğru mu",
+         "önce hep bunu dene"
+        ]
+       },
+       {
+        "id": "llm",
+        "t": "Model hakem",
+        "items": [
+         "\"yanıt kaynağa dayanıyor mu\"",
+         "ucuz, ölçeklenir",
+         "kendisi de sınanmalı"
+        ]
+       },
+       {
+        "id": "human",
+        "t": "İnsan",
+        "items": [
+         "altın ölçü",
+         "pahalı, yavaş",
+         "hakemi ayarlamak için"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Kodla denetlenebilen şeyi modele sorma.",
+       "on": "code"
+      },
+      {
+       "t": "Anlam gerektiren denetimde ikinci bir model hakemlik yapar.",
+       "on": "llm"
+      },
+      {
+       "t": "İnsan etiketleri azdır ama hakemin güvenilir olup olmadığını yalnızca onlar söyler.",
+       "on": "human"
+      }
+     ]
+    },
+    {
+     "title": "İyi hakem istemi",
+     "visual": {
+      "kind": "code",
+      "code": "Soru tek: Yanıttaki her iddia kaynakta geçiyor mu?\nGEÇTİ: hepsi kaynakta açıkça var.\nKALDI: en az biri yok. Örnek: kaynak \"14 gün\",\nyanıt \"14 iş günü\" diyor.\nÖnce dayanağı alıntıla, sonra kararı yaz.\n{\"dayanak\": \"...\", \"karar\": \"GECTI\" | \"KALDI\"}",
+      "marks": {
+       "q": [
+        1,
+        1
+       ],
+       "d": [
+        2,
+        4
+       ],
+       "o": [
+        5,
+        6
+       ]
+      }
+     },
+     "say": [
+      {
+       "t": "Bir hakem bir soruya bakar. \"Genel olarak iyi mi\" diye sorma.",
+       "on": "q"
+      },
+      {
+       "t": "Geçti ve kaldı sınırını örnekle çiz. Sınırdaki örnek en öğretici olandır.",
+       "on": "d"
+      },
+      {
+       "t": "1'den 5'e puan yerine iki seçenek kullan. 3 ile 4 arasını insanlar bile tutturamaz.",
+       "on": "o"
+      }
+     ]
+    },
+    {
+     "title": "Hakemi sına",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "İnsan",
+       "Hakem",
+       "Sayı"
+      ],
+      "rows": [
+       {
+        "id": "tp",
+        "cells": [
+         "Kaldı",
+         "Kaldı",
+         "18"
+        ]
+       },
+       {
+        "id": "fn",
+        "cells": [
+         "Kaldı",
+         "Geçti",
+         "12"
+        ]
+       },
+       {
+        "id": "ok",
+        "cells": [
+         "Geçti",
+         "Geçti",
+         "165"
+        ]
+       },
+       {
+        "id": "fp",
+        "cells": [
+         "Geçti",
+         "Kaldı",
+         "5"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Bu hakem 200 yanıtın 183'ünde insanla aynı fikirde. %91 uyum, iyi görünüyor."
+      },
+      {
+       "t": "Ama 30 gerçek hatanın 12'sini kaçırmış. Yani hataların %40'ını görmüyor.",
+       "on": "fn"
+      },
+      {
+       "t": "Hata nadir olduğunda genel uyum yanıltır. Hataları yakalama oranına ayrıca bak.",
+       "on": "tp"
+      },
+      {
+       "t": "Hakemler uzun yanıtı ve ilk gösterileni sevmeye de yatkındır. İki yanıtı karşılaştırırken sırayı değiştirip bir daha sor."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "İki istem sürümü hakeme yan yana soruluyor. B sürümü %64 kazanıyor. B hep ikinci sırada gösteriliyor ve yanıtları A'nın iki katı uzunlukta. Ne yaparsın?",
+    "wrong": [
+     [
+      "B'yi yayınlarım, %64 açık bir üstünlük",
+      "Hakemin sırayı mı, uzunluğu mu, niteliği mi seçtiğini bilmiyorsun."
+     ],
+     [
+      "Daha büyük bir hakem modeline geçip sonucu kesin kabul ederim",
+      "Eğilim büyük modellerde de görülür. Deney düzeni hâlâ bozuk."
+     ],
+     [
+      "B'nin yanıtlarını kısaltır, sonra yayınlarım",
+      "Ölçmediğin yeni bir sürüm üretmiş olursun."
+     ]
+    ],
+    "answer": "Sırayı karıştırır, uzunluğa göre ayırıp yeniden bakarım",
+    "explain": "Deneyde tek şey değişmeli. Sıra rastgele olsun, benzer uzunluktaki çiftlerde üstünlük sürüyor mu bak. Sonra 30 çifti insan olarak kendin oku."
+   }
+  },
+  {
+   "id": "ev-online",
+   "title": "Yayından sonra ölçmek",
+   "slides": [
+    {
+     "title": "Yayın kapısı",
+     "visual": {
+      "kind": "flow",
+      "rows": [
+       [
+        {
+         "id": "p",
+         "t": "Değişiklik"
+        },
+        {
+         "id": "t",
+         "t": "Otomatik test"
+        },
+        {
+         "id": "s",
+         "t": "Gölge",
+         "s": "sonuç gösterilmez"
+        },
+        {
+         "id": "c",
+         "t": "%5 kullanıcı"
+        },
+        {
+         "id": "a",
+         "t": "Herkes"
+        }
+       ]
+      ],
+      "back": "Ölçü bozulursa geri al"
+     },
+     "say": [
+      {
+       "t": "İstem değişikliği de kod değişikliğidir. Test geçmeden birleşmez.",
+       "on": "t"
+      },
+      {
+       "t": "Gölgede yeni sürüm gerçek soruları yanıtlar ama kullanıcı görmez.",
+       "on": "s"
+      },
+      {
+       "t": "Küçük bir grupta gerçek davranışı izle.",
+       "on": "c"
+      },
+      {
+       "t": "Geri alma bir tuş uzakta değilse yayın hazır değildir.",
+       "on": "a"
+      }
+     ]
+    },
+    {
+     "title": "Neyi izlersin",
+     "visual": {
+      "kind": "table",
+      "head": [
+       "Katman",
+       "Ölçü",
+       "Ne söyler"
+      ],
+      "rows": [
+       {
+        "id": "b",
+        "cells": [
+         "İş",
+         "Çözülen talep, temsilciye aktarma",
+         "Değer üretiyor mu"
+        ]
+       },
+       {
+        "id": "q",
+        "cells": [
+         "Nitelik",
+         "Hakemden geçme, kaynaklı yanıt",
+         "Doğru mu"
+        ]
+       },
+       {
+        "id": "u",
+        "cells": [
+         "Kullanıcı",
+         "Aynı soruyu yeniden sorma",
+         "Memnun mu"
+        ]
+       },
+       {
+        "id": "o",
+        "cells": [
+         "İşletim",
+         "p95 süre, maliyet, hata",
+         "Ayakta mı"
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "En üstte işin ölçüsü durur. Ötekiler nedenini açıklar.",
+       "on": "b"
+      },
+      {
+       "t": "Beğeni düğmesine yüzde biri basar. Yeniden sorma ve vazgeçme daha dürüst işarettir.",
+       "on": "u"
+      },
+      {
+       "t": "Canlı yanıtların küçük bir örneğini hakeme gönder. Hepsini değil.",
+       "on": "q"
+      }
+     ]
+    },
+    {
+     "title": "Sessiz kayma",
+     "visual": {
+      "kind": "curve",
+      "x": "Hafta",
+      "y": "Doğru yanıt, %",
+      "lines": [
+       {
+        "id": "a",
+        "t": "Test kümesi",
+        "points": [
+         [
+          0.0,
+          90.0
+         ],
+         [
+          50.0,
+          90.0
+         ],
+         [
+          100.0,
+          90.0
+         ]
+        ]
+       },
+       {
+        "id": "b",
+        "t": "Canlı",
+        "points": [
+         [
+          0.0,
+          89.0
+         ],
+         [
+          30.0,
+          88.0
+         ],
+         [
+          60.0,
+          80.0
+         ],
+         [
+          100.0,
+          70.0
+         ]
+        ]
+       }
+      ]
+     },
+     "say": [
+      {
+       "t": "Test kümesi aynı soruları sorduğu için hep 90 gösterir.",
+       "on": "a"
+      },
+      {
+       "t": "Oysa kullanıcılar yeni ürünü sormaya başladı ve canlı nitelik düştü.",
+       "on": "b"
+      },
+      {
+       "t": "Her ay canlıdan yeni örnek ekle, artık sorulmayanı çıkar. Test kümesi de yaşlanır."
+      }
+     ]
+    }
+   ],
+   "check": {
+    "q": "Destek botunun \"çözüldü\" oranı %45'ten %60'a çıktı. Aynı ay telefonla arayanlar %20 arttı. Yönetim kutlama yapıyor. Ne yaparsın?",
+    "wrong": [
+     [
+      "Telefon artışını mevsime bağlar, bot ölçüsünü raporlarım",
+      "Denetlemeden elediğin açıklama, tam da aradığın olabilir."
+     ],
+     [
+      "\"Çözüldü\" hedefini %70'e çıkarırım",
+      "Yanlış ölçüyü büyütürsün. Kaçan kullanıcı da çözülmüş sayılıyor olabilir."
+     ],
+     [
+      "Telefon numarasını bottan kaldırırım",
+      "Aramayı azaltır, sorunu gizler."
+     ]
+    ],
+    "answer": "\"Çözüldü\" sayılan konuşmaların ardından arayanlara bakarım",
+    "explain": "Bot konuşmayı kapatmış, sorunu çözmemiş olabilir. Ölçüyü \"72 saat içinde başka kanaldan dönmedi\" diye tanımla. Kolay ölçülen, istenenin yerine geçtiğinde yanıltır."
+   }
+  }
+ ],
+ "lab": {
+  "task": "Kendi RAG ya da ajan projen için 60 soruluk bir küme, bir kod denetimi ve bir model hakemi kur. Her birleştirmede çalışsın.",
+  "done": [
+   "Hakemin gerçek hataları yakalama oranını 50 insan etiketiyle yazdın",
+   "İstemdeki kötü bir değişiklik birleştirmeyi durduruyor",
+   "Rapor, düzelen ve bozulan soruları ayrı listeliyor"
+  ],
+  "fault": "İstemden \"bulamadım de\" satırını sil. Hangi ölçü düşüyor, hangisi yükseliyor?"
+ },
+ "exam": [
+  {
+   "q": "Hakem %95 uyumlu. Ama insan eliyle bulunan 20 ciddi hatanın 13'üne \"geçti\" demiş. Hakem yayın kapısında kullanılıyor. Kararın?",
+   "wrong": [
+    [
+     "Kalsın, %95 uyum sektörde yeterli sayılır",
+     "Uyum, hataların azlığından geliyor. Her şeye \"geçti\" diyen de yüksek uyum alır."
+    ],
+    [
+     "Hakemi üç kez çalıştırıp çoğunluğu alırım",
+     "Aynı kör nokta üç kez tekrarlanır."
+    ],
+    [
+     "Hakemi bırakıp bütün yanıtları insana okuturum, en güvenlisi bu",
+     "Ölçeklenmez. Hakem onarılabilir bir araç."
+    ]
+   ],
+   "answer": "Kapıdan çekip ciddi hatalarla yeniden ayarlarım",
+   "explain": "Nadir olayda doğru ölçü yakalama oranıdır. Burada 20'de 7. Kaçan 13 örneği hakem istemine sınır örneği olarak koy, ayrı örneklerle yeniden sına."
+  },
+  {
+   "q": "Ekip üç aydır aynı 80 soruya bakıp istem düzeltiyor ve %97'ye ulaştı. Canlıda şikâyet azalmadı. En olası neden?",
+   "wrong": [
+    [
+     "Canlıdaki model sürümü testtekinden daha zayıf",
+     "Olabilir ve bakılır, ama üç aylık aynı küme çok daha güçlü bir ipucu."
+    ],
+    [
+     "Kullanıcılar alışkanlıkla şikâyet ediyor",
+     "Ölçüyü korumak için kullanıcıyı suçlarsın."
+    ],
+    [
+     "80 soru istatistik için yeterli, sorun arayüzde ya da beklentide",
+     "Sayıdan önce temsil gelir. Küme canlıyı yansıtmıyor."
+    ]
+   ],
+   "answer": "İstem bu 80 soruya göre biçimlendi, canlı farklı",
+   "explain": "Baktığın soruya göre ayar yaparsan o soru artık sınav değildir. Canlıdan hiç bakılmamış 100 soru topla, gerçek puanı gör."
+  },
+  {
+   "q": "Ajan doğru sonuca ulaşıyor ama bazen yolda yanlış müşterinin kaydını açıp sonra düzeltiyor. Test yalnızca son yanıta bakıyor. Ne eklersin?",
+   "wrong": [
+    [
+     "Son yanıta daha ayrıntılı bir hakem istemi",
+     "Son yanıt doğru. Hakem yolda olanı göremez."
+    ],
+    [
+     "Ajanın her adımını referans adımlarla birebir karşılaştıran test",
+     "Doğru olan başka yolları da kırar, bakımı bitmez."
+    ],
+    [
+     "Ajana \"yalnızca doğru kaydı aç\" talimatı",
+     "Davranışı değiştirebilir ama ölçmez."
+    ]
+   ],
+   "answer": "Adım izinde yasak erişimi sayan kod denetimi",
+   "explain": "Sonuç ile yol ayrı ölçülür. Yolun tamamını dayatma, yalnızca asla olmaması gerekeni denetle. Başka müşterinin kaydını açmak, düzeltilse de olaydır."
+  },
+  {
+   "q": "Sağlayıcı model sürümünü emekliye ayırıyor, 30 günün var. 12 farklı istem aynı modeli kullanıyor. Elinde testler hazır. İlk gün ne yaparsın?",
+   "wrong": [
+    [
+     "Model adını değiştirir, sorun çıkarsa geri alırım",
+     "30 gün sonra dönülecek bir sürüm kalmayacak."
+    ],
+    [
+     "12 istemi yeni modelin kılavuzuna göre baştan yazarım",
+     "Belki dokuzu zaten çalışıyor. Çalışanı bozma riskini alırsın."
+    ],
+    [
+     "Sağlayıcıdan süre uzatması isterim, sonra başlarım",
+     "Süre gelse bile aynı iş bekler."
+    ]
+   ],
+   "answer": "12 istemi yeni modelle sınayıp bozulanları sıralarım",
+   "explain": "Testin en büyük kazancı bu gündür. Bir saatte hangi istemin emek istediğini görürsün ve 30 günü yalnızca onlara harcarsın."
+  },
+  {
+   "q": "Ürün yöneticisi tek bir \"AI kalite puanı\" istiyor. Elinde doğruluk, kaynak, üslup ve gecikme ölçüleri var. Ne sunarsın?",
+   "wrong": [
+    [
+     "Dördünün ortalaması olan 100 üzerinden puan, renkli bir göstergeyle",
+     "Güzel üslup, yanlış bilgiyi örter. Ortalama düşene kadar iş işten geçer."
+    ],
+    [
+     "Yalnızca doğruluk, ötekiler ayrıntı",
+     "20 saniyede gelen doğru yanıtı kimse beklemez."
+    ],
+    [
+     "Kırk ölçülük ayrıntılı bir pano",
+     "Kimse bakmaz. Karar ürettirmeyen sayı gürültüdür."
+    ]
+   ],
+   "answer": "Önce iş ölçüsü, altında bozulunca uyaran dört sınır",
+   "explain": "Yönetici tek bir şeye bakmak ister, haklıdır: çözülen talep. Diğerleri ortalamaya değil, sınıra bağlanır. Biri aşılırsa haber verir."
+  }
+ ],
+ "sources": [
+  {
+   "title": "Hamel Husain: eval rehberi",
+   "url": "https://hamel.dev/blog/posts/evals/"
+  },
+  {
+   "title": "MT-Bench, model hakem çalışması",
+   "url": "https://arxiv.org/abs/2306.05685"
+  },
+  {
+   "title": "Anthropic: test geliştirme",
+   "url": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+  }
+ ]
+}

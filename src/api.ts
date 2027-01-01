@@ -448,6 +448,63 @@ const upload = async <T>(command: string, file: File, headers: Record<string, st
     headers: { name: encodeURIComponent(file.name), ...headers },
   });
 
+/** Dersteki şema. Her parçanın kimliği vardır; anlatım `on` ile o parçayı işaretler. */
+export type Visual =
+  | { kind: "flow"; rows: VisualPart[][]; back: string | null }
+  | { kind: "layers"; items: VisualPart[] }
+  | { kind: "compare"; columns: { id: string; t: string; items: string[] }[] }
+  | { kind: "bars"; unit: string; bars: { id: string; t: string; v: number }[] }
+  /** `marks`: ilk ve son satır, 1'den başlar. */
+  | { kind: "code"; code: string; marks: Record<string, [number, number]> }
+  | { kind: "table"; head: string[]; rows: { id: string; cells: string[] }[] }
+  /** Noktalar iki eksende de 0 ile 100 arasındadır. */
+  | { kind: "curve"; x: string; y: string; lines: { id: string; t: string; points: [number, number][] }[] };
+export type VisualPart = { id: string; t: string; s: string | null };
+export type Slide = { title: string; visual: Visual; say: { t: string; on: string | null }[] };
+/** Doğru cevabı taşımaz; cevap yanıttan sonra gelir. */
+export type CourseQuestion = { id: string; module: string; q: string; code: string | null; options: string[] };
+export type Verdict = {
+  id: string;
+  q: string;
+  picked: string;
+  correct: boolean;
+  answer: string;
+  /** Seçilen şık yanlışsa nedeni. */
+  why: string | null;
+  explain: string;
+};
+export type Lesson = {
+  id: string;
+  title: string;
+  module: string;
+  slides: Slide[];
+  /** Önceki derslerden, ders başlamadan sorulan soru. */
+  recall: CourseQuestion | null;
+  check: CourseQuestion;
+};
+export type CourseExam = {
+  id: string;
+  questions: number;
+  passed: boolean;
+  /** Yarıda bırakıldı; yanıtlar duruyor. */
+  started: boolean;
+  last: { correct: number; total: number; at: number } | null;
+};
+export type CourseModule = {
+  id: string;
+  title: string;
+  goal: string;
+  /** `unmeasured`: henüz başlanmadı. */
+  state: State;
+  lessons: { id: string; title: string; minutes: number; done: boolean; started: boolean }[];
+  exam: CourseExam;
+  lab: { task: string; done: string[]; fault: string };
+  lab_done: boolean;
+  sources: { title: string; url: string }[];
+};
+export type CoursePath = { id: string; title: string; goal: string; modules: CourseModule[]; exam: CourseExam };
+export type ExamResult = { correct: number; total: number; passed: boolean; items: Verdict[] };
+
 export const api = {
   overview: () => invoke<Overview>("overview"),
   startSession: (scope: Scope) => invoke<Question[]>("start_session", { scope }),
@@ -457,6 +514,18 @@ export const api = {
     invoke<Feedback>("answer", { id, answer, confident, exercise }),
   settings: () => invoke<Settings>("settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
+
+  courses: () => invoke<CoursePath[]>("courses"),
+  lesson: (id: string) => invoke<Lesson>("lesson", { id }),
+  answerCourse: (id: string, picked: string) => invoke<Verdict>("answer_course", { id, picked }),
+  finishLesson: (id: string) => invoke<void>("finish_lesson", { id }),
+  /** Yarıda bırakılan yer. `id`: `lesson:…`, `exam:…` ya da `final:…`. Biçimini ekran belirler. */
+  coursePlace: (id: string) => invoke<string | null>("course_place", { id }),
+  saveCoursePlace: (id: string, place: string) => invoke<void>("save_course_place", { id, place }),
+  markLab: (module: string, done: boolean) => invoke<void>("mark_lab", { module, done }),
+  courseExam: (id: string) => invoke<CourseQuestion[]>("course_exam", { id }),
+  /** `answers`: soru kimliği ve seçilen şık. */
+  gradeCourseExam: (id: string, answers: [string, string][]) => invoke<ExamResult>("grade_course_exam", { id, answers }),
 
   /** Belgeden (PDF, DOCX, TXT, MD) ya da iş listesinden (JSON) taslak çıkarır; hiçbir şey kaydetmez. */
   readJobs: (file: File) => upload<ReadJobs>("read_jobs", file),
