@@ -611,26 +611,25 @@
   margin: 0;
 }
 @media print {
-  body:has(.certificate) {
+  /* Yalnızca belge ve onu saran kutular kalır; kutuların boşluğu sayfayı taşırmaz. */
+  body:has(.certificate) *:not(:has(.certificate), .certificate, .certificate *) {
+    display: none;
+  }
+  html:has(.certificate),
+  body:has(.certificate),
+  body :has(.certificate) {
+    display: block;
+    width: auto;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
     background: #ffffff;
   }
-  body:has(.certificate) * {
-    visibility: hidden;
-  }
-  /* Gizlenen ekran ikinci sayfa açmasın. */
-  body:has(.certificate) .shell {
-    height: 0;
-    min-height: 0;
-    overflow: hidden;
-  }
-  body .certificate,
-  body .certificate * {
-    visibility: visible;
-  }
   .certificate {
-    position: fixed;
-    inset: 0 auto auto 0;
     width: 100%;
+    /* Yuvarlama payı: tam sayfa boyu ikinci, boş bir sayfa açabilir. */
+    aspect-ratio: 297 / 209;
     border-radius: 0;
   }
 }
