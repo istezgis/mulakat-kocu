@@ -540,21 +540,23 @@
   gap: 18px;
 }
 /* Sertifika: her ölçü cqw, yani sayfa genişliğinin yüzdesi (A4'te 1cqw = 2,97 mm).
-   Ekran ve yazıcı aynı çizimdir. Kâğıt koyu temada da beyazdır.
+   Ekran ve yazıcı aynı çizimdir. Kâğıt koyu temada da açık renktir.
    Oran A4'ten biraz basıktır: tam sayfa boyu ikinci, boş bir sayfa açabilir. */
 .certificate {
   --ink: #11302a;
-  --soft: #4f6e64;
+  --soft: #3d5a51;
   --mentor: #a81f55;
-  --unearned: #8fb5a3;
+  position: relative;
   container-type: inline-size;
   width: min(100%, 980px);
   aspect-ratio: 297 / 209;
   margin-inline: auto;
   overflow: hidden;
   border-radius: 6px;
-  background: #ffffff;
+  background: #eaf2ed;
   color: var(--ink);
+  font-family: "Marcellus", "Onest", sans-serif;
+  font-weight: 400;
   /* Mac, Türkçeye özel i harfini ve bitişik harfleri PDF'e okunamayan işaret olarak yazar.
      Böyle metin kopyalanır, aranır ve sesli okunur; sayfanın dili Türkçe kalır. */
   font-variant-ligatures: none;
@@ -568,149 +570,137 @@
   padding: 0;
 }
 
-.certificate-sheet {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 36cqw;
-  grid-template-rows: 32.47cqw minmax(0, 1fr) auto;
-  grid-template-areas:
-    "person mark"
-    "topics project"
-    "date   note";
-  column-gap: 5cqw;
+.certificate-forest {
+  position: absolute;
+  inset: 0;
+  width: 100%;
   height: 100%;
-  padding: 5.6cqw;
+}
+.certificate-forest circle {
+  fill: var(--mentor);
+}
+.certificate-forest path:nth-of-type(1) {
+  fill: #c3d7cb;
+}
+.certificate-forest path:nth-of-type(2) {
+  fill: #8db19f;
+}
+.certificate-forest path:nth-of-type(3) {
+  fill: #44755f;
+}
+.certificate-forest path:nth-of-type(4) {
+  fill: var(--ink);
+}
+
+.certificate-sheet {
+  position: relative;
+  height: 100%;
   font-size: 1.36cqw;
   line-height: 1.5;
 }
-
-/* Uzun ad yukarı doğru büyür, alttaki satırlar yerinde kalır. */
 .certificate-person {
-  grid-area: person;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  padding: 4.2cqw 10cqw 0;
+  text-align: center;
+  text-wrap: balance;
+}
+.certificate .brand-mark {
+  width: 3.4cqw;
+  height: auto;
 }
 .certificate-kind {
-  margin-top: -0.35cqw;
-  margin-bottom: auto;
-  font-size: 1.75cqw;
-  line-height: 1.3;
-}
-.certificate-kind strong {
-  margin-right: 0.35em;
-  font-weight: 700;
+  margin-top: 0.7cqw;
+  font-size: 1.6cqw;
 }
 .certificate-owner {
-  margin-left: -0.04em;
-  font-size: 6.6cqw;
-  font-weight: 600;
-  letter-spacing: -0.032em;
-  line-height: 1.06;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-}
-.certificate-owner.is-long {
+  display: grid;
+  align-content: center;
+  height: 8.2cqw;
+  margin-top: 0.6cqw;
   font-size: 4.3cqw;
-  letter-spacing: -0.026em;
-  line-height: 1.1;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
-.certificate-owner.is-longer {
-  font-size: 3.5cqw;
-  letter-spacing: -0.022em;
-  line-height: 1.12;
+/* Uzun ad iki satıra bölünür, kutunun boyu değişmez. */
+.certificate-owner.is-long {
+  max-width: 62cqw;
+  font-size: 3.1cqw;
+  line-height: 1.2;
 }
 .certificate-title {
-  margin-top: 1.3cqw;
-  font-size: 2.7cqw;
-  font-weight: 500;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
-  text-wrap: balance;
+  font-size: 2.3cqw;
+  line-height: 1.25;
 }
 .certificate-result {
-  max-width: 41cqw;
-  margin-top: 1cqw;
-  margin-bottom: -0.35cqw;
-  font-size: 1.5cqw;
-  text-wrap: balance;
-}
-
-.certificate-mark {
-  grid-area: mark;
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-  fill: none;
-  stroke: var(--ink);
-}
-.certificate-mark .final {
-  fill: var(--mentor);
-  stroke: none;
+  max-width: 62cqw;
+  margin-top: 0.9cqw;
+  font-size: 1.45cqw;
 }
 
 /* Sınavla ölçülen solda, kendi beyanı olan proje sağda durur. */
-.certificate-topics,
-.certificate-project {
-  padding-top: 4.6cqw;
+.certificate-lists {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  justify-content: center;
+  gap: 7cqw;
+  margin-top: 2.6cqw;
 }
-.certificate-topics {
-  grid-area: topics;
+.certificate-lists section {
+  gap: 0;
 }
-.certificate-project {
-  grid-area: project;
-}
-.certificate-sheet h2 {
+.certificate-lists h2 {
   margin-bottom: 0.5cqw;
+  color: var(--mentor);
+  font-family: inherit;
   font-size: 1.36cqw;
-  font-weight: 650;
+  font-weight: 400;
+  letter-spacing: 0;
   line-height: 1.5;
 }
-.certificate-topics ul,
-.certificate-project ul {
+.certificate-lists ul {
   list-style: none;
-}
-.certificate-topics li,
-.certificate-project li {
-  line-height: 1.62;
 }
 .certificate-unchecked {
   margin-top: 0.5cqw;
   color: var(--soft);
 }
 
+/* Mac yazdırırken sayfanın son 10 mm'sine düşen satırı aşağı iter, yazı bu yüzden biraz yukarıdadır. */
+.certificate-foot {
+  position: absolute;
+  inset: auto 5.6cqw 3.9cqw;
+  display: grid;
+  grid-template-columns: auto minmax(0, 50cqw);
+  justify-content: space-between;
+  align-items: end;
+  color: #eef4f0;
+}
 .certificate-date {
-  grid-area: date;
-  align-self: end;
-  font-size: 1.75cqw;
-  font-weight: 600;
+  font-size: 1.6cqw;
   line-height: 1.3;
 }
 .certificate-note {
-  grid-area: note;
-  align-self: end;
-  color: var(--soft);
-  font-size: 1.02cqw;
+  font-size: 1.06cqw;
   line-height: 1.5;
-  text-wrap: pretty;
+  text-align: right;
+  text-wrap: balance;
 }
 
+/* Alınmamış belge soluktur: güneş boş bir halkadır, köşede "Örnek" yazar. */
 .certificate-sample {
-  margin-top: -0.9cqw;
+  position: absolute;
+  top: 4.2cqw;
+  left: 5.6cqw;
   color: var(--mentor);
-  font-size: 4.3cqw;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
+  font-size: 2.6cqw;
+  line-height: 1.2;
 }
-.certificate-sample + .certificate-kind {
-  margin-top: 0.5cqw;
-}
-.certificate.is-sample .certificate-mark {
-  stroke: var(--unearned);
-}
-.certificate.is-sample .certificate-mark .final {
+.certificate.is-sample .certificate-forest circle {
   fill: none;
-  stroke: var(--unearned);
+  stroke: var(--mentor);
+  stroke-width: 1.5;
 }
 
 @page {
@@ -731,11 +721,16 @@
     min-height: 0;
     margin: 0;
     padding: 0;
-    background: #ffffff;
+    background: none;
+  }
+  /* Sayfanın dibinde belgeden artan ince şerit, ormanın toprağıyla aynı renktir. */
+  html:has(.certificate) {
+    background: #11302a;
   }
   .certificate {
     width: 100%;
     border-radius: 0;
+    break-inside: avoid;
   }
 }
 

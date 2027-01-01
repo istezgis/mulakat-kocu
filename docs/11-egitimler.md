@@ -40,6 +40,7 @@ Tablolar: `course_marks` (biten ders, uygulama, geçilen sınav), `course_grades
 - `Visual.tsx`: şemalar. Ders ekranında sarı yalnızca anlatılan parçadır.
 - `items.ts`: soldaki listenin sırası, tek eğitim ya da seviye seviye hepsi.
 - `Roles.tsx`, `ProjectDetail.tsx`, `Certificates.tsx`: meslekler, proje sayfası, sertifikalar.
+- `CertificateDocument.tsx`, `Forest.tsx`: sertifika belgesi ve altındaki orman. Orman hesapla çizilir, her sertifikanınki ayrıdır. Yazı tipi Marcellus programın içindedir.
 - `Exam.tsx`, `ModuleDetail.tsx`: sınav ve modül sayfası. "Mentora test yazdır" yalnızca kutuyu doldurur, yazdırmayı kullanıcı başlatır.
 
 ## Kapsam neye göre seçildi

@@ -306,7 +306,7 @@ const tr = {
     certificateProjectNames: {} as Record<string, string>,
     certificateUnchecked: (count: number) => `${count > 1 ? "Projeleri" : "Projeyi"} TUTOD denetlemedi.`,
     certificateNote:
-      "Çizgiler modül sınavlarını, nokta bitirme sınavını gösterir. Sınavlar çoktan seçmelidir ve tekrar girilebilir. TUTOD kişisel bir öğrenme programıdır. Bu belge resmî ya da akredite değildir, mesleki yeterlilik belgesi yerine geçmez.",
+      "Sınavlar çoktan seçmelidir ve tekrar girilebilir. TUTOD kişisel bir öğrenme programıdır. Bu belge resmî ya da akredite değildir, mesleki yeterlilik belgesi yerine geçmez.",
     next: (title: string) => `Sıradaki ders: ${title}`,
     nextExam: (title: string) => `Sıradaki sınav: ${title}`,
     nextFinal: "Bitirme sınavına gir",
@@ -1193,7 +1193,7 @@ const en: Texts = {
     },
     certificateUnchecked: (count) => `TUTOD did not check the ${count > 1 ? "projects" : "project"}.`,
     certificateNote:
-      "The lines stand for the module exams, the dot for the final exam. Exams are multiple choice and can be retaken. TUTOD is a personal learning app. This document is not official or accredited and is not a professional qualification.",
+      "Exams are multiple choice and can be retaken. TUTOD is a personal learning app. This document is not official or accredited and is not a professional qualification.",
     next: (title) => `Next lesson: ${title}`,
     nextExam: (title) => `Next exam: ${title}`,
     nextFinal: "Take the final exam",
