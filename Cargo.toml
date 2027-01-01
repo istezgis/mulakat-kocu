@@ -8,7 +8,7 @@ members = ["crates/core", "crates/mentor", "crates/mcp", "crates/voice", "src-ta
 default-members = ["crates/core", "crates/mentor", "crates/mcp"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 # Kapalı kaynak: SPDX kodu olmadığı için `license` yerine dosya gösterilir.
 license-file = "LICENSE"

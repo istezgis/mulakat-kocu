@@ -609,7 +609,7 @@ dependencies = [
 
 [[package]]
 name = "coach-app"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "coach-core",
  "coach-mcp",
@@ -629,7 +629,7 @@ dependencies = [
 
 [[package]]
 name = "coach-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "pdf-extract",
  "quick-xml 0.43.0",
@@ -644,7 +644,7 @@ dependencies = [
 
 [[package]]
 name = "coach-mcp"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "coach-core",
  "rmcp",
@@ -655,7 +655,7 @@ dependencies = [
 
 [[package]]
 name = "coach-mentor"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "coach-core",
  "rand",
@@ -668,7 +668,7 @@ dependencies = [
 
 [[package]]
 name = "coach-voice"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "coach-core",
  "objc2",

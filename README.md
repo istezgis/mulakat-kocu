@@ -7,7 +7,7 @@ A desktop app that builds short quizzes around the skills asked for in the jobs 
   <img src="docs/images/question-dark.png" width="800" alt="A quiz question about refunds with four options and the buttons I'm sure and I'm guessing. Below it, topics are grouped as weak, growing and ready.">
 </picture>
 
-This README describes the current source. The published v0.2.0 download is older and does not include some of these features, such as mock interviews and company research.
+**Download:** the installers for macOS and Windows are on the [Releases page](https://github.com/istezgis/mulakat-kocu/releases/latest). They are not signed, so macOS or Windows may warn about the app or refuse to open it. The Windows app has not been tried on a real Windows computer yet. You can also build the app from source, as described below.
 
 ## How it works
 
@@ -81,7 +81,7 @@ npm test               # interface tests
 npm run tauri build    # build an installer for this computer
 ```
 
-GitHub Actions builds the macOS and Windows installers when a change to `package.json`, such as a new `version`, reaches `main`. The files go to the Releases page. The current source, with speech features, has not been built on Windows yet.
+GitHub Actions builds the macOS and Windows installers when a change to `package.json`, such as a new `version`, reaches `main`. The files go to the Releases page.
 
 ## Understanding the code
 
