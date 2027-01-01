@@ -555,6 +555,10 @@
   border-radius: 6px;
   background: #ffffff;
   color: var(--ink);
+  /* Mac, Türkçeye özel i harfini ve bitişik harfleri PDF'e okunamayan işaret olarak yazar.
+     Böyle metin kopyalanır, aranır ve sesli okunur; sayfanın dili Türkçe kalır. */
+  font-variant-ligatures: none;
+  -webkit-locale: "en";
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }
