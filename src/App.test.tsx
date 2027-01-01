@@ -1602,7 +1602,8 @@ test("sertifika: alınmadan örnek görünür ve yazdırılmaz, ad kaydedilir, a
   fireEvent.change(field, { target: { value: "Deneme Kişi" } });
   fireEvent.blur(field);
   await click("Örneğini gör");
-  await screen.findByText("Örnek, henüz alınmadı");
+  await screen.findByText("Henüz alınmadı");
+  await screen.findByText(/geçince alınır/);
   expect(screen.queryByRole("button", { name: "Yazdır ya da PDF kaydet" })).toBeNull();
   await waitFor(() => expect(called("save_settings").at(-1)).toMatchObject({ settings: { certificate_name: "Deneme Kişi" } }));
 
@@ -1614,6 +1615,8 @@ test("sertifika: alınmadan örnek görünür ve yazdırılmaz, ad kaydedilir, a
   await click("Sertifikalar");
   await click("Sertifikayı aç");
   await screen.findByText("Deneme Kişi");
+  await screen.findByText("AI Engineer eğitimi");
+  await screen.findByText("Uygulama projesi (kendi beyanı)");
   await screen.findByText(/resmî ya da akredite değildir/);
   await click("Yazdır ya da PDF kaydet");
   await waitFor(() => expect(called("print_certificate")).toHaveLength(1));

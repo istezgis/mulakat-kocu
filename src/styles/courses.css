@@ -539,20 +539,18 @@
   display: grid;
   gap: 18px;
 }
-/* Belge kâğıttır: koyu temada da açık basılır. */
+/* Sertifika: her ölçü cqw, yani sayfa genişliğinin yüzdesi (A4'te 1cqw = 2,97 mm).
+   Ekran ve yazıcı aynı çizimdir. Kâğıt koyu temada da beyazdır.
+   Oran A4'ten biraz basıktır: tam sayfa boyu ikinci, boş bir sayfa açabilir. */
 .certificate {
   --ink: #11302a;
   --soft: #4f6e64;
   --mentor: #a81f55;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 24px;
+  --unearned: #8fb5a3;
+  container-type: inline-size;
   width: min(100%, 980px);
-  aspect-ratio: 297 / 210;
+  aspect-ratio: 297 / 209;
   margin-inline: auto;
-  padding: 5.5%;
   overflow: hidden;
   border-radius: 6px;
   background: #ffffff;
@@ -560,52 +558,157 @@
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }
-.certificate header,
-.certificate footer {
-  position: relative;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 32px;
+.certificate * {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
-.certificate header strong {
-  font-size: 20px;
-}
-.certificate > div {
-  position: relative;
+
+.certificate-sheet {
   display: grid;
-  gap: 10px;
-  max-width: 62%;
+  grid-template-columns: minmax(0, 1fr) 36cqw;
+  grid-template-rows: 32.47cqw minmax(0, 1fr) auto;
+  grid-template-areas:
+    "person mark"
+    "topics project"
+    "date   note";
+  column-gap: 5cqw;
+  height: 100%;
+  padding: 5.6cqw;
+  font-size: 1.36cqw;
+  line-height: 1.5;
+}
+
+/* Uzun ad yukarı doğru büyür, alttaki satırlar yerinde kalır. */
+.certificate-person {
+  grid-area: person;
+  display: flex;
+  flex-direction: column;
+}
+.certificate-kind {
+  margin-top: -0.35cqw;
+  margin-bottom: auto;
+  font-size: 1.75cqw;
+  line-height: 1.3;
+}
+.certificate-kind strong {
+  margin-right: 0.35em;
+  font-weight: 700;
 }
 .certificate-owner {
-  font-size: clamp(26px, 4.4vw, 46px);
+  margin-left: -0.04em;
+  font-size: 6.6cqw;
   font-weight: 600;
-  line-height: 1.1;
+  letter-spacing: -0.032em;
+  line-height: 1.06;
   overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.certificate-owner.is-long {
+  font-size: 4.3cqw;
+  letter-spacing: -0.026em;
+  line-height: 1.1;
+}
+.certificate-owner.is-longer {
+  font-size: 3.5cqw;
+  letter-spacing: -0.022em;
+  line-height: 1.12;
 }
 .certificate-title {
-  font-size: clamp(18px, 2.3vw, 24px);
-  font-weight: 550;
+  margin-top: 1.3cqw;
+  font-size: 2.7cqw;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  text-wrap: balance;
 }
-.certificate .rings {
-  position: absolute;
-  top: 12%;
-  right: -12%;
-  width: 52%;
-  stroke-width: 0.5;
+.certificate-result {
+  max-width: 41cqw;
+  margin-top: 1cqw;
+  margin-bottom: -0.35cqw;
+  font-size: 1.5cqw;
+  text-wrap: balance;
 }
-.certificate .rings .done {
-  stroke: #b5d9c6;
+
+.certificate-mark {
+  grid-area: mark;
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  fill: none;
+  stroke: var(--ink);
 }
-.certificate footer span {
-  flex: none;
-  font-weight: 550;
+.certificate-mark .final {
+  fill: var(--mentor);
+  stroke: none;
 }
-.certificate small {
-  max-width: 52ch;
+
+/* Sınavla ölçülen solda, kendi beyanı olan proje sağda durur. */
+.certificate-topics,
+.certificate-project {
+  padding-top: 4.6cqw;
+}
+.certificate-topics {
+  grid-area: topics;
+}
+.certificate-project {
+  grid-area: project;
+}
+.certificate-sheet h2 {
+  margin-bottom: 0.5cqw;
+  font-size: 1.36cqw;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.certificate-topics ul,
+.certificate-project ul {
+  list-style: none;
+}
+.certificate-topics li,
+.certificate-project li {
+  line-height: 1.62;
+}
+.certificate-unchecked {
+  margin-top: 0.5cqw;
   color: var(--soft);
-  font-size: 12px;
 }
+
+.certificate-date {
+  grid-area: date;
+  align-self: end;
+  font-size: 1.75cqw;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.certificate-note {
+  grid-area: note;
+  align-self: end;
+  color: var(--soft);
+  font-size: 1.02cqw;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.certificate-sample {
+  margin-top: -0.9cqw;
+  color: var(--mentor);
+  font-size: 4.3cqw;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+.certificate-sample + .certificate-kind {
+  margin-top: 0.5cqw;
+}
+.certificate.is-sample .certificate-mark {
+  stroke: var(--unearned);
+}
+.certificate.is-sample .certificate-mark .final {
+  fill: none;
+  stroke: var(--unearned);
+}
+
 @page {
   size: A4 landscape;
   margin: 0;
@@ -628,8 +731,6 @@
   }
   .certificate {
     width: 100%;
-    /* Yuvarlama payı: tam sayfa boyu ikinci, boş bir sayfa açabilir. */
-    aspect-ratio: 297 / 209;
     border-radius: 0;
   }
 }

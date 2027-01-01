@@ -19,6 +19,8 @@ Dört hazır eğitim: AI Engineer, Data Scientist - ML Engineer, Forward Deploye
 - **Projeler** programın dışında yapılır. Program denetleyemez, yapıldığını kullanıcı söyler (`course_marks` içinde `project:…`). Sertifika bu yüzden "yaptığını bildirdiği proje" der.
 - **Sertifika** saklanmaz, hesaplanır: bütün modül sınavları, bitirme sınavı ve eğitimin projesi tamamsa vardır. Tarihi son koşulun tarihidir. Dördü de alınınca Full Stack AI Engineer açılır.
 - Sertifikadaki ad `certificate_name` ayarındadır, yalnızca bu bilgisayarda durur ve mentora gönderilmez.
+- Belgenin yazıları `i18n.ts` içindedir, çizimi `CertificateDocument.tsx`. Simgede her çizgi bir modül sınavı, nokta bitirme sınavıdır. Öne çıkan konuları yalnızca sınavı olan modüllerden yaz; modüller değişirse listeyi de güncelle.
+- Yeni projeye `certificateProjectNames` içinde İngilizce ad ver.
 - Belge resmî ya da akredite değildir, üzerinde de böyle yazar. Başka kuruluşun adını ve logosunu koyma.
 - Yazdırmayı `print_certificate` komutu açar. Mac sayfa yönünü CSS'ten okumadığı için komut önce sayfayı yatay yapar.
 - Meslek tanımları sayfadaki kaynaklardan ve derslerden derlenmiş bir özettir; resmî bir tanım yoktur.

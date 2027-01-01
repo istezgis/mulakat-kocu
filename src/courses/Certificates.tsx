@@ -3,8 +3,8 @@ import { useState } from "react";
 import { api, type Career, type CareerCertificate, type CoursePath, type Failure, type Settings, toFailure } from "../api";
 import { ErrorNote } from "../ErrorNote";
 import { useTexts } from "../i18n";
+import { ALL, CertificateDocument, day } from "./CertificateDocument";
 
-const ALL = "all";
 type Props = {
   career: Career;
   paths: CoursePath[];
@@ -42,7 +42,6 @@ export function Certificates({ career, paths, settings, onSave, onPick }: Props)
 
   const open = career.certificates.find((one) => one.id === shown);
   if (open) {
-    const path = paths.find((one) => one.id === open.id);
     return (
       <div className="certificate-screen">
         <div className="row">
@@ -57,12 +56,11 @@ export function Certificates({ career, paths, settings, onSave, onPick }: Props)
         </div>
         {open.earned !== null && name.trim() === "" && <p className="notice">{t.courses.nameMissing}</p>}
         {failure && <ErrorNote failure={failure} />}
-        <Document
+        <CertificateDocument
           certificate={open}
-          title={titleOf(open.id)}
+          paths={paths}
           name={name.trim()}
-          modules={path ? path.modules.length : new Set(paths.flatMap((one) => one.modules.map((row) => row.id))).size}
-          projects={projects.filter((one) => one.path !== null && (!path || one.path === path.id)).map((one) => one.title)}
+          projects={projects.filter((one) => one.path !== null && (open.id === ALL || one.path === open.id))}
         />
       </div>
     );
@@ -145,9 +143,6 @@ export function Certificates({ career, paths, settings, onSave, onPick }: Props)
   );
 }
 
-const day = (at: number, locale: string) =>
-  new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(at * 1000);
-
 /** Ağaç halkaları: her koşul bir halka, tamamlananlar dolu çizgi. */
 function Rings({ all, done }: { all: number; done: number }) {
   const step = 44 / all;
@@ -166,38 +161,5 @@ function Rings({ all, done }: { all: number; done: number }) {
       ))}
       <circle cx="50" cy="50" r={Math.min(step * 0.6, 3)} />
     </svg>
-  );
-}
-
-type DocumentProps = {
-  certificate: CareerCertificate;
-  title: string;
-  name: string;
-  modules: number;
-  projects: string[];
-};
-
-function Document({ certificate, title, name, modules, projects }: DocumentProps) {
-  const t = useTexts();
-  const earned = certificate.earned;
-  const all = certificate.id === ALL;
-  return (
-    <article className="certificate">
-      <header>
-        <strong>TUTOD</strong>
-        <span>{t.courses.certificateKind}</span>
-      </header>
-      <div>
-        <p className="certificate-owner">{name || t.courses.nameSample}</p>
-        <p className="certificate-title">{title}</p>
-        <p>{all ? t.courses.certificateAll(modules) : t.courses.certificateText(modules)}</p>
-        <p>{t.courses.certificateProjects(projects)}</p>
-      </div>
-      <Rings all={modules} done={modules} />
-      <footer>
-        <span>{earned === null ? t.courses.sampleMark : day(earned, t.locale)}</span>
-        <small>{t.courses.certificateNote}</small>
-      </footer>
-    </article>
   );
 }
