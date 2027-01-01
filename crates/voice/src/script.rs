@@ -12,43 +12,57 @@ use crate::speak::sentences;
 /// Modelin tek seferde okuyabildiği en uzun metin, karakter.
 const MOST: usize = 300;
 
-/// Okunuşu yazılışından farklı olanlar. Sıra önemli: "ASP.NET", ".NET"ten önce denenir.
+/// Modelin yanlış okuduğu İngilizce sözcükler ve harf harf okunan kısaltmalar. Burada olmayan
+/// İngilizce sözcük olduğu gibi kalır: model "token", "deadlock", "embedding" gibi sözcükleri kendi
+/// yazılışından İngilizce okur, Türkçe yazılınca Türkçe okur. Her satır sese çevrilip whisper ile
+/// geri yazdırılarak seçildi. Sıra önemli: "ASP.NET", ".NET"ten önce denenir.
 const TR: &[(&str, &str)] = &[
     ("ASP.NET", "ey es pi dat net"),
     (".NET", "dat net"),
     ("C#", "si şarp"),
-    ("EF Core", "i ef kor"),
-    ("NoSQL", "no es kü el"),
-    ("SQL", "es kü el"),
-    ("CQRS", "si kü ar es"),
-    ("API", "ey pi ay"),
-    ("HTTP", "eyç ti ti pi"),
+    ("EF Core", "i ef core"),
+    ("NoSQL", "no es kyu el"),
+    ("SQL", "es kyu el"),
+    ("CQRS", "si kyu ar es"),
+    ("JWT", "cey dabıl yu ti"),
     ("JSON", "ceysın"),
-    ("JWT", "cey dabılyu ti"),
-    ("CPU", "si pi yu"),
-    ("LLM", "el el em"),
-    ("LoRA", "lora"),
-    ("RAG", "rag"),
-    ("OCR", "o si ar"),
-    ("GPU", "ci pi yu"),
+    ("HttpClient", "eyç ti ti pi client"),
+    ("HTTP", "eyç ti ti pi"),
+    ("HTML", "eyç ti em el"),
+    ("AI", "ey ay"),
+    ("API", "ey pi ay"),
     ("SDK", "es di key"),
-    ("PDF", "pe de fe"),
-    ("AUC", "ey yu si"),
-    ("SHAP", "şep"),
-    ("PSI", "pi es ay"),
-    ("token", "tokın"),
-    ("Python", "paytın"),
-    ("Spark", "spark"),
+    ("SSE", "es es i"),
+    ("CPU", "si pi yu"),
+    ("GPU", "ci pi yu"),
+    ("GB", "gigabayt"),
+    ("USB", "yu es bi"),
+    ("PDF", "pi di ef"),
+    ("OCR", "o si ar"),
+    ("LLM", "el el em"),
     ("MCP", "em si pi"),
-    ("async", "eysink"),
-    ("await", "eveyt"),
-    ("thread", "tred"),
-    ("deadlock", "dedlok"),
+    ("A2A", "ey tu ey"),
+    ("RAG", "reg"),
+    ("KV", "key vi"),
+    ("HNSW", "eyç en es dabılyu"),
+    ("IVF", "ay vi ef"),
+    ("RRF", "ar ar ef"),
+    ("AUC", "ey yu si"),
+    ("PSI", "pi es ay"),
+    ("SHAP", "şep"),
+    ("QLoRA", "kyu lora"),
+    ("LightGBM", "light ci bi em"),
+    ("LangGraph", "leng graf"),
+    ("pgvector", "pi ci vector"),
+    ("SemaphoreSlim", "semaphore slim"),
+    ("id", "ay di"),
     ("cache", "keş"),
     ("queue", "kyu"),
-    ("Docker", "dokır"),
-    ("Kubernetes", "kubernetis"),
-    ("Rust", "rast"),
+    ("accuracy", "ekyurısi"),
+    ("recall", "rikol"),
+    ("retry", "ritray"),
+    ("pickle", "pikıl"),
+    ("middleware", "midılweyr"),
 ];
 
 const EN: &[(&str, &str)] = &[
@@ -157,9 +171,14 @@ mod tests {
         assert_eq!(
             pieces("ASP.NET servisi Kubernetes'te çalışıyor. .NET 8 ve C# ile SQL yazılır mı?", Lang::Tr),
             [
-                "ey es pi dat net servisi kubernetis'te çalışıyor.",
-                "dat net 8 ve si şarp ile es kü el yazılır mı?"
+                "ey es pi dat net servisi Kubernetes'te çalışıyor.",
+                "dat net 8 ve si şarp ile es kyu el yazılır mı?"
             ]
+        );
+        // Model İngilizce sözcüğü kendi yazılışından doğru okur; Türkçe yazım okunuşu bozar.
+        assert_eq!(
+            pieces("RAG, kaç token'ı thread'e verir?", Lang::Tr),
+            ["reg, kaç token'ı thread'e verir?"]
         );
         // Sözcüğün içinde geçen değişmez.
         assert_eq!(pieces("MySQL cached asynchronous", Lang::En), ["MySQL cached asynchronous"]);

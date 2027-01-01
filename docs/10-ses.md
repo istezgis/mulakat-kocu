@@ -59,7 +59,7 @@ cümle ─► script.rs (okunuş, temizlik) ─► süre ─► metin kodu ─�
 - **Beklememek için:** `read` bir cümleyi çalarken sonrakini ayrı iş parçacığında üretir. Aradaki `mpsc` kanalı C#'taki `Channel<T>`'dir.
 - **Bozulursa:** doğal ses okuyamazsa aynı soruyu sistemin sesi okur, "Sesi dinle" bunu söyler.
 - **Bellek:** model beş dakika okumayınca bellekten bırakılır.
-- **Okunuş sözlüğü** `script.rs` içindedir ("C#" → "si şarp"). Kulakla denetlenmedi, sesi duydukça düzeltilir.
+- **Okunuş:** İngilizce sözcük kendi yazılışıyla bırakılır; model "deadlock" sözcüğünü böyle İngilizce okur, "dedlok" yazılırsa Türkçe okur. `script.rs` içindeki sözlük yalnızca modelin yanlış okuduğu sözcükler ("recall") ve kısaltmalar ("GPU" → "ci pi yu") içindir. Cümlenin ortasında `<en>` etiketi denendi, model cümleyi bozuyor. Seçim, sesi whisper'a geri yazdırarak yapıldı; kulakla denetlenmedi.
 - **Lisans:** model OpenRAIL-M ile gelir. Yasakladığı kullanımlar ve metnin aslı düğmenin üstünde durur; sesin yapay olduğu Ayarlar'da ve provada yazar. Metinler `crates/voice/licenses/` içindedir ve kurulumla birlikte gelir.
 - **Testler** gerçek modeli indirmez. `tests/natural.rs` dört minik ONNX modelini bayt bayt yazar ve gerçek motorda çalıştırır: ad ve boyut yanlışını yakalar, sesin güzelliğini ölçmez.
 
